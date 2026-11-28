@@ -28,7 +28,6 @@ import {
   XIcon
 } from 'lucide-react'
 import { useDriversActions } from '@/viewModels/DriverViewModel'
-import { calculateDriverEarnings } from '@/utils/rideTotals'
 import { filterDocsBy } from '@/helpers/documents'
 import { useWalletsActions } from '@/viewModels/WalletViewModel'
 import { useVehiclesActions } from '@/viewModels/VehicleViewModel'
@@ -55,16 +54,25 @@ import {
 import { RIDE_TYPE_LABELS } from '@rafaelpilartes/kandengue-shared/constants'
 import type { DocumentInterface } from '@/interfaces/IDocument'
 import type { DriverInterface } from '@/interfaces/IDriver'
-import { useRidesActions } from '@/viewModels/RideViewModel'
-import type { RideInterface } from '@/interfaces/IRide'
+import {
+  personRidesFilter,
+  useDriverRideTotals,
+  useRidesCount,
+  useRidesList
+} from '@/viewModels/RideViewModel'
+import { ListFooter } from '@/components/ListFooter'
 import { formatDateTimeFromFirestore } from '@/utils/date'
 import { formatMoney, formatKwanza } from '@/utils/number'
 import { Card } from '@/components/ui/card'
-import { useTransactionsActions } from '@/viewModels/TransactionViewModel'
-import { useWalletTopupRequestsActions } from '@/viewModels/WalletTopupRequestViewModel'
-import type { WalletTopupRequestInterface } from '@/interfaces/IWalletTopupRequest'
+import {
+  useTransactionsCount,
+  useTransactionsList
+} from '@/viewModels/TransactionViewModel'
+import {
+  useWalletTopupRequestsCount,
+  useWalletTopupRequestsList
+} from '@/viewModels/WalletTopupRequestViewModel'
 import { showToast, showToastLoading, updateToast } from '@/utils/toasts'
-import type { TransactionInterface } from '@/interfaces/ITransaction'
 import {
   getDocumentStatusLabel,
   getDocumentTypeLabel,
@@ -87,6 +95,14 @@ import { DriverProgressTracker } from '@/components/drivers/DriverProgressTracke
 import { useAccess } from '@/hooks/useAccess'
 import { WalletStatement } from '@/components/wallet/WalletStatement'
 
+/**
+ * Exception to the "lists are cursor reads" rule: a driver has a handful of
+ * vehicles and documents, and the header derives the pending documents and the
+ * approved licence / ID front / ID back from the whole set. An explicit limit
+ * (the engine's default) keeps the read bounded.
+ */
+const DRIVER_FULL_READ_LIMIT = 50
+
 export function DriverViewPage() {
   const { driverId } = useParams<{ driverId: string }>()
   // const navigate = useNavigate()
@@ -101,8 +117,6 @@ export function DriverViewPage() {
     setDriverStatus
   } = useDriversActions()
   const { fetchOneWalletByField } = useWalletsActions()
-  const { fetchAllTransactionsByField } = useTransactionsActions()
-  const { fetchAllRidesByField } = useRidesActions()
   const { fetchAllVehiclesByField, reviewVehicle } = useVehiclesActions()
   const { can } = useAccess()
   const {
@@ -112,8 +126,6 @@ export function DriverViewPage() {
     rejectDocument
   } = useDocumentsActions()
   const { uploadSimple } = useFileUploadViewModel()
-  const { fetchAllWalletTopupRequestsByField } =
-    useWalletTopupRequestsActions()
 
   // Data
   const [rowDataDriver, setRowDataDriver] = useState<DriverInterface | null>(
@@ -122,23 +134,53 @@ export function DriverViewPage() {
   const [rowDataWallet, setRowDataWallet] = useState<WalletInterface | null>(
     null
   )
-  const [rowsDataTransactions, setRowsDataTransactions] = useState<
-    TransactionInterface[] | null
-  >(null)
-  const [rowsDataRides, setRowsDataRides] = useState<RideInterface[] | null>(
-    null
-  )
   const [rowsDataVehicles, setRowsDataVehicles] = useState<
     VehicleInterface[] | null
   >(null)
   const [rowsDataDocuments, setRowsDataDocuments] = useState<
     DocumentInterface[] | null
   >(null)
-  const [rowsDataTopups, setRowsDataTopups] = useState<
-    WalletTopupRequestInterface[] | null
-  >(null)
 
-  const [driverEarnings, setDriverEarnings] = useState<number>(0)
+  // The tab that is open: each cursor list reads only while its tab is shown.
+  const [activeTab, setActiveTab] = useState('wallet')
+
+  // Header totals: one aggregate read instead of summing loaded rides.
+  const totals = useDriverRideTotals(driverId)
+
+  const walletId = rowDataWallet?.id
+  const transactionFilters = { wallet_id: walletId }
+  const transactions = useTransactionsList({
+    filters: transactionFilters,
+    enabled: activeTab === 'wallet' && !!walletId
+  })
+  const transactionsCount = useTransactionsCount(
+    transactionFilters,
+    activeTab === 'wallet' && !!walletId
+  )
+
+  // `topupRequests.user_id` holds the driver's DOCUMENT id (the app writes
+  // `driver.id`), not the Auth uid.
+  const topupFilters = { user_id: driverId }
+  const topups = useWalletTopupRequestsList({
+    filters: topupFilters,
+    enabled: activeTab === 'topups' && !!driverId
+  })
+  const topupsCount = useWalletTopupRequestsCount(
+    topupFilters,
+    {},
+    activeTab === 'topups' && !!driverId
+  )
+
+  const ridesFilters = driverId ? personRidesFilter('drivers', driverId) : {}
+  const rides = useRidesList({
+    filters: ridesFilters,
+    enabled: activeTab === 'rides' && !!driverId
+  })
+  const ridesCount = useRidesCount(
+    ridesFilters,
+    undefined,
+    activeTab === 'rides' && !!driverId
+  )
   const [documentsPending, setDocumentsPending] = useState<
     DocumentInterface[] | null
   >(null)
@@ -176,17 +218,6 @@ export function DriverViewPage() {
     useState<DocumentInterface | null>(null)
   const [docIdFront, setDocIdFront] = useState<DocumentInterface | null>(null)
   const [docIdBack, setDocIdBack] = useState<DocumentInterface | null>(null)
-
-  async function getTransitionsByWallet() {
-    const result = await fetchAllTransactionsByField(
-      'wallet_id',
-      rowDataWallet?.id
-    )
-
-    if (result && result?.data.length >= 1) {
-      setRowsDataTransactions(result.data)
-    }
-  }
 
   // Handler
 
@@ -371,7 +402,7 @@ export function DriverViewPage() {
 
       // O estado de cada viatura lê-se sempre de `vehicles` — não da cópia
       // desnormalizada em `drivers.vehicle`, que pode estar atrasada.
-      const resultVehicle = await fetchAllVehiclesByField('user_id', driverId)
+      const resultVehicle = await fetchAllVehiclesByField('user_id', driverId, DRIVER_FULL_READ_LIMIT)
 
       if (resultVehicle?.data) {
         setRowsDataVehicles(resultVehicle?.data)
@@ -483,7 +514,7 @@ export function DriverViewPage() {
               reason: rejectionReason.trim()
             })
 
-      const resultDocument = await fetchAllDocumentsByField('user.id', driverId)
+      const resultDocument = await fetchAllDocumentsByField('user.id', driverId, DRIVER_FULL_READ_LIMIT)
       if (resultDocument?.data) {
         setRowsDataDocuments(resultDocument?.data)
       }
@@ -588,23 +619,13 @@ export function DriverViewPage() {
 
       try {
         // Executa ambas as requisições em paralelo
-        const [
-          dataDriver,
-          dataWallet,
-          dataRides,
-          dataVehicles,
-          dataDocuments,
-          dataTopups
-        ] = await Promise.all([
-          fetchDriverById(driverId),
-          fetchOneWalletByField('user.id' as any, driverId),
-          fetchAllRidesByField('driver.id', driverId),
-          fetchAllVehiclesByField('user_id', driverId),
-          fetchAllDocumentsByField('user.id', driverId),
-          // `topupRequests.user_id` guarda o ID DO DOCUMENTO do motorista
-          // (a app escreve `driver.id`), não o uid do Auth.
-          fetchAllWalletTopupRequestsByField('user_id', driverId, 100)
-        ])
+        const [dataDriver, dataWallet, dataVehicles, dataDocuments] =
+          await Promise.all([
+            fetchDriverById(driverId),
+            fetchOneWalletByField('user.id' as any, driverId),
+            fetchAllVehiclesByField('user_id', driverId, DRIVER_FULL_READ_LIMIT),
+            fetchAllDocumentsByField('user.id', driverId, DRIVER_FULL_READ_LIMIT)
+          ])
 
         // Lida com Driver
         if (!dataDriver) {
@@ -618,12 +639,6 @@ export function DriverViewPage() {
         } else {
           setRowDataWallet(dataWallet)
         }
-        // Lida com Rides
-        if (!dataRides) {
-          console.error('Erro ao buscar corridas')
-        } else {
-          setRowsDataRides(dataRides.data)
-        }
         // Lida com Vehicles
         if (!dataVehicles) {
           console.error('Erro ao buscar veiculos')
@@ -636,12 +651,6 @@ export function DriverViewPage() {
         } else {
           setRowsDataDocuments(dataDocuments.data)
         }
-        // Lida com os carregamentos da carteira
-        if (!dataTopups) {
-          console.error('Erro ao buscar carregamentos')
-        } else {
-          setRowsDataTopups(dataTopups.data)
-        }
       } catch (error) {
         console.error('Erro ao buscar dados:', error)
       } finally {
@@ -653,10 +662,6 @@ export function DriverViewPage() {
   }, [driverId])
 
   useEffect(() => {
-    if (rowsDataRides) {
-      const earnings = calculateDriverEarnings(rowsDataRides)
-      setDriverEarnings(earnings)
-    }
     if (rowsDataDocuments) {
       const documentsPending = filterDocsBy(
         rowsDataDocuments,
@@ -694,13 +699,7 @@ export function DriverViewPage() {
       )
       setDocIdBack(idBackFounded ?? null)
     }
-  }, [rowsDataRides, rowsDataDocuments])
-
-  useEffect(() => {
-    if (rowDataWallet) {
-      getTransitionsByWallet()
-    }
-  }, [rowDataWallet])
+  }, [rowsDataDocuments])
 
   if (isLoading) {
     return (
@@ -804,7 +803,7 @@ export function DriverViewPage() {
         status: 'pending'
       } as Omit<DocumentEntity, 'id'>)
 
-      const resultDocument = await fetchAllDocumentsByField('user.id', driverId)
+      const resultDocument = await fetchAllDocumentsByField('user.id', driverId, DRIVER_FULL_READ_LIMIT)
       if (resultDocument?.data) {
         setRowsDataDocuments(resultDocument?.data)
       }
@@ -1100,7 +1099,7 @@ export function DriverViewPage() {
         <Card
           title="Corridas Concluídas"
           icon={<ClipboardList />}
-          value={`${rowsDataRides?.length}`}
+          value={`${totals.data?.n ?? '…'}`}
         />
         <Card
           title="Veículos"
@@ -1112,7 +1111,7 @@ export function DriverViewPage() {
           icon={<FileText />}
           value={`${documentsPending?.length} Pendentes`}
         />
-        <Card title="Ganhos" icon={<Wallet2 />} value={`${driverEarnings}`} />
+        <Card title="Ganhos" icon={<Wallet2 />} value={totals.data ? formatKwanza(totals.data.driver) : '…'} />
       </div>
 
       {/* Main content: responsive grid */}
@@ -1120,7 +1119,7 @@ export function DriverViewPage() {
         {/* Left/center: main tabs (span 2 on lg) */}
         <div className="lg:col-span-2 flex flex-col gap-4">
           <div className="w-full bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-lg p-4">
-            <Tabs defaultValue="wallet">
+            <Tabs defaultValue="wallet" onValueChange={setActiveTab}>
               <TabsList>
                 <TabsTrigger value="wallet">Carteira</TabsTrigger>
                 <TabsTrigger value="topups">Carregamentos</TabsTrigger>
@@ -1143,8 +1142,15 @@ export function DriverViewPage() {
                   </p>
                   <div className="mt-4">
                     <WalletStatement
-                      transactions={rowsDataTransactions}
+                      transactions={transactions.items}
                       balance={rowDataWallet?.balance}
+                    />
+                    <ListFooter
+                      count={transactionsCount.data}
+                      searching={false}
+                      hasMore={!!transactions.hasNextPage}
+                      loadingMore={transactions.isFetchingNextPage}
+                      onLoadMore={() => transactions.fetchNextPage()}
                     />
                   </div>
                 </div>
@@ -1174,8 +1180,8 @@ export function DriverViewPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {rowsDataTopups?.length ? (
-                          rowsDataTopups.map(topup => {
+                        {topups.items.length ? (
+                          topups.items.map(topup => {
                             const createdAt = formatDateTimeFromFirestore(
                               topup.created_at
                             )
@@ -1252,6 +1258,13 @@ export function DriverViewPage() {
                       </tbody>
                     </table>
                   </div>
+                  <ListFooter
+                    count={topupsCount.data}
+                    searching={false}
+                    hasMore={!!topups.hasNextPage}
+                    loadingMore={topups.isFetchingNextPage}
+                    onLoadMore={() => topups.fetchNextPage()}
+                  />
                 </div>
               </TabsContent>
 
@@ -1272,7 +1285,8 @@ export function DriverViewPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {rowsDataRides?.map((ride, idx) => (
+                        {rides.items.length ? (
+                          rides.items.map((ride, idx) => (
                           <tr
                             key={ride.id}
                             className="border-b border-gray-100 dark:border-gray-700"
@@ -1294,7 +1308,8 @@ export function DriverViewPage() {
                               {getRideStatusLabel(ride.status)}
                             </td>
                           </tr>
-                        )) || (
+                          ))
+                        ) : (
                           <tr>
                             <td colSpan={6} className="text-center py-6">
                               Nenhuma corrida encontrada.
@@ -1304,6 +1319,13 @@ export function DriverViewPage() {
                       </tbody>
                     </table>
                   </div>
+                  <ListFooter
+                    count={ridesCount.data}
+                    searching={false}
+                    hasMore={!!rides.hasNextPage}
+                    loadingMore={rides.isFetchingNextPage}
+                    onLoadMore={() => rides.fetchNextPage()}
+                  />
                 </div>
               </TabsContent>
 
