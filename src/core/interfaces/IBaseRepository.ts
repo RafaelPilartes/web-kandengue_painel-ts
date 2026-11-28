@@ -28,6 +28,14 @@ export interface AggregateQuery<T> {
   /** `in`, 1..30 values (throws otherwise). */
   anyOf?: AnyOfClause
   range?: RangeClause
+  /** `array-contains`: the array `field` holds `value` (one clause only). */
+  contains?: ContainsClause
+}
+
+/** `array-contains` on an array field: the field holds `value`. */
+export interface ContainsClause {
+  field: string
+  value: string
 }
 
 export type AggregateSpec<K extends string> = Record<
@@ -57,6 +65,8 @@ export interface QueryOptions<T> {
   anyOf?: AnyOfClause
   /** Half-open date range `[gte, lt)` on one field. */
   range?: RangeClause
+  /** `array-contains`: the array `field` holds `value` (one clause only). */
+  contains?: ContainsClause
 }
 
 export interface ListenOptions<T> {

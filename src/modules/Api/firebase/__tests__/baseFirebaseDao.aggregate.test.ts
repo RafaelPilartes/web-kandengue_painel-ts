@@ -19,6 +19,7 @@ type Row = {
   name?: string;
   status?: string;
   amount?: number;
+  tags?: string[];
   created_at?: Date;
 };
 
@@ -182,6 +183,36 @@ describe("BaseFirebaseDAO — count and aggregate", () => {
         },
       }),
     ).toBe(1);
+  });
+
+  it("lists and counts with array-contains, combined with equality", async () => {
+    await seed("row-a", {
+      status: "ok",
+      tags: ["any", "distance"],
+      created_at: ts("2026-01-10"),
+    });
+    await seed("row-b", {
+      status: "bad",
+      tags: ["any", "distance"],
+      created_at: ts("2026-02-10"),
+    });
+    await seed("row-c", {
+      status: "ok",
+      tags: ["any", "flags"],
+      created_at: ts("2026-03-10"),
+    });
+
+    const contains = { field: "tags", value: "distance" };
+    const page = await dao.getAll({ contains, filters: { status: "ok" } });
+    expect(page.data.map((r) => r.id)).toEqual(["row-a"]);
+    expect(await dao.count({ contains })).toBe(2);
+    expect(await dao.count({ contains, filters: { status: "ok" } })).toBe(1);
+    expect(await dao.count({ contains: { field: "tags", value: "any" } })).toBe(
+      3,
+    );
+    expect(
+      await dao.count({ contains: { field: "tags", value: "reservation" } }),
+    ).toBe(0);
   });
 
   it("rejects anyOf with 0 or more than 30 values", async () => {

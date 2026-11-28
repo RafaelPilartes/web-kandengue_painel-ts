@@ -166,10 +166,11 @@ export abstract class BaseFirebaseDAO<
       });
   }
 
-  /** `anyOf` (where 'in') and `range` (>= / <) as Firestore constraints. */
+  /** `anyOf` (where 'in'), `range` (>= / <) and `contains` (array-contains) as Firestore constraints. */
   protected clauseConstraints(q: {
     anyOf?: AggregateQuery<T>["anyOf"];
     range?: AggregateQuery<T>["range"];
+    contains?: AggregateQuery<T>["contains"];
   }): QueryConstraint[] {
     const out: QueryConstraint[] = [];
     if (q.anyOf) {
@@ -185,6 +186,9 @@ export abstract class BaseFirebaseDAO<
     if (q.range) {
       if (q.range.gte) out.push(where(q.range.field, ">=", q.range.gte));
       if (q.range.lt) out.push(where(q.range.field, "<", q.range.lt));
+    }
+    if (q.contains) {
+      out.push(where(q.contains.field, "array-contains", q.contains.value));
     }
     return out;
   }
