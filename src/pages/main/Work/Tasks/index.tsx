@@ -52,7 +52,7 @@ export function WorkTasksPage() {
     }
   }, [params, setParams])
 
-  const { board, list, counts, loaded, isLoading, isError } = useTaskViews(
+  const { board, list, counts, countsError, loaded, isLoading, isError } = useTaskViews(
     {
       department_id: departmentId || undefined,
       project_id: projectId || undefined,
@@ -197,6 +197,7 @@ export function WorkTasksPage() {
         <TaskBoard
           columns={board}
           counts={counts}
+          countsError={countsError}
           onOpen={t => setOpenId(t.id)}
           onMove={onMove}
         />

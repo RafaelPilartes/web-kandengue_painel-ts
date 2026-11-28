@@ -70,7 +70,11 @@ export function useWorkTaskCounts(
     refetchInterval: REFRESH_MS,
     enabled
   })
-  return query.data
+  return {
+    counts: query.data,
+    isError: query.isError,
+    refetch: query.refetch
+  }
 }
 
 /**
@@ -95,7 +99,8 @@ export function useWorkBoard(filters: WorkTaskFilters, enabled = true) {
 export function useTaskViews(filters: WorkTaskFilters, view: 'board' | 'list') {
   const board = useWorkBoard(filters, view === 'board')
   const list = useWorkTasks(filters, view === 'list')
-  const counts = useWorkTaskCounts(filters)
+  const countsQuery = useWorkTaskCounts(filters)
+  const counts = countsQuery.counts
   const columns = Object.values(board)
   const loaded =
     view === 'board' ? columns.flatMap(c => c.tasks) : list.tasks
@@ -103,6 +108,8 @@ export function useTaskViews(filters: WorkTaskFilters, view: 'board' | 'list') {
     board,
     list,
     counts,
+    /** The totals failed to load: `counts` stays undefined, and the screens say so. */
+    countsError: countsQuery.isError,
     /** Everything the visible view has loaded, for finding the open task. */
     loaded,
     isLoading:
@@ -401,14 +408,23 @@ export function useProjectMutations() {
   return { create, update }
 }
 
-/** The project's summary from the server; `null` is the old API (404), `undefined` is loading. */
+/**
+ * The project's summary from the server. `summary` is `null` for the old API
+ * (404) and `undefined` while loading or after an error: read `isLoading` and
+ * `isError` to tell those apart.
+ */
 export function useProjectSummary(projectId: string) {
   const query = useQuery({
     queryKey: ['work-project-summary', projectId],
     queryFn: () => workDAO.projectSummary(projectId),
     refetchInterval: REFRESH_MS
   })
-  return query.data
+  return {
+    summary: query.data,
+    isLoading: query.isLoading,
+    isError: query.isError,
+    refetch: query.refetch
+  }
 }
 
 export function useWorkReport(
