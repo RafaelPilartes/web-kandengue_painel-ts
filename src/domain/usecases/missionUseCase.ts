@@ -1,6 +1,10 @@
 import { ApiRepository } from '@/modules/Api/factory'
 import { BaseUseCase } from './BaseUseCase'
 import { MissionEntity } from '@/core/entities/Mission'
+import type {
+  AggregateQuery,
+  QueryOptions
+} from '@/core/interfaces/IBaseRepository'
 import type { RecalculateResult } from '@/core/interfaces/IAdminMissionRepository'
 
 export class MissionUseCase extends BaseUseCase {
@@ -16,8 +20,13 @@ export class MissionUseCase extends BaseUseCase {
     return ApiRepository.missionProgress
   }
 
-  executeGetAllMissions() {
-    return this.run('getAllMissions', () => this.repository.getAll())
+  /** One cursor page of missions, newest first. */
+  executeGetPage(options: QueryOptions<MissionEntity>) {
+    return this.run('getPage', () => this.repository.getAll(options))
+  }
+
+  executeCount(q?: AggregateQuery<MissionEntity>) {
+    return this.run('count', () => this.repository.count(q))
   }
 
   executeGetActiveMissions() {

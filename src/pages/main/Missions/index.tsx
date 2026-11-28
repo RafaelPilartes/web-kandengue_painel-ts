@@ -5,7 +5,12 @@ import { Button } from '@/components/ui/button'
 import { fieldControl, fieldLabel } from '@/components/ui/field'
 import { cn } from '@/lib/tailwind-merge'
 import { routsNameMain } from '@/constants/routsName'
-import { useMissionViewModel } from '@/viewModels/MissionViewModel'
+import {
+  useMissionsCount,
+  useMissionsList,
+  useMissionViewModel
+} from '@/viewModels/MissionViewModel'
+import { ListFooter } from '@/components/ListFooter'
 import { MissionCard } from '@/components/missions/MissionCard'
 import { Plus, Target, Trophy } from 'lucide-react'
 import { Spinner } from 'phosphor-react'
@@ -20,13 +25,12 @@ import {
 } from '@/helpers/missionRideTypes'
 
 export function MissionsPage() {
-  const { 
-    missions, 
-    isLoadingMissions, 
-    createMission, 
-    updateMission, 
-    deleteMission 
-  } = useMissionViewModel()
+  const { createMission, updateMission, deleteMission } =
+    useMissionViewModel()
+  const list = useMissionsList()
+  const { data: count } = useMissionsCount()
+  const missions = list.items
+  const isLoadingMissions = list.isLoading
 
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingMission, setEditingMission] = useState<MissionEntity | null>(null)
@@ -197,6 +201,16 @@ export function MissionsPage() {
             </div>
           )}
         </div>
+      )}
+
+      {!isLoadingMissions && (
+        <ListFooter
+          count={count}
+          searching={false}
+          hasMore={!!list.hasNextPage}
+          loadingMore={list.isFetchingNextPage}
+          onLoadMore={() => list.fetchNextPage()}
+        />
       )}
 
       <AppModal
