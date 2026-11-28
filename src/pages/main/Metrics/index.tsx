@@ -36,7 +36,9 @@ import { RIDE_STATUSES } from "@/constants/rideStatus";
 import {
   byMonth,
   latestComputedAt,
-  luandaClock,
+  summaryGapWarning,
+  summaryGaps,
+  updatedAtLabel,
   sumDays,
   sumMap,
   topDrivers as rankTopDrivers,
@@ -310,9 +312,10 @@ export function MetricsPage() {
           onRetry={() => void summaries.refetch()}
           updated={
             computedAt
-              ? `Dados actualizados às ${luandaClock(computedAt)}`
+              ? updatedAtLabel(computedAt)
               : "Resumos ainda por calcular neste intervalo."
           }
+          gapWarning={summaryGapWarning(summaryGaps(docs, fromDay, toDay))}
         />
         {clamped && <p>O intervalo foi reduzido aos últimos 400 dias.</p>}
         {(status !== "all" || type !== "all") && (

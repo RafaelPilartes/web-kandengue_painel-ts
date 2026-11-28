@@ -16,7 +16,11 @@ import type { WalletEntity } from '@/core/entities/Wallet'
 import type { WalletTopupRequestEntity } from '@/core/entities/WalletTopupRequest'
 import type { PickedEntity } from '@/components/selects/EntitySearchSelect'
 import { ridePersonFilter } from '@/utils/personFilter'
-import { latestComputedAt } from '@/utils/dailyMetrics'
+import {
+  latestComputedAt,
+  summaryGapWarning,
+  summaryGaps
+} from '@/utils/dailyMetrics'
 import {
   cardsFromPersonTotals,
   cardsFromSummaries,
@@ -175,6 +179,11 @@ export function useFinanceCards({
     error: person ? personRides.error : summaries.error,
     /** The summaries say when they were computed; a person's totals are live. */
     computedAt: person ? null : latestComputedAt(summaries.docs),
+    /** Days of the range whose summary is missing or stale (null: none, or n/a). */
+    gapWarning:
+      person || !valid || summaries.isLoading || summaries.isError
+        ? null
+        : summaryGapWarning(summaryGaps(summaries.docs, from, to)),
     /** A passenger has no top-ups; the card says so instead of showing zero. */
     topupsNotApplicable: !!person && !isDriver
   }

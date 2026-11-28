@@ -42,7 +42,9 @@ import { useEntitiesByIds } from "@/hooks/useEntitiesByIds";
 import {
   byMonth,
   latestComputedAt,
-  luandaClock,
+  summaryGapWarning,
+  summaryGaps,
+  updatedAtLabel,
   sumMap,
   topDrivers as rankTopDrivers,
 } from "@/utils/dailyMetrics";
@@ -318,9 +320,10 @@ export function OperationOverview() {
           {...queryState(summaries)}
           updated={
             computedAt
-              ? `Dados actualizados às ${luandaClock(computedAt)}`
+              ? updatedAtLabel(computedAt)
               : "Resumos ainda por calcular."
           }
+          gapWarning={summaryGapWarning(summaryGaps(docs, yearFrom, today))}
         />
         {!summaries.isError && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

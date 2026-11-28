@@ -8,7 +8,11 @@ import {
   monthKeysBetween,
   sumDays,
   sumMap,
-  topDrivers
+  summaryGapWarning,
+  summaryGaps,
+  expectedDays,
+  topDrivers,
+  updatedAtLabel
 } from '../dailyMetrics'
 
 const day = (id: string, raw: Record<string, unknown> = {}) =>
@@ -157,5 +161,72 @@ describe('month labels', () => {
 
   it('formats the clock in Luanda time', () => {
     expect(luandaClock(new Date('2026-11-28T14:05:00Z'))).toBe('15:05')
+  })
+})
+
+describe('expectedDays', () => {
+  it('lists every day, both ends included, across a month change', () => {
+    expect(expectedDays('2026-10-30', '2026-11-02')).toEqual([
+      '2026-10-30',
+      '2026-10-31',
+      '2026-11-01',
+      '2026-11-02'
+    ])
+    expect(expectedDays('2026-11-02', '2026-11-02')).toEqual(['2026-11-02'])
+    expect(expectedDays('2026-11-03', '2026-11-02')).toEqual([])
+  })
+})
+
+describe('summaryGaps', () => {
+  it('counts missing days and stale placeholders separately', () => {
+    // 10-31 and 11-01 are there; 11-02 is missing; 11-03 is a placeholder.
+    const gaps = summaryGaps(docs, '2026-10-31', '2026-11-03')
+    expect(gaps).toEqual({ missing: 1, stale: 1, incomplete: 2 })
+  })
+
+  it('ignores documents outside the range', () => {
+    expect(summaryGaps(docs, '2026-10-31', '2026-11-01').incomplete).toBe(0)
+  })
+
+  it('treats an empty result as every day missing', () => {
+    expect(summaryGaps([], '2026-11-01', '2026-11-03').missing).toBe(3)
+  })
+})
+
+describe('summaryGapWarning', () => {
+  it('is null when nothing is missing', () => {
+    expect(summaryGapWarning({ missing: 0, stale: 0, incomplete: 0 })).toBeNull()
+  })
+
+  it('says how many days and that the totals may be incomplete', () => {
+    expect(summaryGapWarning({ missing: 1, stale: 2, incomplete: 3 })).toBe(
+      '3 dias sem resumo ou por recalcular — os totais podem estar incompletos.'
+    )
+    expect(summaryGapWarning({ missing: 1, stale: 0, incomplete: 1 })).toBe(
+      '1 dia sem resumo ou por recalcular — os totais podem estar incompletos.'
+    )
+  })
+})
+
+describe('updatedAtLabel', () => {
+  const now = new Date('2026-11-10T12:00:00Z') // 13:00 in Luanda
+
+  it('is just the time when computed today (Luanda)', () => {
+    expect(updatedAtLabel(new Date('2026-11-10T08:05:00Z'), now)).toBe(
+      'Dados actualizados às 09:05'
+    )
+  })
+
+  it('adds the date when computed on another day', () => {
+    expect(updatedAtLabel(new Date('2026-11-08T08:05:00Z'), now)).toBe(
+      'Dados actualizados a 08/11 às 09:05'
+    )
+  })
+
+  it('uses the Luanda day, not the UTC one, around midnight', () => {
+    // 23:30 UTC on the 9th is 00:30 on the 10th in Luanda: still "today".
+    expect(updatedAtLabel(new Date('2026-11-09T23:30:00Z'), now)).toBe(
+      'Dados actualizados às 00:30'
+    )
   })
 })

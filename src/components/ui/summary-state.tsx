@@ -45,8 +45,9 @@ export function SummaryStatus({
   isLoading,
   isError,
   onRetry,
-  updated
-}: QueryState & { updated: ReactNode }) {
+  updated,
+  gapWarning
+}: QueryState & { updated: ReactNode; gapWarning?: string | null }) {
   if (isError) {
     return (
       <div
@@ -62,8 +63,15 @@ export function SummaryStatus({
     )
   }
   return (
-    <p className="text-xs text-gray-500 dark:text-gray-400">
-      {isLoading ? 'A carregar resumos…' : updated}
-    </p>
+    <div className="flex flex-col gap-1">
+      {!isLoading && gapWarning && (
+        <p role="status" className="text-xs font-medium text-amber-700 dark:text-amber-400">
+          {gapWarning}
+        </p>
+      )}
+      <p className="text-xs text-gray-500 dark:text-gray-400">
+        {isLoading ? 'A carregar resumos…' : updated}
+      </p>
+    </div>
   )
 }
