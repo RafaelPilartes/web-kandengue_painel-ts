@@ -1,5 +1,8 @@
-import React, { useEffect } from 'react'
-import { useMissionViewModel } from '@/viewModels/MissionViewModel'
+import React from 'react'
+import {
+  useActiveMissions,
+  useMissionsActions
+} from '@/viewModels/MissionViewModel'
 import { MissionCard } from '../missions/MissionCard'
 import { Spinner } from 'phosphor-react'
 import { RefreshCw } from 'lucide-react'
@@ -13,13 +16,9 @@ interface DriverProgressTrackerProps {
 export const DriverProgressTracker: React.FC<DriverProgressTrackerProps> = ({
   driver_id
 }) => {
-  const {
-    activeMissions,
-    useDriverProgress,
-    isLoadingActiveMissions,
-    recalculateProgress,
-    payMissionProgress
-  } = useMissionViewModel()
+  const { activeMissions, isLoadingActiveMissions } = useActiveMissions()
+  const { useDriverProgress, recalculateProgress, payMissionProgress } =
+    useMissionsActions()
   // Recalculating needs manage_missions and paying needs manage_wallet; a
   // driver page is open to manage_drivers, which may have neither.
   const { can } = useAccess()
@@ -29,11 +28,6 @@ export const DriverProgressTracker: React.FC<DriverProgressTrackerProps> = ({
     isLoading: isLoadingProgress,
     refetch: refetchProgress
   } = useDriverProgress(driver_id)
-
-  useEffect(() => {
-    console.log('progressList', progressList)
-    console.log('activeMissions', activeMissions)
-  }, [progressList, activeMissions])
 
   const handleRecalculate = async () => {
     try {

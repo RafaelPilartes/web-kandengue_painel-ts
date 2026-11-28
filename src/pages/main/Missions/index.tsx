@@ -8,7 +8,7 @@ import { routsNameMain } from '@/constants/routsName'
 import {
   useMissionsCount,
   useMissionsList,
-  useMissionViewModel
+  useMissionsActions
 } from '@/viewModels/MissionViewModel'
 import { ListFooter } from '@/components/ListFooter'
 import { MissionCard } from '@/components/missions/MissionCard'
@@ -26,7 +26,7 @@ import {
 
 export function MissionsPage() {
   const { createMission, updateMission, deleteMission } =
-    useMissionViewModel()
+    useMissionsActions()
   const list = useMissionsList()
   const { data: count } = useMissionsCount()
   const missions = list.items

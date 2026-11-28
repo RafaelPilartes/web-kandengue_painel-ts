@@ -25,16 +25,20 @@ export function useMissionsCount() {
   })
 }
 
-export function useMissionViewModel() {
-  const queryClient = useQueryClient()
-
-  // Fetch active missions
+/** Active missions (one read). Only the screens that show them call this. */
+export function useActiveMissions() {
   const { data: activeMissions = [], isLoading: isLoadingActiveMissions } =
     useQuery({
       queryKey: [firebaseCollections.missions.root, 'active'],
       queryFn: () =>
         missionUseCase.executeGetActiveMissions().then(res => res.data)
     })
+  return { activeMissions, isLoadingActiveMissions }
+}
+
+/** Mutations and fetchers of missions — no read, so acting does not fire one. */
+export function useMissionsActions() {
+  const queryClient = useQueryClient()
 
   // Create Mission
   const createMission = useMutation({
@@ -170,8 +174,6 @@ export function useMissionViewModel() {
   })
 
   return {
-    activeMissions,
-    isLoadingActiveMissions,
     createMission,
     updateMission,
     deleteMission,
