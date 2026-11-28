@@ -19,20 +19,6 @@ import { ridePersonFilter } from '@/utils/personFilter'
 export function useRidesActions() {
   const queryClient = useQueryClient()
 
-  /** Buscar lista de corridas por field */
-  const fetchAllRidesByField = async (
-    field: FieldPath<RideEntity>,
-    value: any,
-    limit?: number
-  ) => {
-    try {
-      return await rideUseCase.executeGetAllByField(field, value, limit)
-    } catch (err) {
-      console.error('Erro ao buscar corridas por campo:', err)
-      return null
-    }
-  }
-
   /** Criar corrida */
   const createRide = useMutation({
     mutationFn: (ride: Omit<RideEntity, 'id'>) =>
@@ -223,7 +209,6 @@ export function useRidesActions() {
   return {
     markFareReviewed,
 
-    fetchAllRidesByField,
     fetchOneRideByField,
 
     createRide,
