@@ -191,6 +191,11 @@ describe('summaryGaps', () => {
   it('treats an empty result as every day missing', () => {
     expect(summaryGaps([], '2026-11-01', '2026-11-03').missing).toBe(3)
   })
+
+  it('does not count the days before the first summary as missing', () => {
+    // The range starts well before the platform had rides.
+    expect(summaryGaps(docs, '2026-01-01', '2026-11-01').incomplete).toBe(0)
+  })
 })
 
 describe('summaryGapWarning', () => {

@@ -168,9 +168,17 @@ export function summaryGaps(
   toDay: string
 ): SummaryGaps {
   const byDay = new Map(docs.map(d => [d.day, d]))
+  // Days before the first summary that exists are the platform's history
+  // before it had rides (the backfill starts at the oldest ride), not gaps.
+  // With no summary at all, every day counts as missing.
+  const firstDay = docs.reduce<string | null>(
+    (min, d) => (min === null || d.day < min ? d.day : min),
+    null
+  )
+  const start = firstDay !== null && firstDay > fromDay ? firstDay : fromDay
   let missing = 0
   let stale = 0
-  for (const day of expectedDays(fromDay, toDay)) {
+  for (const day of expectedDays(start, toDay)) {
     const doc = byDay.get(day)
     if (!doc) missing += 1
     else if (doc.stale === true) stale += 1
