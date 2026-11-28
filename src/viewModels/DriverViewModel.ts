@@ -7,51 +7,16 @@ import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
 import { useMemo, useEffect, useState } from 'react'
-import { getUserStatusLabel } from '@/utils/gettersLabels'
 import { withAudit } from '@/observability/audit'
+import { toDriverExportRows } from '@/utils/exportRows'
 import type { RideType } from '@/types/enum'
 
-export function useDriversViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
-  filters?: Partial<DriverEntity>
-) {
+/**
+ * Mutations, fetchers and helpers of drivers — no list query, so a caller
+ * that only acts does not fire a list read.
+ */
+export function useDriversActions() {
   const queryClient = useQueryClient()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de motoristas */
-  const {
-    data: driversResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<DriverEntity[]>>({
-    queryKey: [
-      firebaseCollections.drivers.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () => driverUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 1000 * 60 // cache 1min
-  })
-
-  // transforma os dados em formato exportável
-  const dataToExport = useMemo(() => {
-    if (!driversResponse?.data) return []
-    return driversResponse?.data.map(doc => ({
-      Id: doc.id,
-      Nome: doc.name,
-      Email: doc.email,
-      Telefone: doc.phone,
-      Status: getUserStatusLabel(doc.status),
-      'Data de criação': doc.created_at,
-      'Última atualização': doc.updated_at
-    }))
-  }, [driversResponse?.data])
 
   /** Buscar lista de motoristas por field */
   const fetchAllDriversByField = async (
@@ -248,11 +213,6 @@ export function useDriversViewModel(
   }
 
   return {
-    drivers: driversResponse?.data ?? [],
-    pagination: driversResponse?.pagination,
-    isLoadingDrivers: loading,
-    error,
-    refresh: refetch,
 
     fetchAllDriversByField,
     fetchOneDriverByField,
@@ -264,8 +224,50 @@ export function useDriversViewModel(
     setDriverStatus,
     deleteDriver,
     softDeleteDriver,
-    fetchDriverById,
+    fetchDriverById
+  }
+}
 
+export function useDriversViewModel(
+  limit?: number,
+  offset?: number,
+  searchTerm?: string,
+  filters?: Partial<DriverEntity>
+) {
+  const actions = useDriversActions()
+
+  const filtersKey = filters ? JSON.stringify(filters) : ''
+
+  /** Buscar lista de motoristas */
+  const {
+    data: driversResponse,
+    isLoading: loading,
+    error,
+    refetch
+  } = useQuery<ListResponseType<DriverEntity[]>>({
+    queryKey: [
+      firebaseCollections.drivers.root,
+      limit,
+      offset,
+      searchTerm,
+      filtersKey
+    ],
+    queryFn: () => driverUseCase.executeGetAll(limit, offset, searchTerm, filters),
+    staleTime: 1000 * 60 // cache 1min
+  })
+
+  const dataToExport = useMemo(
+    () => toDriverExportRows(driversResponse?.data ?? []),
+    [driversResponse?.data]
+  )
+
+  return {
+    ...actions,
+    drivers: driversResponse?.data ?? [],
+    pagination: driversResponse?.pagination,
+    isLoadingDrivers: loading,
+    error,
+    refresh: refetch,
     dataToExport
   }
 }

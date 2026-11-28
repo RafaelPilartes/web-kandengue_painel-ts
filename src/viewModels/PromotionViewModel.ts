@@ -22,38 +22,17 @@ import type {
  * alteração, uma delas pior.
  */
 
-export function usePromotionsViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
-  filters?: Partial<PromotionEntity>
-) {
+/**
+ * Mutations, fetchers and helpers of promotions — no list query, so a caller
+ * that only acts does not fire a list read.
+ */
+export function usePromotionsActions() {
   const queryClient = useQueryClient()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
 
   const invalidate = () =>
     queryClient.invalidateQueries({
       queryKey: [firebaseCollections.promotions.root]
     })
-
-  const {
-    data,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<PromotionEntity[]>>({
-    queryKey: [
-      firebaseCollections.promotions.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () =>
-      promotionUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 1000 * 30
-  })
 
   const createPromotion = useMutation({
     mutationFn: (input: CreatePromotionPayload) =>
@@ -85,15 +64,48 @@ export function usePromotionsViewModel(
   })
 
   return {
-    promotions: data?.data ?? [],
-    pagination: data?.pagination,
-    loading,
-    error,
-    refetch,
     createPromotion,
     updatePromotion,
     toggleActive,
     addAllowedUsersBulk
+  }
+}
+
+export function usePromotionsViewModel(
+  limit?: number,
+  offset?: number,
+  searchTerm?: string,
+  filters?: Partial<PromotionEntity>
+) {
+  const actions = usePromotionsActions()
+
+  const filtersKey = filters ? JSON.stringify(filters) : ''
+
+  const {
+    data,
+    isLoading: loading,
+    error,
+    refetch
+  } = useQuery<ListResponseType<PromotionEntity[]>>({
+    queryKey: [
+      firebaseCollections.promotions.root,
+      limit,
+      offset,
+      searchTerm,
+      filtersKey
+    ],
+    queryFn: () =>
+      promotionUseCase.executeGetAll(limit, offset, searchTerm, filters),
+    staleTime: 1000 * 30
+  })
+
+  return {
+    ...actions,
+    promotions: data?.data ?? [],
+    pagination: data?.pagination,
+    loading,
+    error,
+    refetch
   }
 }
 

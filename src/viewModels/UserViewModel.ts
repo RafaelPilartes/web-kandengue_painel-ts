@@ -6,50 +6,15 @@ import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
 import { useMemo } from 'react'
-import { getUserStatusLabel } from '@/utils/gettersLabels'
 import { withAudit } from '@/observability/audit'
+import { toUserExportRows } from '@/utils/exportRows'
 
-export function useUsersViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
-  filters?: Partial<UserEntity>
-) {
+/**
+ * Mutations, fetchers and helpers of users — no list query, so a caller
+ * that only acts does not fire a list read.
+ */
+export function useUsersActions() {
   const queryClient = useQueryClient()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de usuários */
-  const {
-    data: usersResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<UserEntity[]>>({
-    queryKey: [
-      firebaseCollections.users.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () => userUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 1000 * 60 // cache 1min
-  })
-
-  // transforma os dados em formato exportável
-  const dataToExport = useMemo(() => {
-    if (!usersResponse?.data) return []
-    return usersResponse?.data.map(doc => ({
-      Id: doc.id,
-      Nome: doc.name,
-      Email: doc.email,
-      Telefone: doc.phone,
-      Status: getUserStatusLabel(doc.status),
-      'Data de criação': doc.created_at,
-      'Última atualização': doc.updated_at
-    }))
-  }, [usersResponse?.data])
 
   /** Buscar lista de usuários por field */
   const fetchAllUsersByField = async (
@@ -192,11 +157,6 @@ export function useUsersViewModel(
   }
 
   return {
-    users: usersResponse?.data ?? [],
-    pagination: usersResponse?.pagination,
-    isLoadingUsers: loading,
-    error,
-    refresh: refetch,
 
     fetchAllUsersByField,
     fetchOneUserByField,
@@ -206,8 +166,50 @@ export function useUsersViewModel(
     updateUser,
     deleteUser,
     softDeleteUser,
-    fetchUserById,
+    fetchUserById
+  }
+}
 
+export function useUsersViewModel(
+  limit?: number,
+  offset?: number,
+  searchTerm?: string,
+  filters?: Partial<UserEntity>
+) {
+  const actions = useUsersActions()
+
+  const filtersKey = filters ? JSON.stringify(filters) : ''
+
+  /** Buscar lista de usuários */
+  const {
+    data: usersResponse,
+    isLoading: loading,
+    error,
+    refetch
+  } = useQuery<ListResponseType<UserEntity[]>>({
+    queryKey: [
+      firebaseCollections.users.root,
+      limit,
+      offset,
+      searchTerm,
+      filtersKey
+    ],
+    queryFn: () => userUseCase.executeGetAll(limit, offset, searchTerm, filters),
+    staleTime: 1000 * 60 // cache 1min
+  })
+
+  const dataToExport = useMemo(
+    () => toUserExportRows(usersResponse?.data ?? []),
+    [usersResponse?.data]
+  )
+
+  return {
+    ...actions,
+    users: usersResponse?.data ?? [],
+    pagination: usersResponse?.pagination,
+    isLoadingUsers: loading,
+    error,
+    refresh: refetch,
     dataToExport
   }
 }

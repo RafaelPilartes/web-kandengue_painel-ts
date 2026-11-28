@@ -7,48 +7,14 @@ import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
 import { useMemo } from 'react'
 import { withAudit } from '@/observability/audit'
+import { toWalletTopupRequestExportRows } from '@/utils/exportRows'
 
-export function useWalletTopupRequestsViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
-  filters?: Partial<WalletTopupRequestEntity>
-) {
+/**
+ * Mutations, fetchers and helpers of wallettopuprequests — no list query, so a caller
+ * that only acts does not fire a list read.
+ */
+export function useWalletTopupRequestsActions() {
   const queryClient = useQueryClient()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de Carteiras */
-  const {
-    data: walletTopupRequestsResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<WalletTopupRequestEntity[]>>({
-    queryKey: [
-      firebaseCollections.requests.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () =>
-      walletTopupRequestUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 1000 * 60 // cache 1min
-  })
-
-  // transforma os dados em formato exportável
-  const dataToExport = useMemo(() => {
-    if (!walletTopupRequestsResponse?.data) return []
-    return walletTopupRequestsResponse?.data.map(doc => ({
-      ID: doc.id,
-      Carteira: doc.wallet_id,
-      Status: doc.status,
-      Quantidade: doc.amount,
-      'Data de solicitação': doc.created_at,
-      'Última atualização': doc.updated_at
-    }))
-  }, [walletTopupRequestsResponse?.data])
 
   /** Buscar lista de Carteiras por field */
   const fetchAllWalletTopupRequestsByField = async (
@@ -194,11 +160,6 @@ export function useWalletTopupRequestsViewModel(
   }
 
   return {
-    walletTopupRequests: walletTopupRequestsResponse?.data ?? [],
-    pagination: walletTopupRequestsResponse?.pagination,
-    isLoadingWalletTopupRequests: loading,
-    error,
-    refresh: refetch,
 
     fetchAllWalletTopupRequestsByField,
     fetchOneWalletTopupByField,
@@ -208,8 +169,51 @@ export function useWalletTopupRequestsViewModel(
     deleteWalletTopupRequest,
     fetchWalletTopupRequestById,
     approveTopup,
-    rejectTopup,
+    rejectTopup
+  }
+}
 
+export function useWalletTopupRequestsViewModel(
+  limit?: number,
+  offset?: number,
+  searchTerm?: string,
+  filters?: Partial<WalletTopupRequestEntity>
+) {
+  const actions = useWalletTopupRequestsActions()
+
+  const filtersKey = filters ? JSON.stringify(filters) : ''
+
+  /** Buscar lista de Carteiras */
+  const {
+    data: walletTopupRequestsResponse,
+    isLoading: loading,
+    error,
+    refetch
+  } = useQuery<ListResponseType<WalletTopupRequestEntity[]>>({
+    queryKey: [
+      firebaseCollections.requests.root,
+      limit,
+      offset,
+      searchTerm,
+      filtersKey
+    ],
+    queryFn: () =>
+      walletTopupRequestUseCase.executeGetAll(limit, offset, searchTerm, filters),
+    staleTime: 1000 * 60 // cache 1min
+  })
+
+  const dataToExport = useMemo(
+    () => toWalletTopupRequestExportRows(walletTopupRequestsResponse?.data ?? []),
+    [walletTopupRequestsResponse?.data]
+  )
+
+  return {
+    ...actions,
+    walletTopupRequests: walletTopupRequestsResponse?.data ?? [],
+    pagination: walletTopupRequestsResponse?.pagination,
+    isLoadingWalletTopupRequests: loading,
+    error,
+    refresh: refetch,
     dataToExport
   }
 }

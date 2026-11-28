@@ -6,52 +6,15 @@ import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
 import { useMemo } from 'react'
-import { getApplicationStatusLabel } from '@/utils/gettersLabels'
 import { withAudit } from '@/observability/audit'
+import { toApplicationExportRows } from '@/utils/exportRows'
 
-export function useApplicationsViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
-  filters?: Partial<ApplicationEntity>
-) {
+/**
+ * Mutations, fetchers and helpers of applications — no list query, so a caller
+ * that only acts does not fire a list read.
+ */
+export function useApplicationsActions() {
   const queryClient = useQueryClient()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de usuários */
-  const {
-    data: applicationsResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<ApplicationEntity[]>>({
-    queryKey: [
-      firebaseCollections.applications.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () =>
-      applicationUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 1000 * 60 // cache 1min
-  })
-
-  // transforma os dados em formato exportável
-  const dataToExport = useMemo(() => {
-    if (!applicationsResponse?.data) return []
-    return applicationsResponse?.data.map(doc => ({
-      Id: doc.id,
-      Nome: doc.first_name,
-      Sobrenome: doc.last_name,
-      Email: doc.email,
-      Telefone: doc.phone,
-      Status: getApplicationStatusLabel(doc.status),
-      'Data de criação': doc.created_at,
-      'Última atualização': doc.updated_at
-    }))
-  }, [applicationsResponse?.data])
 
   /** Buscar lista de usuários por field */
   const fetchAllApplicationsByField = async (
@@ -171,11 +134,6 @@ export function useApplicationsViewModel(
   }
 
   return {
-    applications: applicationsResponse?.data ?? [],
-    pagination: applicationsResponse?.pagination,
-    isLoadingApplications: loading,
-    error,
-    refresh: refetch,
 
     fetchAllApplicationsByField,
     fetchOneApplicationByField,
@@ -184,8 +142,51 @@ export function useApplicationsViewModel(
     createApplication,
     updateApplication,
     deleteApplication,
-    fetchApplicationById,
+    fetchApplicationById
+  }
+}
 
+export function useApplicationsViewModel(
+  limit?: number,
+  offset?: number,
+  searchTerm?: string,
+  filters?: Partial<ApplicationEntity>
+) {
+  const actions = useApplicationsActions()
+
+  const filtersKey = filters ? JSON.stringify(filters) : ''
+
+  /** Buscar lista de usuários */
+  const {
+    data: applicationsResponse,
+    isLoading: loading,
+    error,
+    refetch
+  } = useQuery<ListResponseType<ApplicationEntity[]>>({
+    queryKey: [
+      firebaseCollections.applications.root,
+      limit,
+      offset,
+      searchTerm,
+      filtersKey
+    ],
+    queryFn: () =>
+      applicationUseCase.executeGetAll(limit, offset, searchTerm, filters),
+    staleTime: 1000 * 60 // cache 1min
+  })
+
+  const dataToExport = useMemo(
+    () => toApplicationExportRows(applicationsResponse?.data ?? []),
+    [applicationsResponse?.data]
+  )
+
+  return {
+    ...actions,
+    applications: applicationsResponse?.data ?? [],
+    pagination: applicationsResponse?.pagination,
+    isLoadingApplications: loading,
+    error,
+    refresh: refetch,
     dataToExport
   }
 }

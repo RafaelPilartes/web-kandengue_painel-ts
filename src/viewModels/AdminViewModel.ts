@@ -7,51 +7,15 @@ import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
 import { useMemo } from 'react'
-import { getAdminRoleLabel, getUserStatusLabel } from '@/utils/gettersLabels'
 import { withAudit } from '@/observability/audit'
+import { toAdminExportRows } from '@/utils/exportRows'
 
-export function useAdminsViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
-  filters?: Partial<AdminEntity>
-) {
+/**
+ * Mutations, fetchers and helpers of admins — no list query, so a caller
+ * that only acts does not fire a list read.
+ */
+export function useAdminsActions() {
   const queryClient = useQueryClient()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de administradores */
-  const {
-    data: adminsResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<AdminEntity[]>>({
-    queryKey: [
-      firebaseCollections.admins.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () => adminUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 1000 * 60 // cache 1min
-  })
-
-  // transforma os dados em formato exportável
-  const dataToExport = useMemo(() => {
-    if (!adminsResponse?.data) return []
-    return adminsResponse?.data.map(doc => ({
-      Id: doc.id,
-      Nome: doc.name,
-      Email: doc.email,
-      Telefone: doc.phone,
-      Status: getUserStatusLabel(doc.status),
-      Permissão: getAdminRoleLabel(doc.role),
-      'Data de criação': doc.created_at,
-      'Última atualização': doc.updated_at
-    }))
-  }, [adminsResponse?.data])
 
   /** Buscar admin por field */
   const fetchOneAdminByField = async (
@@ -174,13 +138,6 @@ export function useAdminsViewModel(
   }
 
   return {
-    admins: adminsResponse?.data ?? [],
-    pagination: adminsResponse?.pagination,
-    isLoadingAdmins: loading,
-    error,
-    refresh: refetch,
-
-    dataToExport,
 
     fetchAllAdminsByField,
     fetchOneAdminByField,
@@ -190,5 +147,49 @@ export function useAdminsViewModel(
     updateAdmin,
     deleteAdmin,
     fetchAdminById
+  }
+}
+
+export function useAdminsViewModel(
+  limit?: number,
+  offset?: number,
+  searchTerm?: string,
+  filters?: Partial<AdminEntity>
+) {
+  const actions = useAdminsActions()
+
+  const filtersKey = filters ? JSON.stringify(filters) : ''
+
+  /** Buscar lista de administradores */
+  const {
+    data: adminsResponse,
+    isLoading: loading,
+    error,
+    refetch
+  } = useQuery<ListResponseType<AdminEntity[]>>({
+    queryKey: [
+      firebaseCollections.admins.root,
+      limit,
+      offset,
+      searchTerm,
+      filtersKey
+    ],
+    queryFn: () => adminUseCase.executeGetAll(limit, offset, searchTerm, filters),
+    staleTime: 1000 * 60 // cache 1min
+  })
+
+  const dataToExport = useMemo(
+    () => toAdminExportRows(adminsResponse?.data ?? []),
+    [adminsResponse?.data]
+  )
+
+  return {
+    ...actions,
+    admins: adminsResponse?.data ?? [],
+    pagination: adminsResponse?.pagination,
+    isLoadingAdmins: loading,
+    error,
+    refresh: refetch,
+    dataToExport
   }
 }

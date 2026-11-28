@@ -7,34 +7,12 @@ import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
 import { withAudit } from '@/observability/audit'
 
-export function useTransactionsViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
-  filters?: Partial<TransactionEntity>
-) {
+/**
+ * Mutations, fetchers and helpers of transactions — no list query, so a caller
+ * that only acts does not fire a list read.
+ */
+export function useTransactionsActions() {
   const queryClient = useQueryClient()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de transações */
-  const {
-    data: transactionsResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<TransactionEntity[]>>({
-    queryKey: [
-      firebaseCollections.transactions.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () =>
-      transactionUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 1000 * 60 // cache 1min
-  })
 
   /** Buscar lista de transações por field */
   const fetchAllTransactionsByField = async (
@@ -143,11 +121,6 @@ export function useTransactionsViewModel(
   }
 
   return {
-    transactions: transactionsResponse?.data ?? [],
-    pagination: transactionsResponse?.pagination,
-    loading,
-    error,
-    refresh: refetch,
 
     fetchAllTransactionsByField,
     fetchOneTransactionByField,
@@ -156,5 +129,44 @@ export function useTransactionsViewModel(
     updateTransaction,
     deleteTransaction,
     fetchTransactionById
+  }
+}
+
+export function useTransactionsViewModel(
+  limit?: number,
+  offset?: number,
+  searchTerm?: string,
+  filters?: Partial<TransactionEntity>
+) {
+  const actions = useTransactionsActions()
+
+  const filtersKey = filters ? JSON.stringify(filters) : ''
+
+  /** Buscar lista de transações */
+  const {
+    data: transactionsResponse,
+    isLoading: loading,
+    error,
+    refetch
+  } = useQuery<ListResponseType<TransactionEntity[]>>({
+    queryKey: [
+      firebaseCollections.transactions.root,
+      limit,
+      offset,
+      searchTerm,
+      filtersKey
+    ],
+    queryFn: () =>
+      transactionUseCase.executeGetAll(limit, offset, searchTerm, filters),
+    staleTime: 1000 * 60 // cache 1min
+  })
+
+  return {
+    ...actions,
+    transactions: transactionsResponse?.data ?? [],
+    pagination: transactionsResponse?.pagination,
+    loading,
+    error,
+    refresh: refetch
   }
 }

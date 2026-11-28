@@ -6,6 +6,7 @@ import type { AuditLogInterface, AuditModule } from '@/interfaces/IAuditLog'
 import type { LogActionType } from '@/types/enum'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
 import { useMemo } from 'react'
+import { toAuditLogExportRows } from '@/utils/exportRows'
 
 export function useAuditLogViewModel(
   limit?: number,
@@ -33,25 +34,10 @@ export function useAuditLogViewModel(
     staleTime: 1000 * 30 // 30s cache
   })
 
-  const dataToExport = useMemo(() => {
-    if (!logsResponse?.data) return []
-    return logsResponse.data.map(log => ({
-      Data: log.created_at
-        ? new Date(log.created_at).toLocaleString('pt-AO')
-        : '',
-      Admin: log.admin_name,
-      Email: log.admin_email,
-      Ação: log.action,
-      Módulo: log.module,
-      Descrição: log.description,
-      Severidade: log.severity,
-      Sucesso: log.success ? 'Sim' : 'Não',
-      IP: log.ip_address,
-      Localização: log.location
-        ? `${log.location.city || ''} ${log.location.country || ''}`.trim()
-        : 'N/A'
-    }))
-  }, [logsResponse?.data])
+  const dataToExport = useMemo(
+    () => toAuditLogExportRows(logsResponse?.data ?? []),
+    [logsResponse?.data]
+  )
 
   return {
     logs: logsResponse?.data ?? [],
