@@ -34,7 +34,6 @@ import { toDriverExportRows } from '@/utils/exportRows'
 import type { DriverEntity } from '@/core/entities/Driver'
 import { ModalCreateDriver } from './components/ModalCreateDriver'
 import { mapFirebaseError } from '@/helpers/mapFirebaseError'
-import { ModalEditDriver } from './components/ModalEditDriver'
 
 export function DriverPage() {
   const navigate = useNavigate()
@@ -57,9 +56,7 @@ export function DriverPage() {
   const confirm = useConfirm()
 
   // Estados para modais
-  const [rowSelect, setRowSelect] = useState<DriverInterface | null>(null)
   const [modalCreateRowIsOpen, setModalCreateRowIsOpen] = useState(false)
-  const [modalEditRowIsOpen, setModalEditRowIsOpen] = useState(false)
 
   // Abrir modal de Criação
   function openModalCreateRow() {
@@ -95,12 +92,6 @@ export function DriverPage() {
         is_online: valueSelected === 'true'
       }))
     }
-  }
-
-  // Abrir modal de edição
-  function openModalEditRow(item: DriverInterface) {
-    setRowSelect(item)
-    setModalEditRowIsOpen(true)
   }
 
   // Abrir página de detalhe
@@ -141,7 +132,6 @@ export function DriverPage() {
         <TableRow
           key={item.id}
           rowItem={item}
-          openModalEditRow={openModalEditRow}
           handleDeleteRow={handleDeleteRow}
           openPageViewRow={openPageViewRow}
         />
@@ -157,7 +147,7 @@ export function DriverPage() {
         header={{
           title: 'Motoristas',
           description:
-            'Consulte, crie e edite as contas dos motoristas, e veja quem está disponível.',
+            'Consulte e crie as contas dos motoristas e veja quem está disponível. Abra um motorista para ver tudo e para o editar.',
           breadcrumbs
         }}
         filters={
@@ -242,13 +232,6 @@ export function DriverPage() {
         <ModalCreateDriver
           modalCreateRowIsOpen={modalCreateRowIsOpen}
           setModalCreateRowIsOpen={setModalCreateRowIsOpen}
-        />
-      )}
-      {modalEditRowIsOpen && rowSelect && (
-        <ModalEditDriver
-          modalEditRowIsOpen={modalEditRowIsOpen}
-          setModalEditRowIsOpen={setModalEditRowIsOpen}
-          baseInfo={rowSelect}
         />
       )}
     </>

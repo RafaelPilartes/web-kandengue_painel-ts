@@ -1,17 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { rideChargeOnScreen } from '@/helpers/fareReview'
-import {
-  useParams
-  // useNavigate
-} from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 
 // Components do teu projeto (ajusta imports conforme necessário)
 import { Avatar } from '@/components/ui/avatar'
-import { AppModal } from '@/components/modal/AppModal'
 import { Button } from '@/components/ui/button'
-import { TextAreaField, TextField } from '@/components/ui/field'
 import { DetailTabs } from '@/components/ui/tabs'
-import { DataTable } from '@/components/list/DataTable'
+import { DataRow, DataTable } from '@/components/list/DataTable'
 import { EmptyState } from '@/components/ui/empty-state'
 import { DetailPage } from '@/components/ui/detail-page'
 import { StatCard } from '@/components/ui/stat-card'
@@ -22,15 +17,12 @@ import { useConfirm } from '@/hooks/useConfirm'
 import { routsNameMain } from '@/constants/routsName'
 import {
   Car,
-  Check,
-  CircleFadingArrowUp,
   ClipboardList,
-  Download,
   FileText,
   Hash,
+  Pencil,
   Wallet,
-  Wallet2,
-  XIcon
+  Wallet2
 } from 'lucide-react'
 import {
   useDriverHeaderCounts,
@@ -56,7 +48,6 @@ import {
 import {
   type DocumentWithValidity,
   endOfDayInLuanda,
-  isExpired,
   validityLabel
 } from '@/helpers/documentValidity'
 import { RIDE_TYPE_LABELS } from '@rafaelpilartes/kandengue-shared/constants'
@@ -83,10 +74,15 @@ import { showToast, showToastLoading, updateToast } from '@/utils/toasts'
 import {
   getDocumentTypeLabel,
   getUserStatusLabel,
+  getVehicleTypeLabel,
   getWalletTopupMethodTypeLabel
 } from '@/utils/gettersLabels'
-import { ActionsMenu } from '@/components/ActionsMenu'
-import { IoColorPaletteSharp } from 'react-icons/io5'
+import { ReviewCard, ReviewGrid } from '@/components/review/ReviewCard'
+import { ModalEditDriver } from './components/ModalEditDriver'
+import { DriverVehicleDrawer } from './components/DriverVehicleDrawer'
+import { DriverDocumentDrawer } from './components/DriverDocumentDrawer'
+import { DriverTopupDrawer } from './components/DriverTopupDrawer'
+import type { WalletTopupRequestInterface } from '@/interfaces/IWalletTopupRequest'
 import { mapFirebaseError } from '@/helpers/mapFirebaseError'
 import type { UserInterface } from '@/interfaces/IUser'
 import type { DocumentEntity } from '@/core/entities/Document'
@@ -107,7 +103,7 @@ const DRIVER_FULL_READ_LIMIT = 50
 
 export function DriverViewPage() {
   const { driverId } = useParams<{ driverId: string }>()
-  // const navigate = useNavigate()
+  const navigate = useNavigate()
 
   const [isLoading, setIsLoading] = useState(true)
   // The read failed (different from "no such driver"); `reloadKey` retries it.
@@ -205,17 +201,16 @@ export function DriverViewPage() {
   const [givenConfirmations, setGivenConfirmations] = useState<string[]>([])
 
   /*
-   * The document decision in progress. The sheet asks for what the button does
-   * not carry: a reason (mandatory on a rejection) or a date (optional on an
-   * approval).
+   * The document, vehicle and top-up whose detail drawer is open. The document
+   * drawer asks for what the button does not carry: a reason (mandatory on a
+   * rejection) or a date (optional on an approval).
    */
-  const [documentDecision, setDocumentDecision] = useState<{
-    document: DocumentInterface
-    decision: 'approved' | 'rejected'
-  } | null>(null)
-  const [rejectionReason, setRejectionReason] = useState('')
-  const [chosenExpiry, setChosenExpiry] = useState('')
+  const [openDocumentId, setOpenDocumentId] = useState<string | null>(null)
+  const [openVehicleId, setOpenVehicleId] = useState<string | null>(null)
+  const [openTopup, setOpenTopup] = useState<WalletTopupRequestInterface | null>(null)
+  const [isEditing, setEditing] = useState(false)
   const [isDecidingDocument, setDecidingDocument] = useState(false)
+  const [isReviewingVehicle, setReviewingVehicle] = useState(false)
   const [isSubmittingInsurance, setSubmittingInsurance] = useState(false)
   const insuranceInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -327,6 +322,13 @@ export function DriverViewPage() {
       return
     }
 
+    const confirmed = await confirm({
+      title: `Predefinir a viatura ${vehicle.plate}?`,
+      description: `A viatura ${vehicle.brand} ${vehicle.model} passa a ser a principal de ${rowDataDriver.name}.`,
+      confirmLabel: 'Predefinir viatura'
+    })
+    if (!confirmed) return
+
     try {
       const dataToUpdate: Partial<DriverInterface> = {
         vehicle: {
@@ -360,33 +362,16 @@ export function DriverViewPage() {
    * motivo; as regras passaram a negar `status` ao cliente, admin incluído,
    * e quem decide é `POST /api/v1/admin/vehicles/:id/review`.
    *
-   * A recusa pede o motivo aqui mesmo — é o que o motorista vai ler na app.
+   * A recusa pede o motivo no rodapé da gaveta da viatura (`ReviewDecisionBar`)
+   * — é o que o motorista vai ler na app.
    */
   const handleValidateVehicle = async (
     vehicle: VehicleInterface,
-    type: 'validated' | 'rejected'
+    type: 'validated' | 'rejected',
+    reason?: string
   ) => {
-    let reason: string | undefined
-
-    if (type === 'rejected') {
-      const decision = await confirm({
-        title: `Recusar a viatura ${vehicle.plate}?`,
-        description: 'O motivo fica visível ao motorista na app.',
-        confirmLabel: 'Recusar viatura',
-        tone: 'danger',
-        reason: {
-          label: 'Motivo da recusa',
-          placeholder: 'O que o motorista tem de corrigir',
-          hint: 'É isto que o motorista lê na app.',
-          minLength: 5
-        }
-      })
-
-      if (!decision || decision === true) return
-      reason = decision.reason
-    }
-
     try {
+      setReviewingVehicle(true)
       const result = await reviewVehicle.mutateAsync({
         id: vehicle.id as string,
         decision: type,
@@ -400,6 +385,8 @@ export function DriverViewPage() {
       if (resultVehicle?.data) {
         setRowsDataVehicles(resultVehicle?.data)
       }
+
+      setOpenVehicleId(null)
 
       if (!result.changed) {
         showToast('info', `Esta viatura já estava ${result.status === 'validated' ? 'validada' : 'recusada'}`)
@@ -417,31 +404,11 @@ export function DriverViewPage() {
         'error',
         err instanceof Error ? err.message : mapFirebaseError(err)
       )
+    } finally {
+      setReviewingVehicle(false)
     }
   }
 
-  const handleDownloadDocument = async (doc: DocumentInterface) => {
-    try {
-      const url = doc.url
-      const filename = `${getDocumentTypeLabel(doc.type)}-${
-        rowDataDriver?.name
-      }.jpg`
-
-      // Método mais confiável para Firebase Storage
-      const a = document.createElement('a')
-      a.href = url
-      a.download = filename
-      a.target = '_blank' // Importante para URLs externas
-      a.rel = 'noopener noreferrer'
-
-      document.body.appendChild(a)
-      a.click()
-      document.body.removeChild(a)
-    } catch (error) {
-      showToast('error', 'Erro ao abrir o documento.')
-      console.error('Erro ao abrir o documento:', error)
-    }
-  }
   /**
    * Deciding a document — **through the API** (3.7), with two changes of
    * substance.
@@ -455,20 +422,21 @@ export function DriverViewPage() {
    * chosen, Luanda time: the lib compares instants, and midnight on the 31st
    * expired the policy on the 31st itself.
    */
-  const handleDecideDocument = async () => {
-    if (!documentDecision) return
-    const { document, decision } = documentDecision
-
-    if (decision === 'rejected' && rejectionReason.trim().length < 5) {
+  const handleDecideDocument = async (
+    document: DocumentInterface,
+    decision: 'approved' | 'rejected',
+    { reason = '', expiry = '' }: { reason?: string; expiry?: string } = {}
+  ) => {
+    if (decision === 'rejected' && reason.trim().length < 5) {
       showToast('error', 'Indique o motivo: é o que o motorista vê.')
       return
     }
 
     const expiresAt =
-      decision === 'approved' && chosenExpiry
-        ? endOfDayInLuanda(chosenExpiry)
+      decision === 'approved' && expiry
+        ? endOfDayInLuanda(expiry)
         : null
-    if (decision === 'approved' && chosenExpiry && !expiresAt) {
+    if (decision === 'approved' && expiry && !expiresAt) {
       showToast('error', 'Essa data não existe no calendário.')
       return
     }
@@ -482,7 +450,7 @@ export function DriverViewPage() {
      * stayed blocked.
      */
     const isRenewal =
-      decision === 'approved' && documentDecision.document.status === 'approved'
+      decision === 'approved' && document.status === 'approved'
     if (isRenewal && !expiresAt) {
       showToast(
         'error',
@@ -504,7 +472,7 @@ export function DriverViewPage() {
             })
           : await rejectDocument.mutateAsync({
               id: document.id as string,
-              reason: rejectionReason.trim()
+              reason: reason.trim()
             })
 
       const resultDocument = await fetchAllDocumentsByField('user.id', driverId, DRIVER_FULL_READ_LIMIT)
@@ -512,7 +480,7 @@ export function DriverViewPage() {
         setRowsDataDocuments(resultDocument?.data)
       }
 
-      setDocumentDecision(null)
+      setOpenDocumentId(null)
       /*
        * The response's `changed` is what tells "approved" from "already was" —
        * and without it the panel said the first thing in both cases.
@@ -745,46 +713,6 @@ export function DriverViewPage() {
     )
   }
 
-  const actionsVehicle = (vehicle: VehicleInterface) => {
-    // const isInvalid =
-    //   vehicle.status === 'under_analysis' || vehicle.status === 'rejected'
-    const isUnderAnalysis = vehicle.status === 'under_analysis'
-
-    const actions = []
-
-    // Adiciona a ação de "Predefinir" se o veículo não for selecionado e não for inválido
-    if (!isUnderAnalysis) {
-      actions.push({
-        icon: <CircleFadingArrowUp size={16} />,
-        label: 'Predefinir',
-        onClick: () => handleDefaultVehicle(vehicle)
-      })
-    }
-
-    // Adiciona as ações de "Aprovar" e "Rejeitar" se o veículo estiver "under_analysis"
-    // Reviewing a vehicle needs manage_vehicles; this page only needs manage_drivers.
-    if (isUnderAnalysis && can('manage_vehicles')) {
-      actions.push(
-        {
-          icon: <Check size={16} />,
-          label: 'Aprovar',
-          onClick: () => handleValidateVehicle(vehicle, 'validated'),
-          className:
-            'text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900'
-        },
-        {
-          icon: <XIcon size={16} />,
-          label: 'Rejeitar',
-          onClick: () => handleValidateVehicle(vehicle, 'rejected'),
-          className:
-            'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900'
-        }
-      )
-    }
-
-    return actions
-  }
-
   /**
    * The panel submits the **insurance** on the driver's behalf.
    *
@@ -846,54 +774,18 @@ export function DriverViewPage() {
     }
   }
 
-  const actionsDocument = (doc: DocumentInterface) => {
-    const actions = []
-
-    actions.push({
-      icon: <Download size={16} />,
-      label: 'Abrir',
-      onClick: () => handleDownloadDocument(doc)
-    })
-
-    const openSheet = (decision: 'approved' | 'rejected') => {
-      setRejectionReason('')
-      setChosenExpiry('')
-      setDocumentDecision({ document: doc, decision })
-    }
-
-    /*
-     * ⚠️ **Approving is no longer only for pending documents.** An approved
-     * document that **expired** looks approved in any listing, and the only
-     * way to renew it from here is to approve it again with a new expiry — it
-     * is what the API started accepting on 2026-10-14. Without this, an
-     * expired insurance policy could only be unblocked by a fresh submission,
-     * and for insurance there is no driver screen that makes one.
-     */
-    const canRenew =
-      doc.status === 'approved' && isExpired(doc as DocumentWithValidity)
-
-    if (doc.status === 'pending' || canRenew) {
-      actions.push({
-        icon: <Check size={16} />,
-        label: canRenew ? 'Renovar validade' : 'Aprovar',
-        onClick: () => openSheet('approved'),
-        className:
-          'text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900'
-      })
-    }
-
-    if (doc.status === 'pending') {
-      actions.push({
-        icon: <XIcon size={16} />,
-        label: 'Rejeitar',
-        onClick: () => openSheet('rejected'),
-        className:
-          'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900'
-      })
-    }
-
-    return actions
-  }
+  const openDocument = rowsDataDocuments?.find(doc => doc.id === openDocumentId)
+  const openVehicle = rowsDataVehicles?.find(vehicle => vehicle.id === openVehicleId)
+  // An ID card is two documents: the drawer shows both sides together.
+  const idOtherSide =
+    openDocument?.type === 'id_front'
+      ? 'id_back'
+      : openDocument?.type === 'id_back'
+        ? 'id_front'
+        : null
+  const idSiblings = idOtherSide
+    ? filterDocsBy(rowsDataDocuments ?? [], 'type', idOtherSide).slice(0, 1)
+    : []
 
   const memberSince = formatDateTimeFromFirestore(
     rowDataDriver.created_at as any
@@ -947,6 +839,13 @@ export function DriverViewPage() {
           {rowDataDriver.id && (
             <CopyField icon={<Hash size={14} />} value={rowDataDriver.id} />
           )}
+          <Button
+            variant="secondary"
+            icon={<Pencil size={16} aria-hidden="true" />}
+            onClick={() => setEditing(true)}
+          >
+            Editar
+          </Button>
           <div className="w-44">
             <SelectCustom
               htmlFor="status"
@@ -1201,12 +1100,11 @@ export function DriverViewPage() {
                       <DataTable
                         caption="Carregamentos da carteira"
                         columns={[
-                          { key: 'date', header: 'Data' },
+                          { key: 'date', header: 'Data', mobile: 'title' },
                           { key: 'amount', header: 'Valor' },
-                          { key: 'method', header: 'Método' },
                           { key: 'status', header: 'Estado' },
-                          { key: 'proof', header: 'Comprovativo' },
-                          { key: 'reason', header: 'Motivo' }
+                          { key: 'method', header: 'Método' },
+                          { key: 'proof', header: 'Comprovativo', mobile: 'hide' }
                         ]}
                         state={{
                           isLoading: topups.isLoading,
@@ -1221,7 +1119,11 @@ export function DriverViewPage() {
                             topup.created_at
                           )
                           return (
-                            <tr key={topup.id}>
+                            <DataRow
+                              key={topup.id}
+                              onOpen={() => setOpenTopup(topup)}
+                              label={`Abrir o carregamento de ${formatKwanza(topup.amount)}`}
+                            >
                               <td className="px-3 py-3 whitespace-nowrap">
                                 {createdAt.date}
                                 <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
@@ -1232,13 +1134,13 @@ export function DriverViewPage() {
                                 {formatKwanza(topup.amount)}
                               </td>
                               <td className="px-3 py-3">
-                                {getWalletTopupMethodTypeLabel(topup.method)}
-                              </td>
-                              <td className="px-3 py-3">
                                 <StatusBadge
                                   domain="walletTopup"
                                   value={topup.status}
                                 />
+                              </td>
+                              <td className="px-3 py-3">
+                                {getWalletTopupMethodTypeLabel(topup.method)}
                               </td>
                               <td className="px-3 py-3">
                                 {topup.proof_url ? (
@@ -1256,15 +1158,7 @@ export function DriverViewPage() {
                                   </span>
                                 )}
                               </td>
-                              {/* For a rejected top-up this is the reason the
-                                  admin wrote; for a failed one, what Unitel
-                                  returned. */}
-                              <td className="px-3 py-3 text-xs">
-                                {topup.rejected_reason ??
-                                  topup.failure_message ??
-                                  '—'}
-                              </td>
-                            </tr>
+                            </DataRow>
                           )
                         })}
                       </DataTable>
@@ -1290,9 +1184,9 @@ export function DriverViewPage() {
                       <DataTable
                         caption="Corridas do motorista"
                         columns={[
-                          { key: 'passenger', header: 'Passageiro' },
-                          { key: 'pickup', header: 'Origem' },
-                          { key: 'dropoff', header: 'Destino' },
+                          { key: 'passenger', header: 'Passageiro', mobile: 'title' },
+                          { key: 'pickup', header: 'Origem', mobile: 'hide' },
+                          { key: 'dropoff', header: 'Destino', mobile: 'hide' },
                           { key: 'amount', header: 'Valor' },
                           { key: 'status', header: 'Estado' }
                         ]}
@@ -1305,7 +1199,13 @@ export function DriverViewPage() {
                         empty={{ title: 'Nenhuma corrida encontrada' }}
                       >
                         {rides.items.map(ride => (
-                          <tr key={ride.id}>
+                          <DataRow
+                            key={ride.id}
+                            onOpen={() =>
+                              navigate(`${routsNameMain.rides.viewStr}${ride.id}`)
+                            }
+                            label={`Abrir a corrida de ${ride.user.name}`}
+                          >
                             <td className="px-3 py-3">{ride.user.name}</td>
                             <td className="px-3 py-3">
                               {ride.pickup.name ?? '—'}
@@ -1319,7 +1219,7 @@ export function DriverViewPage() {
                             <td className="px-3 py-3">
                               <StatusBadge domain="ride" value={ride.status} />
                             </td>
-                          </tr>
+                          </DataRow>
                         ))}
                       </DataTable>
                       <ListFooter
@@ -1342,69 +1242,41 @@ export function DriverViewPage() {
                         Veículos
                       </h3>
                       {rowsDataVehicles?.length ? (
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                          {rowsDataVehicles.map(vehicle => (
-                            <div
-                              key={vehicle.id}
-                              className={`p-4 flex flex-col gap-2 rounded-md border ${
-                                rowDataDriver.vehicle?.id === vehicle.id
-                                  ? 'border-primary-400 ring-2 ring-primary-200/30'
-                                  : 'border-gray-100 dark:border-gray-700'
-                              } bg-white dark:bg-gray-800`}
-                            >
-                              {/* Image */}
-                              <div className="h-28 w-full bg-gray-100 dark:bg-gray-700 rounded-md overflow-hidden flex items-center justify-center">
-                                <img
-                                  src={vehicle.image}
-                                  alt={vehicle.type}
-                                  className="object-cover w-full h-full"
-                                />
-                              </div>
-
-                              {/* Content */}
-                              <div className="flex flex-col items-center justify-between gap-2">
-                                {/* Brand & Actions */}
-                                <div className="w-full flex flex-row items-center justify-between">
-                                  <div className="w-full flex flex-col items-start gap-0">
-                                    <div className="font-medium text-gray-900 dark:text-gray-100">
-                                      {vehicle.brand} - {vehicle.model}
-                                    </div>
-                                    <div className="text-xs text-gray-500 dark:text-gray-400">
-                                      Matrícula: {vehicle.plate}
-                                    </div>
-                                  </div>
-
-                                  <div className="flex flex-row justify-start items-center gap-4">
-                                    <ActionsMenu
-                                      actions={actionsVehicle(vehicle)}
-                                    />
-                                  </div>
-                                </div>
-
-                                {/* Info */}
-                                <div className="w-full flex flex-col items-start justify-start gap-2">
-                                  <div className="w-full flex flex-row items-center justify-start">
-                                    <IoColorPaletteSharp
-                                      size={16}
-                                      className="text-xs text-gray-500 dark:text-gray-400 mr-1"
-                                    />
-                                    <span className="text-xs text-gray-500 dark:text-gray-400 mr-1">
-                                      Cor:{' '}
-                                    </span>
-                                    <span className="text-xs text-gray-700 dark:text-gray-200">
-                                      {vehicle.color}
-                                    </span>
-                                  </div>
-
-                                  <StatusBadge
-                                    domain="vehicle"
-                                    value={vehicle.status}
-                                  />
-                                </div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
+                        <ReviewGrid>
+                          {rowsDataVehicles.map(vehicle => {
+                            const submitted = vehicle.created_at
+                              ? formatDateTimeFromFirestore(vehicle.created_at as never)
+                              : null
+                            const vehicleDocs = (rowsDataDocuments ?? []).filter(
+                              doc => doc.vehicle_id === vehicle.id
+                            )
+                            return (
+                              <ReviewCard
+                                key={vehicle.id}
+                                thumbnail={vehicle.image}
+                                icon={<Car size={24} aria-hidden="true" />}
+                                title={vehicle.plate}
+                                subtitle={`${getVehicleTypeLabel(vehicle.type)} · ${vehicle.brand} ${vehicle.model} · ${vehicle.color}`}
+                                meta={[
+                                  rowDataDriver.vehicle?.id === vehicle.id
+                                    ? 'Viatura principal'
+                                    : '',
+                                  vehicleDocs.length
+                                    ? `${vehicleDocs.length} ${vehicleDocs.length === 1 ? 'documento' : 'documentos'}`
+                                    : ''
+                                ].filter(Boolean)}
+                                status={
+                                  <StatusBadge domain="vehicle" value={vehicle.status} />
+                                }
+                                date={
+                                  submitted ? `Submetida a ${submitted.date}` : 'Sem data'
+                                }
+                                label={`Abrir a viatura ${vehicle.plate}`}
+                                onOpen={() => setOpenVehicleId(vehicle.id)}
+                              />
+                            )
+                          })}
+                        </ReviewGrid>
                       ) : (
                         <EmptyState
                           compact
@@ -1459,19 +1331,13 @@ export function DriverViewPage() {
                       <DataTable
                         caption="Documentos submetidos"
                         columns={[
-                          { key: 'type', header: 'Tipo' },
+                          { key: 'type', header: 'Tipo', mobile: 'title' },
                           { key: 'status', header: 'Estado' },
                           // The expiry is what tells an approved document
                           // from an approved EXPIRED one, which looks approved
                           // in any listing.
                           { key: 'validity', header: 'Validade' },
-                          { key: 'date', header: 'Submetido em' },
-                          {
-                            key: 'actions',
-                            header: 'Acções',
-                            srOnly: true,
-                            width: 'w-[4rem]'
-                          }
+                          { key: 'date', header: 'Submetido em' }
                         ]}
                         state={{
                           isLoading: false,
@@ -1485,7 +1351,11 @@ export function DriverViewPage() {
                             doc as DocumentWithValidity
                           )
                           return (
-                            <tr key={doc.id}>
+                            <DataRow
+                              key={doc.id}
+                              onOpen={() => setOpenDocumentId(doc.id)}
+                              label={`Abrir ${getDocumentTypeLabel(doc.type)}`}
+                            >
                               <td
                                 className="px-3 py-3"
                                 title={`Código: ${doc.id}`}
@@ -1516,10 +1386,7 @@ export function DriverViewPage() {
                                   ).date
                                 }
                               </td>
-                              <td className="px-3 py-3">
-                                <ActionsMenu actions={actionsDocument(doc)} />
-                              </td>
-                            </tr>
+                            </DataRow>
                           )
                         })}
                       </DataTable>
@@ -1529,7 +1396,10 @@ export function DriverViewPage() {
                 {
                   value: 'missions',
                   label: 'Missões',
-                  content: <DriverProgressTracker driver_id={driverId!} />
+                  content: <DriverProgressTracker
+                      driver_id={driverId!}
+                      driverName={rowDataDriver.name}
+                    />
                 }
               ]}
             />
@@ -1563,68 +1433,58 @@ export function DriverViewPage() {
         </aside>
       </div>
 
-      {/*
-        The document decision sheet.
+      {isEditing && (
+        <ModalEditDriver
+          modalEditRowIsOpen
+          baseInfo={rowDataDriver}
+          setModalEditRowIsOpen={open => {
+            setEditing(open)
+            // The edit modal writes through the list's mutation: re-read the
+            // driver so this page shows what was saved.
+            if (!open) {
+              void fetchDriverById(driverId).then(fresh => {
+                if (fresh) setRowDataDriver(fresh)
+              })
+            }
+          }}
+        />
+      )}
 
-        ⚠️ **It exists because the button is not enough.** A rejection with no
-        reason left the driver guessing — which is what the panel did, and
-        `feedback` was never written. And an approval with no expiry leaves an
-        insurance policy **valid forever**, the opposite of what `expires_at`
-        exists to do.
-      */}
-      {documentDecision && (
-        <AppModal
-          isOpen
-          onClose={() => setDocumentDecision(null)}
-          variant="center"
-          size="sm"
-          title={`${documentDecision.decision === 'approved' ? 'Aprovar' : 'Recusar'} ${getDocumentTypeLabel(documentDecision.document.type)}`}
-          footer={
-            <>
-              <Button
-                variant="secondary"
-                onClick={() => setDocumentDecision(null)}
-              >
-                Cancelar
-              </Button>
-              <Button
-                variant={
-                  documentDecision.decision === 'approved' ? 'primary' : 'danger'
-                }
-                loading={isDecidingDocument}
-                disabled={
-                  documentDecision.decision === 'rejected' &&
-                  rejectionReason.trim().length < 5
-                }
-                onClick={handleDecideDocument}
-              >
-                {documentDecision.decision === 'approved'
-                  ? 'Aprovar'
-                  : 'Recusar'}
-              </Button>
-            </>
-          }
-        >
-          {documentDecision.decision === 'approved' ? (
-            <TextField
-              label="Validade (opcional)"
-              type="date"
-              value={chosenExpiry}
-              onChange={e => setChosenExpiry(e.target.value)}
-              hint="Guarda-se o fim desse dia, na hora de Luanda: a apólice cobre o dia inteiro. Deixe vazio se o documento não caduca."
-            />
-          ) : (
-            <TextAreaField
-              label="Motivo (obrigatório)"
-              value={rejectionReason}
-              onChange={e => setRejectionReason(e.target.value)}
-              rows={3}
-              autoFocus
-              placeholder="O que é que o motorista tem de corrigir?"
-              hint="É isto que o motorista vê, no documento. Sem motivo, volta a submeter o mesmo."
-            />
+      {openTopup && (
+        <DriverTopupDrawer topup={openTopup} onClose={() => setOpenTopup(null)} />
+      )}
+
+      {openVehicle && (
+        <DriverVehicleDrawer
+          vehicle={openVehicle}
+          documents={(rowsDataDocuments ?? []).filter(
+            doc => doc.vehicle_id === openVehicle.id
           )}
-        </AppModal>
+          isDefault={rowDataDriver.vehicle?.id === openVehicle.id}
+          // Reviewing a vehicle needs manage_vehicles; this page only needs
+          // manage_drivers.
+          canReview={can('manage_vehicles')}
+          canSetDefault={openVehicle.status !== 'under_analysis'}
+          isPending={isReviewingVehicle}
+          onClose={() => setOpenVehicleId(null)}
+          onApprove={() => handleValidateVehicle(openVehicle, 'validated')}
+          onReject={reason => handleValidateVehicle(openVehicle, 'rejected', reason)}
+          onSetDefault={() => void handleDefaultVehicle(openVehicle)}
+        />
+      )}
+
+      {openDocument && (
+        <DriverDocumentDrawer
+          key={openDocument.id}
+          document={openDocument}
+          siblings={idSiblings}
+          driverName={rowDataDriver.name}
+          canDecide
+          isPending={isDecidingDocument}
+          onClose={() => setOpenDocumentId(null)}
+          onApprove={expiry => handleDecideDocument(openDocument, 'approved', { expiry })}
+          onReject={reason => handleDecideDocument(openDocument, 'rejected', { reason })}
+        />
       )}
     </DetailPage>
   )
