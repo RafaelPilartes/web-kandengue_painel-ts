@@ -62,6 +62,16 @@ describe("BaseFirebaseDAO — search", () => {
     expect(ok.map((r) => r.id)).toEqual(["usr-1a2b3c4d5e6f"]);
   });
 
+  it("counts every match (beyond a 50-row read), with a dotted filter plus a status", async () => {
+    for (let i = 0; i < 60; i++) {
+      await seed(`row-${i}`, { owner: { id: "d1" }, status: "pending" });
+    }
+    await seed("row-x", { owner: { id: "d1" }, status: "approved" });
+    await seed("row-y", { owner: { id: "d2" }, status: "pending" });
+    const filters = { "owner.id": "d1", status: "pending" } as unknown as Partial<Row>;
+    expect(await dao.count({ filters })).toBe(60);
+  });
+
   it("applies dotted-path filters to the exact id hit", async () => {
     await seed("usr-1a2b3c4d5e6f", { meta: { role: "admin" }, search: { name: "x" } });
     const f = (role: string) =>

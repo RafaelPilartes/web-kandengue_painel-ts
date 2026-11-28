@@ -4,6 +4,10 @@ import { useCursorList } from '@/hooks/useCursorList'
 import { SEARCH_MIN_LENGTH } from '@rafaelpilartes/kandengue-shared/functions'
 import type { SettableDriverStatus } from '@/core/interfaces/IAdminDriverRepository'
 import { driverUseCase } from '@/domain/usecases/driverUseCase'
+import { documentUseCase } from '@/domain/usecases/documentUseCase'
+import { vehicleUseCase } from '@/domain/usecases/vehicleUseCase'
+import type { DocumentEntity } from '@/core/entities/Document'
+import type { VehicleEntity } from '@/core/entities/Vehicle'
 import { DriverEntity } from '@/core/entities/Driver'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
@@ -337,4 +341,39 @@ export function useDriverSearch(term: string, filters?: Partial<DriverEntity>) {
     enabled: term.trim().length >= SEARCH_MIN_LENGTH,
     staleTime: 30_000
   })
+}
+
+/**
+ * The driver page's "vehicles" and "pending documents" cards. Server counts
+ * with the same filters as the (capped) full read the header facts come from:
+ * a `.length` over that read would stop at its cap.
+ */
+export function useDriverHeaderCounts(driverId: string | undefined) {
+  const vehicles = useQuery({
+    queryKey: [firebaseCollections.vehicles.root, 'count', 'driver', driverId],
+    queryFn: () =>
+      vehicleUseCase.executeCount({
+        filters: { user_id: driverId } as Partial<VehicleEntity>
+      }),
+    enabled: !!driverId,
+    staleTime: 1000 * 30
+  })
+  const pendingDocuments = useQuery({
+    queryKey: [
+      firebaseCollections.documents.root,
+      'count',
+      'driver-pending',
+      driverId
+    ],
+    queryFn: () =>
+      documentUseCase.executeCount({
+        filters: {
+          'user.id': driverId,
+          status: 'pending'
+        } as unknown as Partial<DocumentEntity>
+      }),
+    enabled: !!driverId,
+    staleTime: 1000 * 30
+  })
+  return { vehicles, pendingDocuments }
 }
