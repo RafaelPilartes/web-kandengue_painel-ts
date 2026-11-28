@@ -1,8 +1,7 @@
 import React from 'react'
-import { Pencil, Trash2 } from 'lucide-react'
 import type { AdminInterface } from '../../interfaces/IAdmin'
 import { getAdminRoleLabel } from '../../utils/gettersLabels'
-import { ActionsMenu } from '../ActionsMenu'
+import { DataRow } from '@/components/list/DataTable'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { StatusBadge } from '@/components/ui/status-badge'
@@ -11,8 +10,8 @@ import type { AdminRow } from '@/modules/Api/rest/adminAccess.dao'
 
 interface TableRowProps {
   rowItem: AdminInterface
-  handleDeleteRow: (item: AdminInterface) => void
-  openModalEditRow: (item: AdminInterface) => void
+  /** Opens the read-only detail drawer. */
+  onOpen: (item: AdminInterface) => void
   /** Department and level come from the API directory, not the Firestore entity. */
   access?: AdminRow
   departmentName?: string
@@ -21,19 +20,20 @@ interface TableRowProps {
 }
 
 /*
- * There is no "Ver detalhes" entry on purpose: `/users/admins/view/:id` has no
- * route and led to the 404. It comes back when the admin detail screen exists.
+ * Nothing is edited or deleted from the row: the detail drawer opens on click
+ * and "Editar" lives there. Deleting an admin is not offered anywhere because
+ * the Firestore rules refuse it; it has to go through the API with an audit
+ * line first.
  */
 const TableRow: React.FC<TableRowProps> = ({
   rowItem,
-  openModalEditRow,
-  handleDeleteRow,
+  onOpen,
   access,
   departmentName,
   profileName
 }) => {
   return (
-    <tr className="transition-colors">
+    <DataRow onOpen={() => onOpen(rowItem)} label={`Abrir ${rowItem.name}`}>
       <td className="px-3 py-3">
         <div className="flex flex-row items-center justify-start gap-3">
           <Avatar src={rowItem.photo} alt={rowItem.name} size="sm" />
@@ -47,42 +47,24 @@ const TableRow: React.FC<TableRowProps> = ({
           </div>
         </div>
       </td>
-      <td className="px-3 py-3">{rowItem.phone || '—'}</td>
       <td className="px-3 py-3">
-        {departmentName ?? getAdminRoleLabel(rowItem.role)}
-      </td>
-      <td className="px-3 py-3">
-        {access?.is_direction ? (
-          <Badge tone="brand">Direcção</Badge>
-        ) : profileName ? (
-          <Badge tone="neutral">{profileName}</Badge>
-        ) : (
-          <Badge tone="warning">Sem perfil</Badge>
-        )}
+        <div className="flex flex-col items-start gap-1">
+          <span>{departmentName ?? getAdminRoleLabel(rowItem.role)}</span>
+          {access?.is_direction ? (
+            <Badge tone="brand">Direcção</Badge>
+          ) : profileName ? (
+            <Badge tone="neutral">{profileName}</Badge>
+          ) : (
+            <Badge tone="warning">Sem perfil</Badge>
+          )}
+        </div>
       </td>
       <td className="px-3 py-3">
         <StatusBadge domain="account" value={rowItem.status} />
       </td>
+      <td className="px-3 py-3">{rowItem.phone || '—'}</td>
       <td className="px-3 py-3">{formatRegisteredAt(rowItem.created_at)}</td>
-      <td className="px-3 py-3">
-        <ActionsMenu
-          actions={[
-            {
-              icon: <Pencil size={16} />,
-              label: 'Editar',
-              onClick: () => openModalEditRow(rowItem)
-            },
-            {
-              icon: <Trash2 size={16} />,
-              label: 'Eliminar',
-              onClick: () => handleDeleteRow(rowItem),
-              className:
-                'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900'
-            }
-          ]}
-        />
-      </td>
-    </tr>
+    </DataRow>
   )
 }
 

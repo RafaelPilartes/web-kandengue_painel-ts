@@ -22,18 +22,14 @@ function openMenu() {
 }
 
 describe('people list rows', () => {
-  it('does not offer the admin detail, which has no screen', () => {
-    inTable(
-      <TableRowAdmin
-        rowItem={{ id: 'a1', name: 'Ana Silva', email: 'ana@x.ao' } as never}
-        handleDeleteRow={vi.fn()}
-        openModalEditRow={vi.fn()}
-      />
-    )
-    openMenu()
-    expect(screen.queryByText('Ver detalhes')).toBeNull()
-    expect(screen.getByText('Editar')).toBeTruthy()
-    expect(screen.getByText('Eliminar')).toBeTruthy()
+  it('opens the admin detail on click and has no row menu or delete', () => {
+    const onOpen = vi.fn()
+    const item = { id: 'a1', name: 'Ana Silva', email: 'ana@x.ao' } as never
+    inTable(<TableRowAdmin rowItem={item} onOpen={onOpen} />)
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
+    expect(screen.queryByText('Eliminar')).toBeNull()
+    fireEvent.click(screen.getByText('Ana Silva'))
+    expect(onOpen).toHaveBeenCalledWith(item)
   })
 
   it('offers detail, edit and delete for a passenger', () => {
