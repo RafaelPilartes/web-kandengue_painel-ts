@@ -1,10 +1,21 @@
 // core/interfaces/IPromotionRepository.ts
 import type { IBaseRepository } from './IBaseRepository'
 import type { AllowedUser } from '@rafaelpilartes/kandengue-shared/interfaces'
+import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type {
   PromotionEntity,
   PromotionUsageEntity
 } from '../entities/Promotion'
+
+/** An allowed user with the `id` the cursor lists need (the user id). */
+export type AllowedUserRow = AllowedUser & { id: string }
+
+/** Usage count shapes: equality on `status`, or a `created_at` range. */
+export interface UsageCountQuery {
+  status?: string
+  createdFrom?: Date
+  createdBefore?: Date
+}
 
 /**
  * **Só leitura.** As escritas saíram daqui para o `IAdminPromotionRepository`,
@@ -28,9 +39,19 @@ export interface IPromotionRepository
   /** Atalho de leitura — o código normalizado é o id do documento. */
   getByCode(code: string): Promise<PromotionEntity | null>
 
-  /** Lista de permitidos (subcolecção — evita o limite de 1MB de um array). */
-  listAllowedUsers(code: string): Promise<AllowedUser[]>
+  /** One cursor page of the allowed users (subcollection), by user id. */
+  listAllowedUsersPage(
+    code: string,
+    options?: { limit?: number; after?: string | null }
+  ): Promise<ListResponseType<AllowedUserRow[]>>
 
-  /** Usos da promoção — leitura para o detalhe. */
-  listUsages(code: string, limit?: number): Promise<PromotionUsageEntity[]>
+  countAllowedUsers(code: string): Promise<number>
+
+  /** One cursor page of the promotion's usages, newest first. */
+  listUsagesPage(
+    code: string,
+    options?: { limit?: number; after?: string | null }
+  ): Promise<ListResponseType<PromotionUsageEntity[]>>
+
+  countUsages(code: string, q?: UsageCountQuery): Promise<number>
 }

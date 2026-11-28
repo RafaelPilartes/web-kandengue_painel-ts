@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -23,7 +23,18 @@ import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { routsNameMain } from '@/constants/routsName'
 import { formatMoney, formatKwanza } from '@/utils/number'
 import { showToast } from '@/utils/toasts'
-import { usePromotionDetailViewModel, usePromotionsActions } from '@/viewModels/PromotionViewModel'
+import { LoadMore } from '@/components/LoadMore'
+import { formatAmount } from '@/utils/number'
+import {
+  useAllowedUsersCount,
+  useAllowedUsersList,
+  usePromotionDetailViewModel,
+  usePromotionUsageBreakdown,
+  usePromotionUsagesByDay,
+  usePromotionUsagesCount,
+  usePromotionUsagesList,
+  usePromotionsActions
+} from '@/viewModels/PromotionViewModel'
 
 ChartJS.register(
   CategoryScale,
@@ -37,44 +48,16 @@ ChartJS.register(
 export function PromotionDetailsPage() {
   const { code } = useParams<{ code: string }>()
   const navigate = useNavigate()
-  const { promotion, usages, allowedUsers, isLoading } =
-    usePromotionDetailViewModel(code)
+  const { promotion, isLoading } = usePromotionDetailViewModel(code)
   const { toggleActive } = usePromotionsActions()
-
-  const usageBreakdown = useMemo(() => {
-    const counts = { used: 0, reserved: 0, cancelled: 0, expired: 0 }
-    for (const u of usages) {
-      counts[u.status as keyof typeof counts] =
-        (counts[u.status as keyof typeof counts] ?? 0) + 1
-    }
-    return counts
-  }, [usages])
-
-  // gráfico: usos por dia (últimos 14 dias)
-  const usageByDay = useMemo(() => {
-    const days: { label: string; key: string }[] = []
-    const now = new Date()
-    for (let i = 13; i >= 0; i--) {
-      const d = new Date(now)
-      d.setDate(d.getDate() - i)
-      const key = d.toISOString().slice(0, 10)
-      days.push({
-        label: `${d.getDate()}/${d.getMonth() + 1}`,
-        key
-      })
-    }
-    const counts = days.map(({ key }) => {
-      return usages.filter(u => {
-        if (u.status !== 'used') return false
-        const k = u.updated_at.toISOString().slice(0, 10)
-        return k === key
-      }).length
-    })
-    return {
-      labels: days.map(d => d.label),
-      data: counts
-    }
-  }, [usages])
+  const usagesList = usePromotionUsagesList(code)
+  const { data: usagesCount } = usePromotionUsagesCount(code)
+  const { data: breakdown } = usePromotionUsageBreakdown(code)
+  const { data: usageByDay } = usePromotionUsagesByDay(code)
+  const hasSpecificUsers = !!promotion?.rules?.has_specific_users
+  const { data: allowedCount } = useAllowedUsersCount(code, hasSpecificUsers)
+  const allowedList = useAllowedUsersList(code, hasSpecificUsers)
+  const usages = usagesList.items
 
   if (isLoading) {
     return (
@@ -98,10 +81,9 @@ export function PromotionDetailsPage() {
     )
   }
 
-  // Métricas agregadas: usar os contadores shard autoritativos
-  // (used_count_approx/reserved_count_approx), não usageBreakdown — que
-  // só reflete os 200 registos mais recentes e subestima o uso real em
-  // promoções populares.
+  // Headline metrics use the authoritative shard counters
+  // (used_count_approx/reserved_count_approx); the breakdown below is one
+  // count per usage status.
   const total = promotion.usage_limit_total
   const used = promotion.used_count_approx
   const reserved = promotion.reserved_count_approx
@@ -208,11 +190,11 @@ export function PromotionDetailsPage() {
           </h3>
           <Bar
             data={{
-              labels: usageByDay.labels,
+              labels: usageByDay?.labels ?? [],
               datasets: [
                 {
                   label: 'Rides com promo',
-                  data: usageByDay.data,
+                  data: usageByDay?.data ?? [],
                   backgroundColor: '#10B981'
                 }
               ]
@@ -231,10 +213,10 @@ export function PromotionDetailsPage() {
             Breakdown
           </h3>
           <div className="flex flex-col gap-2 text-sm">
-            <Row label="Usados" value={usageBreakdown.used} />
-            <Row label="Reservados" value={usageBreakdown.reserved} />
-            <Row label="Cancelados" value={usageBreakdown.cancelled} />
-            <Row label="Expirados" value={usageBreakdown.expired} />
+            <Row label="Usados" value={breakdown?.used} />
+            <Row label="Reservados" value={breakdown?.reserved} />
+            <Row label="Cancelados" value={breakdown?.cancelled} />
+            <Row label="Expirados" value={breakdown?.expired} />
           </div>
 
           {promotion.referral?.enabled && (
@@ -262,7 +244,23 @@ export function PromotionDetailsPage() {
               <p className="text-xs uppercase font-semibold text-gray-500">
                 Utilizadores autorizados
               </p>
-              <p className="text-sm mt-1">{allowedUsers.length} utilizadores</p>
+              <p className="text-sm mt-1">
+                {allowedCount === undefined
+                  ? 'A contar…'
+                  : `${formatAmount(allowedCount, { decimals: 0 })} utilizadores`}
+              </p>
+              <ul className="mt-2 flex flex-col gap-1">
+                {allowedList.items.map(u => (
+                  <li key={u.id} className="font-mono text-xs text-gray-600 dark:text-gray-300">
+                    {u.user_id}
+                  </li>
+                ))}
+              </ul>
+              <LoadMore
+                hasMore={!!allowedList.hasNextPage}
+                loading={allowedList.isFetchingNextPage}
+                onClick={() => allowedList.fetchNextPage()}
+              />
             </div>
           )}
         </div>
@@ -271,7 +269,11 @@ export function PromotionDetailsPage() {
       {/* Lista de usages recentes */}
       <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700">
         <h3 className="px-6 py-4 text-lg font-semibold text-gray-800 dark:text-white border-b border-gray-100 dark:border-gray-700">
-          Usos recentes ({usages.length})
+          Usos recentes (
+          {usagesCount === undefined
+            ? '…'
+            : formatAmount(usagesCount, { decimals: 0 })}
+          )
         </h3>
         {usages.length === 0 ? (
           <div className="p-8 text-center text-gray-500">
@@ -290,7 +292,7 @@ export function PromotionDetailsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                {usages.slice(0, 50).map(u => (
+                {usages.map(u => (
                   <tr
                     key={u.id}
                     className="text-gray-800 dark:text-gray-200"
@@ -314,6 +316,11 @@ export function PromotionDetailsPage() {
                 ))}
               </tbody>
             </table>
+            <LoadMore
+              hasMore={!!usagesList.hasNextPage}
+              loading={usagesList.isFetchingNextPage}
+              onClick={() => usagesList.fetchNextPage()}
+            />
           </div>
         )}
       </div>
@@ -353,12 +360,12 @@ function MetricCard({
   )
 }
 
-function Row({ label, value }: { label: string; value: number }) {
+function Row({ label, value }: { label: string; value: number | undefined }) {
   return (
     <div className="flex justify-between items-center">
       <span className="text-gray-600 dark:text-gray-400">{label}</span>
       <span className="font-semibold text-gray-800 dark:text-white">
-        {value}
+        {value === undefined ? '…' : formatAmount(value, { decimals: 0 })}
       </span>
     </div>
   )
