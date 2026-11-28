@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { AlertTriangle, Plus, Trash2 } from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
 import { Spinner } from 'phosphor-react'
 import { ConfirmModal, type ConfirmResult } from '@/components/modal/ConfirmModal'
 import { CopyField } from '@/components/CopyField'
@@ -31,15 +31,13 @@ import {
 } from '@rafaelpilartes/kandengue-shared/enums'
 import {
   pricingProfileId,
+  parseClockTime,
   validatePricingProfile,
   vehicleTypesForRide
 } from '@rafaelpilartes/kandengue-shared/functions'
-import type { RateBandInterface } from '@rafaelpilartes/kandengue-shared/interfaces'
 import {
-  bandFieldKey,
-  bandHours,
-  bandIndexForPeriod,
-  bandName,
+  bandIndexAtMinute,
+  bandTitle,
   buildProfileDiff,
   buildRideEffects,
   emptyState,
@@ -51,6 +49,7 @@ import {
   type FormState
 } from '@/utils/pricingProfileForm'
 import { ProfileReview } from './ProfileReview'
+import { BandsSection } from './bands/BandsSection'
 
 // A validação é a da lib, a correr no browser antes de gravar — as faixas a
 // cobrir as 24 h sem sobreposição, os payouts a somar 100, a combinação
@@ -132,7 +131,8 @@ export function PricingProfileFormPage() {
   // The preview's own inputs: a ride of X km with Y min of waiting, in a band.
   const [previewKm, setPreviewKm] = useState(5)
   const [previewWait, setPreviewWait] = useState(0)
-  const [previewBand, setPreviewBand] = useState<number | null>(null)
+  // Local time of the ride, in the profile's own time zone.
+  const [previewTime, setPreviewTime] = useState('12:00')
 
   const existing = useMemo(
     () => (isEdit ? profiles.find(p => p.id === profileId) ?? null : null),
@@ -206,10 +206,13 @@ export function PricingProfileFormPage() {
     [reviewOpen, savedInput, input]
   )
 
-  const bandIndex = Math.min(
-    previewBand ?? bandIndexForPeriod(form.rate_bands, 'day'),
-    form.rate_bands.length - 1
-  )
+  // The band the ride falls in, by the lib's own resolver; a gap falls back to the first.
+  const previewMinute = /^\d\d:\d\d$/.test(previewTime)
+    ? parseClockTime(previewTime as Parameters<typeof parseClockTime>[0])
+    : null
+  const appliedBand =
+    previewMinute === null ? null : bandIndexAtMinute(form.rate_bands, previewMinute)
+  const bandIndex = Math.min(appliedBand ?? 0, form.rate_bands.length - 1)
   const preview = useMemo(
     () => previewFare(input, { distance_km: previewKm, wait_minutes: previewWait, bandIndex }),
     [input, previewKm, previewWait, bandIndex]
@@ -237,12 +240,6 @@ export function PricingProfileFormPage() {
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm(prev => ({ ...prev, [key]: value }))
-
-  const updateBand = (index: number, patch: Partial<RateBandInterface>) =>
-    setForm(prev => ({
-      ...prev,
-      rate_bands: prev.rate_bands.map((band, i) => (i === index ? { ...band, ...patch } : band))
-    }))
 
   const handleRideChange = (rideType: RideType) => {
     const allowed = vehicleTypesForRide(rideType)
@@ -326,9 +323,6 @@ export function PricingProfileFormPage() {
   ].filter(Boolean).length
   const payoutSum = form.driver_percent + form.company_percent + form.pension_fund_percent
   const payoutOk = Math.abs(payoutSum - 100) <= 1e-3
-  const bandHourErrors = form.rate_bands.some(
-    (_, i) => !!errorOf(bandFieldKey(i, 'hours'))
-  ) || !!errorOf('bands')
   const surchargeCap = Number.isFinite(form.max_surcharge_percent) ? form.max_surcharge_percent : 0
 
   return (
@@ -412,123 +406,11 @@ export function PricingProfileFormPage() {
             </Panel>
           )}
 
-          <SettingsGroup
-            title="Quanto custa uma corrida"
-            description="O preço de partida, por km e por minuto de espera, em cada parte do dia."
-            advanced={{
-              label: 'Mudar as horas das faixas',
-              defaultOpen: bandHourErrors,
-              children: (
-                <>
-                  <p className="text-xs text-gray-600 dark:text-gray-300">
-                    As faixas cobrem as 24 h sem se sobreporem; o fim pode passar a
-                    meia-noite. O fim não conta: às 17:31 já é a faixa seguinte.
-                  </p>
-                  {errorOf('bands') && (
-                    <p role="alert" className="text-sm text-primary-300 dark:text-primary-100">
-                      {errorOf('bands')}
-                    </p>
-                  )}
-                  {form.rate_bands.map((band, i) => (
-                    <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-end gap-3">
-                      <FormField
-                        label={`${bandName(form.rate_bands, i)} · Começa às`}
-                        type="time"
-                        value={band.start_time}
-                        error={errorOf(bandFieldKey(i, 'hours'))}
-                        onChange={e => updateBand(i, { start_time: e.target.value })}
-                      />
-                      <FormField
-                        label="Acaba às"
-                        type="time"
-                        error={errorOf(bandFieldKey(i, 'hours'))}
-                        value={band.end_time}
-                        onChange={e => updateBand(i, { end_time: e.target.value })}
-                      />
-                      <Button
-                        variant="ghost"
-                        aria-label={`Remover ${bandName(form.rate_bands, i)}`}
-                        disabled={form.rate_bands.length <= 1}
-                        onClick={() => update('rate_bands', form.rate_bands.filter((_, j) => j !== i))}
-                        icon={<Trash2 size={16} aria-hidden="true" />}
-                      />
-                    </div>
-                  ))}
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className="self-start"
-                    icon={<Plus size={14} aria-hidden="true" />}
-                    onClick={() =>
-                      update('rate_bands', [
-                        ...form.rate_bands,
-                        { start_time: '00:00', end_time: '00:00', base_fare: 0, price_per_km: 0, price_per_minute: 0, wait_time_free_minutes: 0 }
-                      ])
-                    }
-                  >
-                    Acrescentar faixa
-                  </Button>
-                </>
-              )
-            }}
-          >
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {form.rate_bands.map((band, i) => (
-                <fieldset
-                  key={i}
-                  className="flex flex-col gap-4 rounded-lg border border-gray-200 p-4 dark:border-gray-700"
-                >
-                  <legend className="px-1 text-sm font-semibold text-dark dark:text-light">
-                    {bandName(form.rate_bands, i)}
-                    <span className="ml-2 font-normal text-gray-500 dark:text-gray-400">
-                      {bandHours(band)}
-                    </span>
-                  </legend>
-                  <FormField
-                    label="Preço de partida"
-                    unit="Kz"
-                    type="number"
-                    min={0}
-                    hint="Cobra-se em qualquer corrida, mesmo de 0 km."
-                    value={band.base_fare}
-                    error={errorOf(bandFieldKey(i, 'base_fare'))}
-                    onChange={e => updateBand(i, { base_fare: Number(e.target.value) })}
-                  />
-                  <FormField
-                    label="Por km"
-                    unit="Kz/km"
-                    type="number"
-                    min={0}
-                    hint="Multiplica pela distância da rota."
-                    value={band.price_per_km}
-                    error={errorOf(bandFieldKey(i, 'price_per_km'))}
-                    onChange={e => updateBand(i, { price_per_km: Number(e.target.value) })}
-                  />
-                  <FormField
-                    label="Por minuto de espera, depois dos minutos grátis"
-                    unit="Kz/min"
-                    type="number"
-                    min={0}
-                    hint="Só a espera na recolha. O tempo a conduzir não se cobra."
-                    value={band.price_per_minute}
-                    error={errorOf(bandFieldKey(i, 'price_per_minute'))}
-                    onChange={e => updateBand(i, { price_per_minute: Number(e.target.value) })}
-                  />
-                  <FormField
-                    label="Espera grátis"
-                    unit="min"
-                    type="number"
-                    min={0}
-                    step={1}
-                    hint="Os primeiros minutos de espera não se cobram."
-                    value={band.wait_time_free_minutes}
-                    error={errorOf(bandFieldKey(i, 'wait_time_free_minutes'))}
-                    onChange={e => updateBand(i, { wait_time_free_minutes: Number(e.target.value) })}
-                  />
-                </fieldset>
-              ))}
-            </div>
-          </SettingsGroup>
+          <BandsSection
+            bands={form.rate_bands}
+            onChange={bands => update('rate_bands', bands)}
+            error={errorOf('bands')}
+          />
 
           <Panel
             title="Preço mínimo"
@@ -704,12 +586,11 @@ export function PricingProfileFormPage() {
             waitMinutes={previewWait}
             onDistanceChange={setPreviewKm}
             onWaitChange={setPreviewWait}
-            bands={form.rate_bands.map((_, index) => ({
-              index,
-              label: bandName(form.rate_bands, index)
-            }))}
-            bandIndex={bandIndex}
-            onBandChange={setPreviewBand}
+            time={previewTime}
+            onTimeChange={setPreviewTime}
+            appliedBandLabel={
+              appliedBand === null ? null : bandTitle(form.rate_bands, appliedBand)
+            }
             result={preview}
             previousTotal={previousTotal}
             previousInactive={previousInactive}
