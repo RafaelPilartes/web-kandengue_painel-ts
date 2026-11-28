@@ -228,6 +228,19 @@ export function useDriversActions() {
   }
 }
 
+/**
+ * True number of online drivers, for the "showing X of Y" caption of the
+ * fleet map (the live listener is capped). Refreshed every 60 s.
+ */
+export function useOnlineDriverCount() {
+  return useQuery({
+    queryKey: [firebaseCollections.drivers.root, 'count', 'online'],
+    queryFn: () => driverUseCase.executeCount({ filters: { is_online: true } }),
+    staleTime: 30_000,
+    refetchInterval: 60_000
+  })
+}
+
 export function useDriversOnlineRealtime() {
   const [drivers, setDrivers] = useState<DriverEntity[]>([])
   const [isLoading, setIsLoading] = useState(false)
