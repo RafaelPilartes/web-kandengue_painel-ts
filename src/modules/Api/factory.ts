@@ -18,6 +18,8 @@ import type { IMissionRepository } from '@/core/interfaces/IMissionRepository'
 import { FirebaseMissionDAO } from './firebase/mission.dao'
 import type { INotificationRepository } from '@/core/interfaces/INotificationRepository'
 import { FirebaseNotificationDAO } from './firebase/notification.dao'
+import type { IMetricsDailyRepository } from '@/core/interfaces/IMetricsDailyRepository'
+import { FirebaseMetricsDailyDAO } from './firebase/metricsDaily.dao'
 import type { IPromotionRepository } from '@/core/interfaces/IPromotionRepository'
 import { FirebasePromotionDAO } from './firebase/promotion.dao'
 import type { IRideRepository } from '@/core/interfaces/IRideRepository'
@@ -77,6 +79,7 @@ class ApiFactory {
   private _files?: IFileRepository
   private _missions?: IMissionRepository
   private _notifications?: INotificationRepository
+  private _metricsDaily?: IMetricsDailyRepository
   private _promotions?: IPromotionRepository
   private _rides?: IRideRepository
   private _rideRates?: IRideRateRepository
@@ -135,6 +138,10 @@ class ApiFactory {
 
   get notifications(): INotificationRepository {
     return (this._notifications ??= new FirebaseNotificationDAO())
+  }
+
+  get metricsDaily(): IMetricsDailyRepository {
+    return (this._metricsDaily ??= new FirebaseMetricsDailyDAO())
   }
 
   get promotions(): IPromotionRepository {
