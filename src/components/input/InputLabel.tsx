@@ -1,19 +1,21 @@
-import { fieldControl, fieldLabel } from '@/components/ui/field'
-import { cn } from '@/lib/tailwind-merge'
+import { FormField } from '@/components/ui/field'
 import { Controller } from 'react-hook-form'
 
 interface CustomInputProps {
-  control?: any // Controlador do react-hook-form
-  error?: any // Erros do react-hook-form
-  isDisabled?: boolean // Erros do react-hook-form
+  control?: any // react-hook-form controller
+  error?: any // react-hook-form field error
+  isDisabled?: boolean
   type: string
   htmlFor: string
   label: string
+  /** Help shown under the field while there is no error. */
+  hint?: string
   defaultValue?: string
   placeholder?: string
   required?: boolean
 }
 
+/** A react-hook-form text input drawn as the panel's `FormField`. */
 export function CustomInput({
   control,
   error,
@@ -21,41 +23,33 @@ export function CustomInput({
   type,
   htmlFor,
   label,
+  hint,
   defaultValue,
   placeholder,
   required
 }: CustomInputProps) {
   return (
-    <>
-      <div className="w-full">
-        <label htmlFor={htmlFor} className={cn(fieldLabel, 'mb-1.5 block')}>
-          {label}
-        </label>
-        <Controller
-          name={htmlFor}
-          control={control}
-          defaultValue=""
-          rules={{ required: 'Por favor, preencha este campo!' }}
-          render={({ field }) => (
-            <input
-              type={type}
-              defaultValue={defaultValue}
-              disabled={isDisabled}
-              id={htmlFor}
-              {...field}
-              className={fieldControl}
-              placeholder={placeholder ? placeholder : ''}
-              required={required}
-            />
-          )}
-        />
-
-        {error && (
-          <span className="errorMessage py-1 text-red-600 text-xs font-medium ">
-            {error.message}
-          </span>
+    <div className="w-full">
+      <Controller
+        name={htmlFor}
+        control={control}
+        defaultValue=""
+        rules={{ required: 'Por favor, preencha este campo!' }}
+        render={({ field }) => (
+          <FormField
+            type={type}
+            defaultValue={defaultValue}
+            disabled={isDisabled}
+            id={htmlFor}
+            label={label}
+            hint={hint}
+            error={error?.message}
+            {...field}
+            placeholder={placeholder ? placeholder : ''}
+            required={required}
+          />
         )}
-      </div>
-    </>
+      />
+    </div>
   )
 }

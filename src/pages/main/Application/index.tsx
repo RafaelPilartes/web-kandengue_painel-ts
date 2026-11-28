@@ -1,15 +1,17 @@
 import { useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import swal from 'sweetalert'
-import { IoSearchSharp } from 'react-icons/io5'
-import { Spinner } from 'phosphor-react'
 
 // Components
 import TableRow from '@/components/table/TableRowApplication'
-import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { ExportListButton } from '@/components/ExportListButton'
 import { ListFooter } from '@/components/ListFooter'
-import { InputWithButton } from '@/components/input/InputWithButton'
+import { ListPage } from '@/components/list/ListPage'
+import { DataTable, type DataTableColumn } from '@/components/list/DataTable'
+import { SearchField } from '@/components/ui/search-field'
+import { useConfirm } from '@/hooks/useConfirm'
+import { showToast } from '@/utils/toasts'
+import { mapFirebaseError } from '@/helpers/mapFirebaseError'
+import type { ApplicationInterface } from '@/interfaces/IApplication'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
 
 // Data
@@ -40,20 +42,27 @@ export function ApplicationPage() {
 
   const { deleteApplication } = useApplicationsActions()
   const list = useApplicationsList({ filters, searchTerm: search.debounced })
-  const { data: count } = useApplicationCount(filters)
+  const { data: count, isError: countError, refetch: refetchCount } =
+    useApplicationCount(filters)
   const found = useApplicationSearch(search.active ? search.debounced : '', filters)
 
   const applications = search.active ? (found.data ?? []) : list.items
   const isLoadingApplications = search.active ? found.isLoading : list.isLoading
+  const isErrorApplications = search.active ? found.isError : !!list.error
+  const retryApplications = search.active ? found.refetch : list.refetch
+  const confirm = useConfirm()
 
-  // Consts
-  const namePageUppercase = 'Candidaturas'
-  const namePageLowercase = 'candidaturas'
+  const breadcrumbs = [
+    { label: 'Utilizadores' },
+    { label: 'Candidaturas' }
+  ]
 
-  const itemsBreadcrumbs = [
-    { label: 'Início', to: routsNameMain.home },
-    { label: namePageUppercase, to: routsNameMain.users.applications.index },
-    { label: 'Listagem' }
+  const columns: DataTableColumn[] = [
+    { key: 'candidate', header: 'Candidato', width: 'min-w-[16rem]' },
+    { key: 'contact', header: 'Contacto', width: 'min-w-[8rem]' },
+    { key: 'status', header: 'Estado da candidatura', width: 'min-w-[8rem]' },
+    { key: 'registeredAt', header: 'Recebida em', width: 'min-w-[8rem]' },
+    { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[4rem]' }
   ]
 
   // Navegação
@@ -80,20 +89,27 @@ export function ApplicationPage() {
   }
 
   // Exclusão com confirmação
-  function handleDeleteRow(id: string) {
-    swal({
-      title: 'Tem certeza?',
-      text: 'Uma vez excluído, você não poderá recuperar!',
-      buttons: ['Cancelar', 'Confirmar'],
-      icon: 'warning',
-      dangerMode: true
-    }).then(async willDelete => {
-      if (willDelete) {
-        deleteApplication.mutate(id)
-      } else {
-        swal('O registro está seguro!', { icon: 'error' })
-      }
+  async function handleDeleteRow(item: ApplicationInterface) {
+    const name = `${item.first_name} ${item.last_name}`.trim()
+    const confirmed = await confirm({
+      title: `Eliminar a candidatura de ${name}?`,
+      description:
+        'A candidatura deixa de aparecer na lista. Esta acção não se pode desfazer.',
+      confirmLabel: 'Eliminar candidatura',
+      tone: 'danger'
     })
+    if (!confirmed) return
+
+    try {
+      await deleteApplication.mutateAsync(item.id as string)
+      showToast('success', `Candidatura de ${name} eliminada.`)
+    } catch (error) {
+      const message = mapFirebaseError(error)
+      showToast(
+        'error',
+        `Não foi possível eliminar a candidatura. ${String(message)}`
+      )
+    }
   }
 
   // Tabela
@@ -110,102 +126,85 @@ export function ApplicationPage() {
     [applications]
   )
 
+  const isFiltered = search.active || filters?.status !== undefined
+
+  // No create button: applications come from the website's form, so the
+  // header ends with the export and leaves no gap.
   return (
-    <div className="w-full h-full flex flex-col gap-6">
-      {/* Header */}
-      <div className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-6">
-        <div className="w-full flex flex-row justify-between items-center max-w-s-960:flex-col max-w-s-960:items-start gap-2">
-          <h1 className="text-2xl font-bold text-dark dark:text-light">
-            {namePageUppercase}
-          </h1>
-          <Breadcrumbs items={itemsBreadcrumbs} />
+    <ListPage
+      header={{
+        title: 'Candidaturas',
+        description:
+          'Consulte as candidaturas de quem quer ser motorista, enviadas pelo site.',
+        breadcrumbs
+      }}
+      filters={
+        <div className="w-full min-w-[12rem] max-w-[16rem]">
+          <SelectSearchableCustom
+            name="status"
+            label="Estado da candidatura"
+            options={applicationStatusOptions}
+            onOptionChange={e => handleApplicationStatusChange(e as string)}
+          />
         </div>
-      </div>
-
-      {/* Ações */}
-      <div className="w-full grid gap-6 md:grid-cols-5">
-        {/* Filtro por status */}
-        <SelectSearchableCustom
-          name="status"
-          label="Status"
-          options={applicationStatusOptions}
-          onOptionChange={e => handleApplicationStatusChange(e as string)}
+      }
+      search={
+        <SearchField
+          label="Pesquisar candidaturas"
+          // Prefix search: matches the start of the name, phone, email or the exact ID.
+          placeholder="Pesquisar por nome, telefone, email ou ID"
+          onChange={e => search.setTerm(e.target.value)}
         />
-      </div>
-      <div className="w-full flex flex-row justify-between items-end max-w-s-960:flex-col max-w-s-960:items-start gap-2">
-        <div className="flex flex-row gap-4 items-center max-w-s-640:flex-col max-w-s-640:items-start">
-          <ExportListButton
-            count={count}
-            fetchPage={(after, limit) => fetchApplicationsPage({ filters, limit, after })}
-            toRows={toApplicationExportRows}
-            filename="applications"
-            title="Candidaturas"
-            searchRows={search.active ? applications : null}
-          />
-        </div>
-
-        <div className="w-full max-w-sm">
-          <InputWithButton
-            onChange={e => search.setTerm(e.target.value)}
-            // Prefix search: matches the start of the name, phone, email or the exact ID.
-            placeholder="Pesquisar por nome, telefone, email ou ID"
-            icon={<IoSearchSharp size={20} />}
-            onButtonClick={() => undefined} // the search runs as you type
-          />
-        </div>
-      </div>
-
-      {/* Tabela */}
-      <div className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-6">
-        <h1 className="text-xl font-bold text-dark dark:text-light">
-          Listagem de {namePageLowercase}
-        </h1>
-
-        <div className="relative w-full overflow-x-auto">
-          <table className="w-full text-sm text-left text-gray-500 dark:text-gray-400">
-            <thead className="text-sm font-thin bg-gray-300/40 dark:bg-gray-500/40">
-              <tr className="border-b dark:border-gray-700">
-                <th className="px-3 py-3 w-[0rem]">Id</th>
-                <th className="px-3 py-3 min-w-[18rem]">Usuário</th>
-                <th className="px-3 py-3 min-w-[8rem]">Telefone</th>
-                <th className="px-3 py-3 min-w-[8rem]">Status</th>
-                <th className="px-3 py-3 min-w-[12rem]">Data de Cadastro</th>
-                <th className="px-3 py-3 min-w-[8rem]">Ação</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {isLoadingApplications ? (
-                <tr>
-                  <td colSpan={7} className="text-center py-6">
-                    <Spinner
-                      size={28}
-                      className="text-primary-200 animate-spin"
-                    />
-                  </td>
-                </tr>
-              ) : applications?.length ? (
-                <>{rowsTable}</>
-              ) : (
-                <tr>
-                  <td colSpan={7} className="text-center py-6">
-                    Nenhum registro encontrado.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-
-          <ListFooter
-            count={count}
-            searching={search.active}
-            searchResults={applications.length}
-            hasMore={!!list.hasNextPage}
-            loadingMore={list.isFetchingNextPage}
-            onLoadMore={() => list.fetchNextPage()}
-          />
-        </div>
-      </div>
-    </div>
+      }
+      exportButton={
+        <ExportListButton
+          count={count}
+          countError={countError}
+          onRetryCount={() => void refetchCount()}
+          fetchPage={(after, limit) =>
+            fetchApplicationsPage({ filters, limit, after })
+          }
+          toRows={toApplicationExportRows}
+          filename="applications"
+          title="Candidaturas"
+          searchRows={search.active ? applications : null}
+        />
+      }
+      footer={
+        <ListFooter
+          count={count}
+          searching={search.active}
+          searchResults={applications.length}
+          hasMore={!!list.hasNextPage}
+          loadingMore={list.isFetchingNextPage}
+          onLoadMore={() => list.fetchNextPage()}
+        />
+      }
+    >
+      <DataTable
+        columns={columns}
+        caption="Lista de candidaturas"
+        state={{
+          isLoading: isLoadingApplications,
+          isError: isErrorApplications,
+          onRetry: () => void retryApplications(),
+          isEmpty: applications.length === 0
+        }}
+        empty={
+          isFiltered
+            ? {
+                title: 'Nenhuma candidatura corresponde à pesquisa',
+                description: 'Experimente outro termo ou retire os filtros.',
+                filtered: true
+              }
+            : {
+                title: 'Ainda não há candidaturas',
+                description: 'As candidaturas enviadas pelo site aparecem aqui.'
+              }
+        }
+      >
+        {rowsTable}
+      </DataTable>
+    </ListPage>
   )
 }

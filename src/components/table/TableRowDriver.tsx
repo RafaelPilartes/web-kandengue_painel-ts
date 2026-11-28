@@ -4,28 +4,13 @@ import type { DriverInterface } from '../../interfaces/IDriver'
 import { ActionsMenu } from '../ActionsMenu'
 import { Avatar } from '@/components/ui/avatar'
 import { StatusBadge } from '@/components/ui/status-badge'
+import { formatRegisteredAt } from '@/utils/registeredAt'
 
 interface TableRowProps {
   rowItem: DriverInterface
   openPageViewRow?: (id: string) => void
   handleDeleteRow: (action: DriverInterface) => void
   openModalEditRow: (action: DriverInterface) => void
-}
-
-/** Registration date in the Angolan locale; "—" when the document has none. */
-function formatRegisteredAt(value: unknown): string {
-  if (!value) return '—'
-  const date =
-    typeof (value as { toDate?: unknown }).toDate === 'function'
-      ? (value as { toDate: () => Date }).toDate()
-      : new Date(value as string | number | Date)
-  return Number.isNaN(date.getTime())
-    ? '—'
-    : date.toLocaleDateString('pt-AO', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric'
-      })
 }
 
 const TableRow: React.FC<TableRowProps> = ({

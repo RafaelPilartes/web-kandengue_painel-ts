@@ -1,21 +1,20 @@
 import { useState, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
-import swal from 'sweetalert'
-import { IoSearchSharp } from 'react-icons/io5'
-import { Spinner } from 'phosphor-react'
+import { Plus } from 'lucide-react'
 
 // Components
 import TableRow from '@/components/table/TableRowAdmin'
-import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { ExportListButton } from '@/components/ExportListButton'
 import { ListFooter } from '@/components/ListFooter'
-import { InputWithButton } from '@/components/input/InputWithButton'
+import { ListPage } from '@/components/list/ListPage'
+import { DataTable, type DataTableColumn } from '@/components/list/DataTable'
+import { Button } from '@/components/ui/button'
+import { SearchField } from '@/components/ui/search-field'
+import { useConfirm } from '@/hooks/useConfirm'
+import { showToast } from '@/utils/toasts'
+import { mapFirebaseError } from '@/helpers/mapFirebaseError'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
 import { ModalCreateAdmin } from './components/ModalCreate'
 import { ModalEditAdmin } from './components/ModalEdit'
-
-// Data
-import { routsNameMain } from '@/constants/routsName'
 
 // Interfaces
 import type { AdminInterface } from '@/interfaces/IAdmin'
@@ -37,8 +36,6 @@ import {
 } from '@/viewModels/AccessViewModel'
 
 export function AdminPage() {
-  const navigate = useNavigate()
-
   // Filtros
   const search = useSearchTerm()
   // filters?: Partial<AdminEntity>
@@ -46,11 +43,15 @@ export function AdminPage() {
 
   const { deleteAdmin } = useAdminsActions()
   const list = useAdminsList({ filters, searchTerm: search.debounced })
-  const { data: count } = useAdminCount(filters)
+  const { data: count, isError: countError, refetch: refetchCount } =
+    useAdminCount(filters)
   const found = useAdminSearch(search.active ? search.debounced : '', filters)
 
   const admins = search.active ? (found.data ?? []) : list.items
   const isLoadingAdmins = search.active ? found.isLoading : list.isLoading
+  const isErrorAdmins = search.active ? found.isError : !!list.error
+  const retryAdmins = search.active ? found.refetch : list.refetch
+  const confirm = useConfirm()
 
   // Department and level live outside the lib 3.1 entity; read them from the API.
   const { byId: accessById } = useAdminDirectory()
@@ -67,21 +68,20 @@ export function AdminPage() {
   const [modalCreateRowIsOpen, setModalCreateRowIsOpen] = useState(false)
   const [modalEditRowIsOpen, setModalEditRowIsOpen] = useState(false)
 
-  // Consts
-  const namePageUppercase = 'Administradores'
-  const namePageLowercase = 'administradores'
-  const namePageSingular = 'administrador'
-
-  const itemsBreadcrumbs = [
-    { label: 'Início', to: routsNameMain.home },
-    { label: namePageUppercase, to: routsNameMain.users.admins.index },
-    { label: 'Listagem' }
+  const breadcrumbs = [
+    { label: 'Utilizadores' },
+    { label: 'Administradores' }
   ]
 
-  // Navegação
-  const handleNavigation = (page: string) => {
-    navigate(page)
-  }
+  const columns: DataTableColumn[] = [
+    { key: 'admin', header: 'Administrador', width: 'min-w-[16rem]' },
+    { key: 'contact', header: 'Contacto', width: 'min-w-[8rem]' },
+    { key: 'department', header: 'Departamento', width: 'min-w-[10rem]' },
+    { key: 'profile', header: 'Perfil', width: 'min-w-[7rem]' },
+    { key: 'status', header: 'Estado da conta', width: 'min-w-[8rem]' },
+    { key: 'registeredAt', header: 'Registado em', width: 'min-w-[8rem]' },
+    { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[4rem]' }
+  ]
 
   // Handle Select
   const handleAdminRoleChange = (valueSelected: string) => {
@@ -101,26 +101,32 @@ export function AdminPage() {
     setModalEditRowIsOpen(true)
   }
 
-  // Abrir página de detalhe
-  const openPageViewRow = (id: string) => {
-    handleNavigation(`${routsNameMain.users.admins.viewStr}${id}`)
+  // Abrir modal de criação
+  function openModalCreateRow() {
+    setModalCreateRowIsOpen(true)
   }
 
   // Exclusão com confirmação
-  function handleDeleteRow(id: string) {
-    swal({
-      title: 'Tem certeza?',
-      text: 'Uma vez excluído, você não poderá recuperar!',
-      buttons: ['Cancelar', 'Confirmar'],
-      icon: 'warning',
-      dangerMode: true
-    }).then(async willDelete => {
-      if (willDelete) {
-        deleteAdmin.mutate(id)
-      } else {
-        swal('O registro está seguro!', { icon: 'error' })
-      }
+  async function handleDeleteRow(item: AdminInterface) {
+    const confirmed = await confirm({
+      title: `Eliminar o administrador ${item.name}?`,
+      description:
+        'O administrador deixa de aparecer na lista. Esta acção não se pode desfazer.',
+      confirmLabel: 'Eliminar administrador',
+      tone: 'danger'
     })
+    if (!confirmed) return
+
+    try {
+      await deleteAdmin.mutateAsync(item.id as string)
+      showToast('success', `Administrador ${item.name} eliminado.`)
+    } catch (error) {
+      const message = mapFirebaseError(error)
+      showToast(
+        'error',
+        `Não foi possível eliminar o administrador. ${String(message)}`
+      )
+    }
   }
 
   // Tabela
@@ -139,107 +145,58 @@ export function AdminPage() {
           profileName={accessById.get(item.id as string)?.profile_name ?? undefined}
           openModalEditRow={openModalEditRow}
           handleDeleteRow={handleDeleteRow}
-          openPageViewRow={openPageViewRow}
         />
       )),
     [admins, accessById, departmentsById]
   )
 
+  const isFiltered = search.active || filters?.role !== undefined
+
   return (
-    <div className="w-full h-full flex flex-col gap-6">
-      {/* Header */}
-      <div className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-6">
-        <div className="w-full flex flex-row justify-between items-center max-w-s-960:flex-col max-w-s-960:items-start gap-2">
-          <h1 className="text-2xl font-bold text-dark dark:text-light">
-            {namePageUppercase}
-          </h1>
-          <Breadcrumbs items={itemsBreadcrumbs} />
-        </div>
-      </div>
-
-      {/* Ações */}
-      <div className="w-full grid gap-6 md:grid-cols-5">
-        {/* Filtro por role */}
-        <SelectSearchableCustom
-          name="role"
-          label="Departamento"
-          options={departmentOptions}
-          onOptionChange={e => handleAdminRoleChange(e as string)}
-        />
-      </div>
-      <div className="w-full flex flex-row justify-between items-end max-w-s-960:flex-col max-w-s-960:items-start gap-2">
-        <div className="flex flex-row gap-4 items-center max-w-s-640:flex-col max-w-s-640:items-start">
-          <button
-            onClick={() => setModalCreateRowIsOpen(true)}
-            className="py-2 px-4 rounded-lg bg-primary-200 text-white hover:bg-primary-500 active:bg-primary-700 flex items-center gap-4 transition-all"
-          >
-            Cadastrar {namePageSingular}
-          </button>
-
+    <>
+      <ListPage
+        header={{
+          title: 'Administradores',
+          description:
+            'Consulte, crie e edite as contas de quem gere o painel, com o departamento e o perfil de cada uma.',
+          breadcrumbs
+        }}
+        filters={
+          <div className="w-full min-w-[12rem] max-w-[16rem]">
+            <SelectSearchableCustom
+              name="role"
+              label="Departamento"
+              options={departmentOptions}
+              onOptionChange={e => handleAdminRoleChange(e as string)}
+            />
+          </div>
+        }
+        search={
+          <SearchField
+            label="Pesquisar administradores"
+            // Prefix search: matches the start of the name, phone, email or the exact ID.
+            placeholder="Pesquisar por nome, telefone, email ou ID"
+            onChange={e => search.setTerm(e.target.value)}
+          />
+        }
+        exportButton={
           <ExportListButton
             count={count}
+            countError={countError}
+            onRetryCount={() => void refetchCount()}
             fetchPage={(after, limit) => fetchAdminsPage({ filters, limit, after })}
             toRows={toAdminExportRows}
             filename="admins"
             title="Administradores"
             searchRows={search.active ? admins : null}
           />
-        </div>
-
-        <div className="w-full max-w-sm">
-          <InputWithButton
-            onChange={e => search.setTerm(e.target.value)}
-            // Prefix search: matches the start of the name, phone, email or the exact ID.
-            placeholder="Pesquisar por nome, telefone, email ou ID"
-            icon={<IoSearchSharp size={20} />}
-            onButtonClick={() => undefined} // the search runs as you type
-          />
-        </div>
-      </div>
-
-      {/* Tabela */}
-      <div className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-6">
-        <h1 className="text-xl font-bold text-dark dark:text-light">
-          Listagem de {namePageLowercase}
-        </h1>
-
-        <div className="relative w-full overflow-x-auto">
-          <table className="w-full text-sm text-left text-gray-500 dark:text-gray-400">
-            <thead className="text-sm font-thin bg-gray-300/40 dark:bg-gray-500/40">
-              <tr className="border-b dark:border-gray-700">
-                <th className="px-3 py-3 w-[0rem]">Id</th>
-                <th className="px-3 py-3 min-w-[18rem]">Utilizador</th>
-                <th className="px-3 py-3 min-w-[8rem]">Telefone</th>
-                <th className="px-3 py-3 min-w-[12rem]">Departamento</th>
-                <th className="px-3 py-3 min-w-[7rem]">Perfil</th>
-                <th className="px-3 py-3 min-w-[7rem]">Estado</th>
-                <th className="px-3 py-3 min-w-[12rem]">Data de Cadastro</th>
-                <th className="px-3 py-3 min-w-[8rem]">Ação</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {isLoadingAdmins ? (
-                <tr>
-                  <td colSpan={8} className="text-center py-6">
-                    <Spinner
-                      size={28}
-                      className="text-primary-200 animate-spin"
-                    />
-                  </td>
-                </tr>
-              ) : admins?.length ? (
-                rowsTable
-              ) : (
-                <tr>
-                  <td colSpan={8} className="text-center py-6">
-                    Nenhum registro encontrado.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-
+        }
+        primaryAction={
+          <Button icon={<Plus size={16} aria-hidden="true" />} onClick={openModalCreateRow}>
+            Criar administrador
+          </Button>
+        }
+        footer={
           <ListFooter
             count={count}
             searching={search.active}
@@ -248,8 +205,38 @@ export function AdminPage() {
             loadingMore={list.isFetchingNextPage}
             onLoadMore={() => list.fetchNextPage()}
           />
-        </div>
-      </div>
+        }
+      >
+        <DataTable
+          columns={columns}
+          caption="Lista de administradores"
+          state={{
+            isLoading: isLoadingAdmins,
+            isError: isErrorAdmins,
+            onRetry: () => void retryAdmins(),
+            isEmpty: admins.length === 0
+          }}
+          empty={
+            isFiltered
+              ? {
+                  title: 'Nenhum administrador corresponde à pesquisa',
+                  description: 'Experimente outro termo ou retire os filtros.',
+                  filtered: true
+                }
+              : {
+                  title: 'Ainda não há administradores',
+                  description: 'Os administradores criados aparecem aqui.',
+                  action: (
+                    <Button icon={<Plus size={16} aria-hidden="true" />} onClick={openModalCreateRow}>
+                      Criar administrador
+                    </Button>
+                  )
+                }
+          }
+        >
+          {rowsTable}
+        </DataTable>
+      </ListPage>
 
       {modalCreateRowIsOpen && (
         <ModalCreateAdmin
@@ -264,6 +251,6 @@ export function AdminPage() {
           baseInfo={rowSelect}
         />
       )}
-    </div>
+    </>
   )
 }
