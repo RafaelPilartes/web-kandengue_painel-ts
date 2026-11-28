@@ -54,7 +54,8 @@ export function RidesPage() {
 
   const { deleteRide } = useRidesActions()
   const list = useRidesList({ filters, enabled: !search.active })
-  const { data: count } = useRidesCount(filters)
+  const { data: count, isError: countError, refetch: refetchCount } =
+    useRidesCount(filters)
   const found = useRideIdSearch(search.active ? search.debounced : '')
 
   const rides = search.active ? (found.data ?? []) : list.items
@@ -175,6 +176,8 @@ export function RidesPage() {
         <div className="flex flex-row gap-4 items-center max-w-s-640:flex-col max-w-s-640:items-start">
           <ExportListButton
             count={count}
+            countError={countError}
+            onRetryCount={() => void refetchCount()}
             fetchPage={(after, limit) => fetchRidesPage({ filters, limit, after })}
             toRows={toRideExportRows}
             filename="rides"
