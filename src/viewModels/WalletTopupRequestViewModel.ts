@@ -4,9 +4,10 @@ import { useCursorList } from '@/hooks/useCursorList'
 import { SEARCH_MIN_LENGTH } from '@rafaelpilartes/kandengue-shared/functions'
 import { walletTopupRequestUseCase } from '@/domain/usecases/walletTopupRequestUseCase'
 import { WalletTopupRequestEntity } from '@/core/entities/WalletTopupRequest'
-import type { FieldPath } from '@/core/interfaces/IBaseRepository'
+import type { AnyOfClause, FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
 import { withAudit } from '@/observability/audit'
+import { rangeKey, type DateRange } from '@/utils/dateRange'
 
 /**
  * Mutations, fetchers and helpers of wallettopuprequests — no list query, so a caller
@@ -178,18 +179,31 @@ const TOPUP_SEARCH_LIMIT = 10
 /** Cursor-paginated list of top-up requests, newest first, by equality filters. */
 export function useWalletTopupRequestsList({
   filters,
+  anyOf,
+  range,
   orderBy = 'created_at',
   enabled = true
 }: {
   filters?: Partial<WalletTopupRequestEntity>
+  anyOf?: AnyOfClause
+  range?: DateRange
   orderBy?: keyof WalletTopupRequestEntity
   enabled?: boolean
 } = {}) {
   return useCursorList<WalletTopupRequestEntity>({
-    queryKey: [firebaseCollections.requests.root, 'list', filters, orderBy],
+    queryKey: [
+      firebaseCollections.requests.root,
+      'list',
+      filters,
+      orderBy,
+      anyOf,
+      rangeKey(range)
+    ],
     fetchPage: after =>
       walletTopupRequestUseCase.executeGetPage({
         filters,
+        anyOf,
+        range,
         orderBy,
         orderDirection: 'desc',
         limit: TOPUPS_PAGE_SIZE,
@@ -201,12 +215,22 @@ export function useWalletTopupRequestsList({
 
 /** Total of top-up requests matching the equality filters (one aggregate read). */
 export function useWalletTopupRequestsCount(
-  filters?: Partial<WalletTopupRequestEntity>
+  filters?: Partial<WalletTopupRequestEntity>,
+  clauses: { anyOf?: AnyOfClause; range?: DateRange } = {},
+  enabled = true
 ) {
   return useQuery({
-    queryKey: [firebaseCollections.requests.root, 'count', filters],
-    queryFn: () => walletTopupRequestUseCase.executeCount({ filters }),
-    staleTime: 1000 * 60
+    queryKey: [
+      firebaseCollections.requests.root,
+      'count',
+      filters,
+      clauses.anyOf,
+      rangeKey(clauses.range)
+    ],
+    queryFn: () =>
+      walletTopupRequestUseCase.executeCount({ filters, ...clauses }),
+    staleTime: 1000 * 60,
+    enabled
   })
 }
 

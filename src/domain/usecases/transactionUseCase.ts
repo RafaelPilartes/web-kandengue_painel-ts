@@ -4,6 +4,7 @@ import type { TransactionEntity } from '@/core/entities/Transaction'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type {
   AggregateQuery,
+  AggregateSpec,
   FieldPath,
   QueryOptions
 } from '@/core/interfaces/IBaseRepository'
@@ -25,6 +26,13 @@ export class TransactionUseCase extends BaseUseCase {
 
   executeCount(q?: AggregateQuery<TransactionEntity>): Promise<number> {
     return this.run('count', () => this.repository.count(q))
+  }
+
+  executeAggregate<K extends string>(
+    q: AggregateQuery<TransactionEntity>,
+    spec: AggregateSpec<K>
+  ): Promise<Record<K, number>> {
+    return this.run('aggregate', () => this.repository.aggregate(q, spec))
   }
 
   executeGetById(id: string): Promise<TransactionEntity | null> {
