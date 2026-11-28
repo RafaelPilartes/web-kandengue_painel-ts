@@ -100,6 +100,9 @@ export function TaskBoard({
             setOver(col.status)
           }}
           onDragLeave={() => setOver(null)}
+          // Registered exception to the list rule (decided 2026-11-29): dragging a card
+          // changes its status with no confirmation. It is normal kanban behaviour and
+          // moves no money and no third-party data.
           onDrop={e => drop(e, col.status)}
           className={cn(
             'flex min-h-48 flex-col gap-3 rounded-md bg-gray-200/60 p-3 transition-colors dark:bg-gray-800/60',
