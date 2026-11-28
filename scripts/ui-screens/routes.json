@@ -1,0 +1,714 @@
+{
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "routes": [
+    {
+      "id": "drivers-list",
+      "path": "/users/drivers",
+      "group": "g2-drivers",
+      "waitText": "Motoristas",
+      "states": [
+        {
+          "id": "filter-open",
+          "actions": [
+            {
+              "type": "click",
+              "selector": ".react-select__control",
+              "nth": 0
+            }
+          ]
+        },
+        {
+          "id": "create-modal",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Cadastrar motorista"
+            }
+          ]
+        },
+        {
+          "id": "row-menu",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child td:last-child button"
+            }
+          ]
+        },
+        {
+          "id": "edit-modal",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child td:last-child button"
+            },
+            {
+              "type": "click",
+              "text": "Editar",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "id": "delete-confirm",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child td:last-child button"
+            },
+            {
+              "type": "click",
+              "text": "Excluir",
+              "exact": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "passengers-list",
+      "path": "/users/passengers",
+      "group": "g3-lists",
+      "states": [
+        {
+          "id": "create-modal",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Cadastrar"
+            }
+          ]
+        },
+        {
+          "id": "row-menu",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child td:last-child button"
+            }
+          ]
+        },
+        {
+          "id": "edit-modal",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child td:last-child button"
+            },
+            {
+              "type": "click",
+              "text": "Editar",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "id": "delete-confirm",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child td:last-child button"
+            },
+            {
+              "type": "click",
+              "text": "Excluir",
+              "exact": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "admins-list",
+      "path": "/users/admins",
+      "group": "g3-lists",
+      "states": [
+        {
+          "id": "create-modal",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Cadastrar"
+            }
+          ]
+        },
+        {
+          "id": "row-menu",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child td:last-child button"
+            }
+          ]
+        },
+        {
+          "id": "edit-modal",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child td:last-child button"
+            },
+            {
+              "type": "click",
+              "text": "Editar",
+              "exact": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "applications-list",
+      "path": "/applications",
+      "group": "g3-lists",
+      "states": [
+        {
+          "id": "row-menu",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child td:last-child button"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finance-users",
+      "path": "/finance",
+      "group": "g3-lists"
+    },
+    {
+      "id": "wallets-list",
+      "path": "/wallet",
+      "group": "g3-lists",
+      "states": [
+        {
+          "id": "row-menu",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child td:last-child button"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "topup-requests-list",
+      "path": "/wallet/topup/request",
+      "group": "g3-lists",
+      "states": [
+        {
+          "id": "row-menu",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child td:last-child button"
+            }
+          ]
+        },
+        {
+          "id": "detail-modal",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child td:last-child button"
+            },
+            {
+              "type": "click",
+              "text": "Ver",
+              "nth": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "balances-list",
+      "path": "/finance/balances",
+      "group": "g3-lists"
+    },
+    {
+      "id": "rides-list",
+      "path": "/rides",
+      "group": "g3-lists",
+      "states": [
+        {
+          "id": "row-menu",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child td:last-child button"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rides-realtime",
+      "path": "/rides/realtime",
+      "group": "g3-lists",
+      "states": [
+        {
+          "id": "ride-selected",
+          "actions": [
+            {
+              "type": "click",
+              "text": "#rid-demo",
+              "nth": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rides-fare-review",
+      "path": "/rides/fare-review",
+      "group": "g3-lists",
+      "states": [
+        {
+          "id": "reason-distance",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Desvio de distância",
+              "nth": 0
+            }
+          ]
+        },
+        {
+          "id": "reason-flags",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Marcadas pelo servidor",
+              "nth": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "driver-detail",
+      "path": "/users/drivers/view/{driver}",
+      "group": "g4-details",
+      "states": [
+        {
+          "id": "tab-topups",
+          "actions": [
+            {
+              "type": "click",
+              "role": "button",
+              "text": "Carregamentos",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "id": "tab-rides",
+          "actions": [
+            {
+              "type": "click",
+              "role": "button",
+              "text": "Corridas",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "id": "tab-vehicles",
+          "actions": [
+            {
+              "type": "click",
+              "role": "button",
+              "text": "Veículos",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "id": "tab-docs",
+          "actions": [
+            {
+              "type": "click",
+              "role": "button",
+              "text": "Documentos",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "id": "tab-missions",
+          "actions": [
+            {
+              "type": "click",
+              "role": "button",
+              "text": "Missões",
+              "exact": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "passenger-detail",
+      "path": "/users/passengers/view/{passenger}",
+      "group": "g4-details",
+      "states": [
+        {
+          "id": "ride-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "application-detail",
+      "path": "/applications/view/{application}",
+      "group": "g4-details"
+    },
+    {
+      "id": "promotions-list",
+      "path": "/promotions",
+      "group": "g5-promos-misc",
+      "states": []
+    },
+    {
+      "id": "promotion-create",
+      "path": "/promotions/create",
+      "group": "g5-promos-misc"
+    },
+    {
+      "id": "promotion-view",
+      "path": "/promotions/view/{promotion}",
+      "group": "g5-promos-misc"
+    },
+    {
+      "id": "promotion-edit",
+      "path": "/promotions/edit/{promotion}",
+      "group": "g5-promos-misc"
+    },
+    {
+      "id": "withdrawals-list",
+      "path": "/referral/withdrawals",
+      "group": "g5-promos-misc"
+    },
+    {
+      "id": "withdrawal-view",
+      "path": "/referral/withdrawals/view/{withdrawal}",
+      "group": "g5-promos-misc",
+      "states": [
+        {
+          "id": "reject-modal",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Rejeitar",
+              "exact": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vehicles-queue",
+      "path": "/vehicles",
+      "group": "g5-promos-misc"
+    },
+    {
+      "id": "missions-list",
+      "path": "/missions",
+      "group": "g5-promos-misc",
+      "states": [
+        {
+          "id": "create-modal",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Nova Missão"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "notifications-list",
+      "path": "/notifications",
+      "group": "g5-promos-misc",
+      "states": [
+        {
+          "id": "send-modal",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Enviar Notificação"
+            }
+          ]
+        },
+        {
+          "id": "row-menu",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child td:last-child button"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "audit-logs",
+      "path": "/logs",
+      "group": "g5-promos-misc",
+      "states": [
+        {
+          "id": "row-expanded",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "home",
+      "path": "/",
+      "group": "g6-dash-frame",
+      "states": [
+        {
+          "id": "user-menu",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "#dropdownInformationButton"
+            }
+          ]
+        },
+        {
+          "id": "notifications-bell",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "button[aria-label^='Notifica']"
+            }
+          ]
+        },
+        {
+          "id": "submenu-open",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Usuários",
+              "exact": true,
+              "nth": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "metrics",
+      "path": "/metrics",
+      "group": "g6-dash-frame"
+    },
+    {
+      "id": "finance-reports",
+      "path": "/finance/reports",
+      "group": "g6-dash-frame"
+    },
+    {
+      "id": "login",
+      "path": "/login",
+      "group": "g6-dash-frame",
+      "public": true
+    },
+    {
+      "id": "not-found",
+      "path": "/esta-pagina-nao-existe",
+      "group": "g6-dash-frame",
+      "public": true,
+      "expect404": true
+    },
+    {
+      "id": "work-tasks",
+      "path": "/work/tasks",
+      "group": "g6-dash-frame",
+      "states": [
+        {
+          "id": "create-modal",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Nova tarefa"
+            }
+          ]
+        },
+        {
+          "id": "task-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "[draggable=true]",
+              "nth": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "work-projects",
+      "path": "/work/projects",
+      "group": "g6-dash-frame"
+    },
+    {
+      "id": "work-project",
+      "path": "/work/projects/{workProject}",
+      "group": "g6-dash-frame"
+    },
+    {
+      "id": "work-calendar",
+      "path": "/work/calendar",
+      "group": "g6-dash-frame"
+    },
+    {
+      "id": "work-reports",
+      "path": "/work/reports",
+      "group": "g6-dash-frame"
+    },
+    {
+      "id": "departments",
+      "path": "/departments",
+      "group": "g6-dash-frame",
+      "states": [
+        {
+          "id": "create-modal",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Novo departamento"
+            }
+          ]
+        },
+        {
+          "id": "profiles-modal",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Perfis",
+              "exact": true,
+              "nth": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pricing-profiles",
+      "path": "/pricing/profiles",
+      "group": "g7-pricing-settings"
+    },
+    {
+      "id": "pricing-profile-new",
+      "path": "/pricing/profiles/new",
+      "group": "g7-pricing-settings"
+    },
+    {
+      "id": "pricing-profile-edit",
+      "path": "/pricing/profiles/edit/{profileEdit}",
+      "group": "g7-pricing-settings"
+    },
+    {
+      "id": "pricing-rules",
+      "path": "/pricing/rules",
+      "group": "g7-pricing-settings"
+    },
+    {
+      "id": "pricing-rule-new",
+      "path": "/pricing/rules/new",
+      "group": "g7-pricing-settings"
+    },
+    {
+      "id": "pricing-rule-edit",
+      "path": "/pricing/rules/edit/{ruleEdit}",
+      "group": "g7-pricing-settings"
+    },
+    {
+      "id": "pricing-weather",
+      "path": "/pricing/weather",
+      "group": "g7-pricing-settings",
+      "states": [
+        {
+          "id": "manual-rain-modal",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Activar chuva manual"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pricing-simulator",
+      "path": "/pricing/simulator",
+      "group": "g7-pricing-settings"
+    },
+    {
+      "id": "settings",
+      "path": "/settings/general",
+      "group": "g7-pricing-settings",
+      "states": [
+        {
+          "id": "tab-referral",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Referência",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "id": "tab-app-versions",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Versões das apps",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "id": "tab-wallet-topup",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Dados bancários",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "id": "tab-regions",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Regiões",
+              "exact": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
