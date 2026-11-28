@@ -1,8 +1,7 @@
 // viewModels/WithdrawalViewModel.ts
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { firebaseCollections } from '@/constants/firebaseCollections'
-import type { ListResponseType } from '@/interfaces/IApiResponse'
-import type { WithdrawalStatus } from '@rafaelpilartes/kandengue-shared/types'
+import { useCursorList } from '@/hooks/useCursorList'
 import { withdrawalUseCase } from '@/domain/usecases/withdrawalUseCase'
 import {
   ReferralEarningEntity,
@@ -34,31 +33,30 @@ export function useWithdrawalsActions() {
   return { approve, reject, markAsPaid }
 }
 
-export function useWithdrawalsViewModel(filters?: {
-  status?: WithdrawalStatus
-}) {
-  const actions = useWithdrawalsActions()
+const WITHDRAWALS_PAGE_SIZE = 20
 
-  const list = useQuery<ListResponseType<WithdrawalRequestEntity[]>>({
-    queryKey: [KEY, 'list', filters?.status ?? 'all'],
-    queryFn: () => withdrawalUseCase.executeGetAll(50, 0, filters),
+/** Cursor-paginated withdrawal requests, newest first, by equality filters. */
+export function useWithdrawalsList(filters?: Partial<WithdrawalRequestEntity>) {
+  return useCursorList<WithdrawalRequestEntity>({
+    queryKey: [KEY, 'list', filters],
+    fetchPage: after =>
+      withdrawalUseCase.executeGetPage({
+        filters,
+        orderBy: 'created_at',
+        orderDirection: 'desc',
+        limit: WITHDRAWALS_PAGE_SIZE,
+        after
+      })
+  })
+}
+
+/** Total of withdrawal requests matching the equality filters (one aggregate read). */
+export function useWithdrawalsCount(filters?: Partial<WithdrawalRequestEntity>) {
+  return useQuery({
+    queryKey: [KEY, 'count', filters],
+    queryFn: () => withdrawalUseCase.executeCount({ filters }),
     staleTime: 30 * 1000
   })
-
-  const pendingCount = useQuery({
-    queryKey: [KEY, 'count', 'pending'],
-    queryFn: () => withdrawalUseCase.executeCountByStatus('pending'),
-    staleTime: 30 * 1000
-  })
-
-  return {
-    ...actions,
-    withdrawals: list.data?.data ?? [],
-    isLoading: list.isLoading,
-    error: list.error,
-    refetch: list.refetch,
-    pendingCount: pendingCount.data ?? 0
-  }
 }
 
 export function useWithdrawalDetailViewModel(id: string | undefined) {

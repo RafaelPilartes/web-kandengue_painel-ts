@@ -5,6 +5,10 @@ import {
   WithdrawalRequestEntity
 } from '@/core/entities/Promotion'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
+import type {
+  AggregateQuery,
+  QueryOptions
+} from '@/core/interfaces/IBaseRepository'
 import type { WithdrawalStatus } from '@rafaelpilartes/kandengue-shared/types'
 
 // Default do DAO antigo — preservado aqui para o motor novo (que usa 50).
@@ -37,6 +41,17 @@ export class WithdrawalUseCase extends BaseUseCase {
         after
       })
     })
+  }
+
+  /** One cursor page, straight from the repository (no offset shim). */
+  executeGetPage(
+    options: QueryOptions<WithdrawalRequestEntity>
+  ): Promise<ListResponseType<WithdrawalRequestEntity[]>> {
+    return this.run('getPage', () => this.repository.getAll(options))
+  }
+
+  executeCount(q?: AggregateQuery<WithdrawalRequestEntity>): Promise<number> {
+    return this.run('count', () => this.repository.count(q))
   }
 
   executeGetById(id: string): Promise<WithdrawalRequestEntity | null> {
