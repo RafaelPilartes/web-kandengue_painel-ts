@@ -8,47 +8,44 @@ import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { InputWithButton } from '@/components/input/InputWithButton'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
 import ExportToExcel from '@/components/ExportToExcel'
-import { Pagination } from '@/components/Pagination'
+import { ListFooter } from '@/components/ListFooter'
 
 // Interfaces
 import type { WalletEntity } from '@/core/entities/Wallet'
 import TableRow from '../../../components/table/TableRowWallet'
 
 // ViewModel (simulação, depois ligamos com API)
-import { useWalletsViewModel } from '@/viewModels/WalletViewModel'
+import {
+  useWalletsActions,
+  useWalletsList,
+  useWalletsCount,
+  useWalletIdSearch
+} from '@/viewModels/WalletViewModel'
+import { useSearchTerm } from '@/hooks/useSearchTerm'
+import { toWalletExportRows } from '@/utils/exportRows'
 import { ModalViewTransactions } from './components/ModalViewTransactions'
 import type { WalletInterface } from '@/interfaces/IWallet'
-import { SelectCustom } from '@/components/selects/SelectCustom'
-import { rowPerPageOptions } from '@/data/selectOption'
 import { ModalCreateWallet } from './components/ModalCreate'
 import { ModalViewWallet } from './components/ModalView'
 
 export function WalletsPage() {
   // Filtros
-  const [termForSearch, setTermForSearch] = useState<string>('')
+  const search = useSearchTerm()
   const [filters, setFilters] = useState<Partial<WalletEntity>>()
-
-  // Paginação
-  const [currentPage, setCurrentPage] = useState(0)
-  const [docsPerPage, setDocsPerPage] = useState(10)
 
   const [modalViewTransactionsIsOpen, setModalViewTransactionsIsOpen] =
     useState<boolean>(false)
   const [modalViewWalletIsOpen, setModalViewWalletIsOpen] =
     useState<boolean>(false)
 
-  const {
-    wallets,
-    pagination,
-    isLoadingWallets,
-    setWalletStatus,
-    dataToExport
-  } = useWalletsViewModel(
-      docsPerPage,
-      currentPage * docsPerPage,
-      termForSearch,
-      filters
-    )
+  const { setWalletStatus } = useWalletsActions()
+  const list = useWalletsList({ filters, enabled: !search.active })
+  const { data: count } = useWalletsCount(filters)
+  const found = useWalletIdSearch(search.active ? search.debounced : '')
+
+  const wallets = search.active ? (found.data ?? []) : list.items
+  const isLoadingWallets = search.active ? found.isLoading : list.isLoading
+  const dataToExport = useMemo(() => toWalletExportRows(wallets), [wallets])
 
   // Estados para modais
   const [rowSelect, setRowSelect] = useState<WalletInterface | null>(null)
@@ -57,7 +54,6 @@ export function WalletsPage() {
 
   // Consts
   const namePageUppercase = 'Carteira & Transações'
-  const namePageLowercase = 'carteiras'
   const namePageSingular = 'carteira'
 
   const itemsBreadcrumbs = [
@@ -128,12 +124,6 @@ export function WalletsPage() {
     })
   }
 
-  // Change rows per page
-  const handleSelectChange = (value: number) => {
-    const rowsPerPage = value === -1 ? 8 : value
-    setDocsPerPage(rowsPerPage)
-  }
-
   // openModalEditRow
   function openModalViewTransactionsRow(item: WalletInterface) {
     setRowSelect(item)
@@ -200,10 +190,11 @@ export function WalletsPage() {
 
         <div className="w-full max-w-sm">
           <InputWithButton
-            onChange={e => setTermForSearch(e.target.value)}
-            placeholder="Pesquisar motorista..."
+            onChange={e => search.setTerm(e.target.value)}
+            // Exact wallet id only. The filter by person is added by the EntitySearchSelect task.
+            placeholder="Pesquisar pelo ID da carteira"
             icon={<IoSearchSharp size={20} />}
-            onButtonClick={() => setCurrentPage(0)}
+            onButtonClick={() => undefined} // the search runs as you type
           />
         </div>
       </div>
@@ -249,42 +240,14 @@ export function WalletsPage() {
           </table>
         </div>
 
-        {/* Footer */}
-        <div className="pt-4 flex flex-row justify-between items-center">
-          <p className="text-xs flex flex-row gap-1">
-            Mostrando
-            <strong>
-              {wallets?.length ? currentPage * docsPerPage + 1 : 0}
-            </strong>
-            a
-            <strong>
-              {currentPage * docsPerPage + (wallets?.length ?? 0)}
-            </strong>
-            de
-            <strong>{pagination?.count ?? 0}</strong> {namePageLowercase}
-          </p>
-
-          <div className="flex flex-row justify-center items-center gap-4 mb-3 max-w-s-640:flex-wrap">
-            <div className="flex flex-row max-w-s-640:w-full max-w-s-640:flex-col justify-center items-center gap-4 mb-3 max-w-s-640:flex-wrap">
-              <span className="">Registos por página: </span>
-
-              <span className="max-w-24">
-                <SelectCustom
-                  options={rowPerPageOptions}
-                  selectedValue={docsPerPage}
-                  onChange={value => handleSelectChange(Number(value))}
-                  padding="2"
-                />
-              </span>
-            </div>
-            <Pagination
-              currentPage={currentPage}
-              totalDocs={pagination?.count ?? 0}
-              docsPerPage={docsPerPage}
-              onPageChange={setCurrentPage}
-            />
-          </div>
-        </div>
+        <ListFooter
+          count={count}
+          searching={search.active}
+          searchResults={wallets.length}
+          hasMore={!!list.hasNextPage}
+          loadingMore={list.isFetchingNextPage}
+          onLoadMore={() => list.fetchNextPage()}
+        />
       </div>
 
       {modalCreateRowIsOpen && (
