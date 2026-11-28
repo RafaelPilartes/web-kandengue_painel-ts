@@ -94,7 +94,12 @@
           "steps": [
             {
               "action": "formInvalid",
-              "submit": "Guardar"
+              "submit": [
+                "Guardar",
+                "Criar motorista",
+                "Criar passageiro",
+                "Criar administrador"
+              ]
             }
           ]
         },
@@ -198,7 +203,12 @@
           "steps": [
             {
               "action": "formInvalid",
-              "submit": "Guardar"
+              "submit": [
+                "Guardar",
+                "Criar motorista",
+                "Criar passageiro",
+                "Criar administrador"
+              ]
             }
           ]
         },
@@ -283,7 +293,12 @@
           "steps": [
             {
               "action": "formInvalid",
-              "submit": "Guardar"
+              "submit": [
+                "Guardar",
+                "Criar motorista",
+                "Criar passageiro",
+                "Criar administrador"
+              ]
             }
           ]
         },
@@ -788,7 +803,10 @@
       "smoke": [
         {
           "action": "modal",
-          "open": "Recusar",
+          "open": [
+            "Recusar viatura",
+            "Recusar"
+          ],
           "close": [
             "Cancelar",
             "Fechar"
@@ -816,7 +834,10 @@
           "actions": [
             {
               "type": "click",
-              "text": "Nova Missão"
+              "text": [
+                "Criar missão",
+                "Nova Missão"
+              ]
             }
           ]
         }
@@ -825,8 +846,8 @@
         {
           "action": "modal",
           "open": [
-            "Nova Missão",
-            "Criar missão"
+            "Criar missão",
+            "Nova Missão"
           ],
           "close": [
             "Cancelar",
@@ -835,7 +856,10 @@
           "steps": [
             {
               "action": "formInvalid",
-              "submit": "Criar missão"
+              "submit": [
+                "Criar missão",
+                "Guardar"
+              ]
             }
           ]
         },
@@ -859,7 +883,10 @@
           "actions": [
             {
               "type": "click",
-              "text": "Enviar Notificação"
+              "text": [
+                "Enviar notificação",
+                "Enviar Notificação"
+              ]
             }
           ]
         },
@@ -878,8 +905,8 @@
         {
           "action": "modal",
           "open": [
-            "Enviar Notificação",
-            "Enviar notificação"
+            "Enviar notificação",
+            "Enviar Notificação"
           ],
           "close": [
             "Cancelar",
@@ -1000,7 +1027,10 @@
             "css=#emailId": "nao-existe@kandengue.test",
             "css=#passId": "errada123"
           },
-          "submit": "Efetuar login"
+          "submit": [
+            "Entrar",
+            "Efetuar login"
+          ]
         }
       ]
     },
@@ -1317,7 +1347,10 @@
           "actions": [
             {
               "type": "click",
-              "text": "Referência",
+              "text": [
+                "Indicações",
+                "Referência"
+              ],
               "exact": true
             }
           ]
@@ -1356,7 +1389,10 @@
       "smoke": [
         {
           "action": "tab",
-          "name": "Referência"
+          "name": [
+            "Indicações",
+            "Referência"
+          ]
         },
         {
           "action": "tab",

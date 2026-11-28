@@ -123,7 +123,7 @@ export async function login(page, base, ids) {
   await page.goto(`${base}/login`, { waitUntil: 'load' })
   await page.locator('#emailId').fill(ids.adminEmail)
   await page.locator('#passId').fill(ids.adminPassword)
-  await page.getByRole('button', { name: /Efetuar login/i }).click()
+  await page.getByRole('button', { name: /Entrar|Efetuar login/i }).click()
   await page.waitForURL(url => !url.pathname.startsWith('/login'), { timeout: 30000 })
   await settle(page)
 }
