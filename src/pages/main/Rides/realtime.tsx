@@ -1,5 +1,5 @@
 // pages/rides/RidesPage.tsx
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   MapContainer,
   TileLayer,
@@ -17,6 +17,8 @@ import {
   useRideIdSearch
 } from '@/viewModels/RideViewModel'
 import { useSearchTerm } from '@/hooks/useSearchTerm'
+import type { PickedEntity } from '@/components/selects/EntitySearchSelect'
+import { ridePersonFilter } from '@/utils/personFilter'
 import { useDriversOnlineRealtime } from '@/viewModels/DriverViewModel'
 import { useRideMapRoutes } from '@/hook/useRideMapRoutes'
 import type { RideInterface } from '@/interfaces/IRide'
@@ -33,12 +35,18 @@ import { MapController } from './components/MapController'
 export function RealtimePage() {
   // Filtros
   const search = useSearchTerm()
-  const [filters, setFilters] = useState<Partial<RideInterface>>()
+  const [statusFilter, setStatusFilter] = useState<Partial<RideInterface>>()
+  const [person, setPerson] = useState<PickedEntity | null>(null)
+  // The list and the count follow the same filters: status plus person.
+  const filters = useMemo(
+    () => ({ ...statusFilter, ...ridePersonFilter<RideInterface>(person) }),
+    [statusFilter, person]
+  )
 
   // The sidebar list is a cursor-paginated read (plus a count), not a listener:
   // only the selected ride is live, through `useRideMapRoutes`. So nothing here
-  // needed bounding. Search is by exact ride id; the person filter is added by
-  // the EntitySearchSelect task.
+  // needed bounding. Search is by exact ride id; the person filter is the
+  // EntitySearchSelect in the sidebar.
   const list = useRidesList({ filters, enabled: !search.active })
   const { data: totalCount } = useRidesCount(filters)
   const found = useRideIdSearch(search.active ? search.debounced : '')
@@ -99,9 +107,9 @@ export function RealtimePage() {
   // Handle Select
   const handleRideStatusChange = (valueSelected: string) => {
     if (valueSelected === '') {
-      setFilters(prev => ({ ...prev, status: undefined }))
+      setStatusFilter(prev => ({ ...prev, status: undefined }))
     } else {
-      setFilters(prev => ({
+      setStatusFilter(prev => ({
         ...prev,
         status: valueSelected as RideInterface['status']
       }))
@@ -135,6 +143,8 @@ export function RealtimePage() {
         termForSearch={search.debounced}
         setTermForSearch={search.setTerm}
         onFilterStatusChange={handleRideStatusChange}
+        person={person}
+        onPersonChange={setPerson}
         totalCount={totalCount}
         searching={search.active}
         hasMore={!!list.hasNextPage}

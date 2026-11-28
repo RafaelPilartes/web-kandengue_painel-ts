@@ -11,6 +11,11 @@ import ExportToExcel from '@/components/ExportToExcel'
 import { ListFooter } from '@/components/ListFooter'
 import { InputWithButton } from '@/components/input/InputWithButton'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
+import {
+  EntitySearchSelect,
+  type PickedEntity
+} from '@/components/selects/EntitySearchSelect'
+import { ridePersonFilter } from '@/utils/personFilter'
 // import { ModalCreateRide } from './components/modal/ModalCreate'
 // import { ModalEditRide } from './components/modal/ModalEdit'
 
@@ -38,7 +43,13 @@ export function RidesPage() {
   // Filtros
   const search = useSearchTerm()
 
-  const [filters, setFilters] = useState<Partial<RideEntity>>()
+  const [statusFilter, setStatusFilter] = useState<Partial<RideEntity>>()
+  const [person, setPerson] = useState<PickedEntity | null>(null)
+  // The list and the count follow the same filters: status plus person.
+  const filters = useMemo(
+    () => ({ ...statusFilter, ...ridePersonFilter<RideEntity>(person) }),
+    [statusFilter, person]
+  )
 
   const { deleteRide } = useRidesActions()
   const list = useRidesList({ filters, enabled: !search.active })
@@ -73,9 +84,9 @@ export function RidesPage() {
   // Handle Select
   const handleRideStatusChange = (valueSelected: string) => {
     if (valueSelected === '') {
-      setFilters(prev => ({ ...prev, status: undefined })) // limpa filtro
+      setStatusFilter(prev => ({ ...prev, status: undefined })) // limpa filtro
     } else {
-      setFilters(prev => ({
+      setStatusFilter(prev => ({
         ...prev,
         status: valueSelected as RideEntity['status']
       }))
@@ -148,6 +159,17 @@ export function RidesPage() {
           options={rideStatusOptions}
           onOptionChange={e => handleRideStatusChange(e as string)}
         />
+
+        {/* Filtro por pessoa: passageiro (user.id) ou motorista (driver.id) */}
+        <div className="md:col-span-2">
+          <EntitySearchSelect
+            id="person-filter"
+            label="Filtrar por pessoa"
+            entity={['users', 'drivers']}
+            value={person?.id ?? null}
+            onChange={(_ids, picked) => setPerson(picked[0] ?? null)}
+          />
+        </div>
       </div>
       <div className="w-full flex flex-row justify-between items-end max-w-s-960:flex-col max-w-s-960:items-start gap-2">
         <div className="flex flex-row gap-4 items-center max-w-s-640:flex-col max-w-s-640:items-start">
@@ -165,7 +187,7 @@ export function RidesPage() {
         <div className="w-full max-w-sm">
           <InputWithButton
             onChange={e => search.setTerm(e.target.value)}
-            // Exact ride id only. The filter by person is added by the EntitySearchSelect task.
+            // Exact ride id only; the person filter is the select above.
             placeholder="Pesquisar pelo ID da corrida"
             icon={<IoSearchSharp size={20} />}
             onButtonClick={() => undefined} // the search runs as you type
