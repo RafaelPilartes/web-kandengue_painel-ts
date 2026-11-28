@@ -29,27 +29,6 @@ export function useAdminsActions() {
     }
   }
 
-  /** Buscar lista de administradores por field */
-  const fetchAllAdminsByField = async (
-    field: FieldPath<AdminEntity>,
-    value: any,
-    limit?: number
-  ) => {
-    try {
-      return await adminUseCase.executeGetAllByField(field, value, limit)
-    } catch (err) {
-      // Engolir o erro e devolver `null` faz o chamador concluir "não
-      // existe" — e foi isso que o ecrã de login mostrou quando as regras
-      // recusaram a leitura por falta de claim no token. Uma recusa não é
-      // uma ausência: essa distingue-se, e sobe.
-      if (err instanceof AppError && err.code === 'permission-denied') {
-        throw err
-      }
-      console.error('Erro ao buscar administradores por campo:', err)
-      return null
-    }
-  }
-
   /** Criar administrador */
   const createAdmin = useMutation({
     mutationFn: (admin: Omit<AdminEntity, 'id'>) =>
@@ -126,11 +105,19 @@ export function useAdminsActions() {
     }
   }
 
-  /** Buscar administrador único (on-demand) */
+  /**
+   * Looks one admin up by e-mail (one document read, `limit 1`).
+   * `null` means "not found". A permission-denied is NOT a "not found": the
+   * rules refused the read (e.g. no role claim in the token), so it is
+   * thrown and the caller tells the two apart.
+   */
   const fetchAdminByEmail = async (email: string) => {
     try {
       return await adminUseCase.executeGetByEmail(email)
     } catch (err) {
+      if (err instanceof AppError && err.code === 'permission-denied') {
+        throw err
+      }
       console.error('Erro ao buscar administrador:', err)
       return null
     }
@@ -138,7 +125,6 @@ export function useAdminsActions() {
 
   return {
 
-    fetchAllAdminsByField,
     fetchOneAdminByField,
     fetchAdminByEmail,
 
