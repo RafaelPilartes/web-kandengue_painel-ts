@@ -104,13 +104,26 @@ describe('DataTable stacked cards', () => {
     expect(container.querySelector('style')?.textContent).toContain(`[data-dt="${scope}"]`)
   })
 
-  it('labels meta cells with their header, escaped, and not title/hide/actions', () => {
+  it('keeps meta labels for screen readers only, escaped, unless mobileLabel', () => {
     const text = css()
-    expect(text).toContain('td:nth-child(2)::before{content:"Contacto"')
+    expect(text).toMatch(/td:nth-child\(2\)::before\{content:"Contacto";position:absolute/)
     expect(text).toContain('content:"Nota \\"x\\" \\\\ y"')
     expect(text).not.toContain('content:"Motorista"')
     expect(text).not.toContain('content:"Escondida"')
     expect(text).not.toContain('content:"Acções"')
+  })
+
+  it('shows the label visibly only with mobileLabel', () => {
+    const { container } = render(
+      <DataTable
+        columns={[{ key: 'a', header: 'Saldo', mobileLabel: true }]}
+        state={ready}
+        empty={empty}
+      >
+        <tr />
+      </DataTable>
+    )
+    expect(container.querySelector('style')?.textContent).toContain('content:"Saldo";flex:none')
   })
 
   it('hides "hide" cells and pins actions to the corner', () => {

@@ -13,12 +13,18 @@ export interface DataTableColumn {
   /**
    * How the cell shows in the stacked card below 768 px.
    * 'title'   - first line, bold, no label (the identification);
-   * 'meta'    - label + value (default);
+   * 'meta'    - inline chip or small text on one wrapped line (default);
    * 'hide'    - not shown on narrow screens (it stays in the detail);
    * 'actions' - pinned to the top-right corner of the card.
    * Default: 'actions' when `srOnly`, otherwise 'meta'.
    */
   mobile?: 'title' | 'meta' | 'hide' | 'actions'
+  /**
+   * Show the header as a visible label before the value in the card. Default
+   * false: the label stays for screen readers only and the cell reads as a
+   * chip (badges) or small muted text.
+   */
+  mobileLabel?: boolean
 }
 
 export interface DataTableState {
@@ -62,15 +68,18 @@ function stackedCss(scope: string, columns: DataTableColumn[]) {
       case 'hide':
         return `${cell}{display:none}`
       case 'title':
-        return `${cell}{grid-column:1;grid-row:1;padding-right:2.5rem;min-width:0}`
+        return `${cell}{flex:1 0 100%;padding-right:2.5rem!important;min-width:0}`
       case 'actions':
         return `${cell}{position:absolute;top:.25rem;right:.25rem;padding:0;width:auto}`
       default:
         return (
-          `${cell}{display:flex;align-items:center;justify-content:space-between;gap:.75rem}` +
-          `${cell}::before{content:"${cssString(col.header)}";flex:none;font-size:.6875rem;` +
-          `font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#6b7280}` +
-          `.dark ${cell}::before{color:#9ca3af}`
+          `${cell}{display:inline-flex;align-items:center;gap:.375rem;font-size:.75rem;line-height:1rem}` +
+          (col.mobileLabel
+            ? `${cell}::before{content:"${cssString(col.header)}";flex:none;font-size:.6875rem;` +
+              `font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#6b7280}` +
+              `.dark ${cell}::before{color:#9ca3af}`
+            : `${cell}::before{content:"${cssString(col.header)}";position:absolute;width:1px;height:1px;` +
+              `overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}`)
         )
     }
   })
@@ -79,7 +88,7 @@ function stackedCss(scope: string, columns: DataTableColumn[]) {
     `${root}{overflow:visible}` +
     `${root} table,${root} tbody,${root} tbody>tr,${root} tbody>tr>td{display:block;width:auto;min-width:0;max-width:none}` +
     `${root} thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}` +
-    `${row}{position:relative;display:grid;gap:.25rem;margin-bottom:.5rem;padding:.75rem;` +
+    `${row}{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:.375rem .625rem;margin-bottom:.5rem;padding:.625rem .75rem;` +
     `border:1px solid #e5e7eb;border-radius:.375rem;background:transparent!important}` +
     `.dark ${row}{border-color:#374151}` +
     `${row} > td{padding:0!important}` +
