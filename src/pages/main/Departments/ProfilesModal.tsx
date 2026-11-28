@@ -230,7 +230,7 @@ function ProfileForm({
           value={name}
           onChange={event => setName(event.target.value)}
           placeholder="Ex.: Gestor, Técnico, Atendimento"
-          className="rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-primary-200 dark:border-gray-600"
+          className="rounded-lg border border-gray-300 bg-light px-3 py-2 text-sm text-dark outline-none focus:border-primary-200 dark:border-gray-600 dark:bg-baseBgDark dark:text-light"
         />
       </label>
 

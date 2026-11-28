@@ -10,9 +10,9 @@ import { cn } from '@/lib/tailwind-merge'
 
 /** The panel's control look: also used by the older inputs and selects. */
 export const fieldControl =
-  'w-full rounded-lg border border-gray-300 bg-light px-3 py-2 text-sm text-dark placeholder:text-gray-400 transition-colors ' +
+  'w-full rounded-lg border border-gray-300 bg-light px-3 py-2 text-sm text-dark placeholder:text-gray-500 dark:placeholder:text-gray-400 transition-colors ' +
   'focus:border-primary-200 focus:outline-none focus:ring-2 focus:ring-primary-200/30 ' +
-  'disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:bg-baseBgDark dark:text-light ' +
+  'disabled:cursor-not-allowed disabled:bg-gray-100 disabled:opacity-60 dark:disabled:bg-gray-800 dark:border-gray-600 dark:bg-baseBgDark dark:text-light ' +
   'aria-[invalid=true]:border-red-500'
 
 export const fieldLabel = 'text-sm font-medium text-gray-700 dark:text-gray-200'

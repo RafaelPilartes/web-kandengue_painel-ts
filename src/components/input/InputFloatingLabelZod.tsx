@@ -24,7 +24,7 @@ export function InputFloatingLabelZod({
   return (
     <>
       <div className="w-full flex flex-col justify-center items-start">
-        <div className="relative flex flex-row justify-start items-center border px-2.5 pb-2 pt-2 w-full text-gray-900 dark:text-gray-300 bg-transparent rounded-lg border-gray-300 dark:border-gray-500 appearance-none">
+        <div className="relative flex flex-row justify-start items-center border px-2.5 pb-2 pt-2 w-full text-gray-900 dark:text-gray-300 bg-light dark:bg-gray-700 rounded-lg border-gray-300 dark:border-gray-500 appearance-none">
           {Icon && (
             <span className="text-primary-200">
               <Icon size={18} />
@@ -43,7 +43,7 @@ export function InputFloatingLabelZod({
                 className={cn(
                   `text-sm w-full ${
                     Icon ? 'ml-8' : 'ml-0'
-                  } border-none focus:ring-0 outline-none peer dark:bg-gray-700 dark:text-gray-300`
+                  } border-none focus:ring-0 outline-none peer bg-light text-dark dark:bg-gray-700 dark:text-gray-300`
                 )}
                 placeholder=" "
               />
@@ -59,7 +59,7 @@ export function InputFloatingLabelZod({
           <label
             htmlFor={inputProps.id || 'floating_outlined'}
             className={cn(
-              `absolute text-sm text-gray-500 duration-300 transform -translate-y-4 scale-75 top-1 z-10 origin-[0] bg-white dark:bg-gray-900 px-2 peer-focus:px-2 peer-focus:text-primary-200 peer-placeholder-shown:scale-100 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:top-1/2 peer-focus:top-1 peer-focus:scale-75 peer-focus:-translate-y-4`,
+              `absolute text-sm text-gray-500 duration-300 transform -translate-y-4 scale-75 top-1 z-10 origin-[0] bg-light dark:bg-gray-700 px-2 peer-focus:px-2 peer-focus:text-primary-200 peer-placeholder-shown:scale-100 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:top-1/2 peer-focus:top-1 peer-focus:scale-75 peer-focus:-translate-y-4`,
               { 'left-10': Icon, 'left-1': !Icon }
             )}
           >

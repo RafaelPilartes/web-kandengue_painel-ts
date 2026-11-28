@@ -43,7 +43,7 @@ const DropdownBtn: React.FC<DropdownBtnProps> = ({ options }) => {
 
       {isOpen && (
         <div className="origin-top-right absolute right-0 mt-2 w-48 rounded-md shadow-lg">
-          <div className="py-1 bg-white rounded-md shadow-xs">
+          <div className="py-1 bg-light dark:bg-dark rounded-md shadow-xs">
             {options.map(option => (
               <button
                 key={option}
