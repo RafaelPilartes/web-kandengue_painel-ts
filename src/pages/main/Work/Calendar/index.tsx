@@ -1,10 +1,10 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/ui/page-header'
 import { Panel } from '@/components/ui/panel'
 import { cn } from '@/lib/tailwind-merge'
-import { useWorkTasks } from '@/viewModels/WorkViewModel'
+import { useOpenTask, useWorkTasks } from '@/viewModels/WorkViewModel'
 import { isoToDay, isOverdue } from '../shared'
 import { TaskDrawer } from '../Tasks/TaskDrawer'
 
@@ -26,14 +26,19 @@ export function WorkCalendarPage() {
   const daysInMonth = new Date(Date.UTC(year, m, 0)).getUTCDate()
   const lead = (new Date(Date.UTC(year, m - 1, 1)).getUTCDay() + 6) % 7
 
-  const { tasks } = useWorkTasks({
+  const { tasks, hasMore, loadingMore, loadMore } = useWorkTasks({
     due_from: new Date(`${month}-01T00:00:00+01:00`).toISOString(),
     due_to: new Date(
       `${month}-${pad(daysInMonth)}T23:59:59+01:00`
     ).toISOString()
   })
+  // A grid cell needs every deadline of its day, so the month's pages are read
+  // to the end: one month of due dates is bounded, and "+N mais" stays exact.
+  useEffect(() => {
+    if (hasMore && !loadingMore) loadMore()
+  }, [hasMore, loadingMore, loadMore])
   const [openId, setOpenId] = useState<string | null>(null)
-  const open = tasks.find(t => t.id === openId)
+  const open = useOpenTask(openId, tasks)
 
   const byDay = useMemo(() => {
     const map = new Map<string, typeof tasks>()
