@@ -77,6 +77,9 @@ export interface MetricsDailyEntity {
 
 export type MetricsDailyDoc = MetricsDailyEntity & Record<DailyNumericField, number>
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === 'object'
+
 const num = (value: unknown): number =>
   typeof value === 'number' && Number.isFinite(value) ? value : 0
 
@@ -111,7 +114,7 @@ export function normaliseMetricsDaily(
   const top_drivers = topRaw
     .filter(
       (t): t is Record<string, unknown> =>
-        !!t && typeof t === 'object' && typeof (t as any).driver_id === 'string'
+        isRecord(t) && typeof t.driver_id === 'string'
     )
     .map(t => ({
       driver_id: t.driver_id as string,
@@ -126,7 +129,7 @@ export function normaliseMetricsDaily(
     id,
     day: typeof raw.day === 'string' ? raw.day : id,
     tz: typeof raw.tz === 'string' ? raw.tz : 'Africa/Luanda',
-    computed_at: toDate(raw.computed_at as never),
+    computed_at: toDate(raw.computed_at as Parameters<typeof toDate>[0]),
     schema_version: num(raw.schema_version),
     stale: raw.stale === true,
     final: raw.final === true,

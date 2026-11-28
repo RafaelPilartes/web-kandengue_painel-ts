@@ -624,7 +624,7 @@ export function DriverViewPage() {
         const [dataDriver, dataWallet, dataVehicles, dataDocuments] =
           await Promise.all([
             fetchDriverById(driverId),
-            fetchOneWalletByField('user.id' as any, driverId),
+            fetchOneWalletByField('user.id', driverId),
             fetchAllVehiclesByField('user_id', driverId, DRIVER_FULL_READ_LIMIT),
             fetchAllDocumentsByField('user.id', driverId, DRIVER_FULL_READ_LIMIT)
           ])

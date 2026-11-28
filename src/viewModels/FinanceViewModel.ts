@@ -12,7 +12,6 @@ import { walletUseCase } from '@/domain/usecases/walletUseCase'
 import { walletTopupRequestUseCase } from '@/domain/usecases/walletTopupRequestUseCase'
 import { transactionUseCase } from '@/domain/usecases/transactionUseCase'
 import type { RideEntity } from '@/core/entities/Ride'
-import type { WalletEntity } from '@/core/entities/Wallet'
 import type { WalletTopupRequestEntity } from '@/core/entities/WalletTopupRequest'
 import type { PickedEntity } from '@/components/selects/EntitySearchSelect'
 import { ridePersonFilter } from '@/utils/personFilter'
@@ -131,7 +130,7 @@ export function useFinanceCards({
   const wallet = useQuery({
     queryKey: ['finance', 'wallet-of', person?.id],
     queryFn: () =>
-      walletUseCase.executeGetOneByField('user.id' as keyof WalletEntity, person!.id),
+      walletUseCase.executeGetOneByField('user.id', person!.id),
     enabled: valid && isDriver,
     staleTime: PERSON_STALE_MS
   })

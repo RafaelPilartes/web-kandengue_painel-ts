@@ -4,6 +4,7 @@ import type { WalletEntity } from '@/core/entities/Wallet'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type {
   AggregateQuery,
+  FieldPath,
   QueryOptions
 } from '@/core/interfaces/IBaseRepository'
 
@@ -34,10 +35,9 @@ export class WalletUseCase extends BaseUseCase {
     return this.run('getById', () => this.repository.getById(id))
   }
 
-  // `IWalletRepository.getOneByField` não estende `IBaseRepository`: aceita
-  // só `keyof WalletEntity`, sem caminhos aninhados.
+  // Accepts dotted paths (`user.id`), like the base repository.
   executeGetOneByField(
-    field: keyof WalletEntity,
+    field: FieldPath<WalletEntity>,
     value: unknown
   ): Promise<WalletEntity | null> {
     return this.run('getOneByField', () =>
