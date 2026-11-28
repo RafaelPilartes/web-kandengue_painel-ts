@@ -11,7 +11,7 @@ import { z } from 'zod'
 
 // Services
 import { useFileUploadViewModel } from '@/viewModels/FileUploadViewModel'
-import { useUsersViewModel } from '@/viewModels/UserViewModel'
+import { useUsersActions } from '@/viewModels/UserViewModel'
 
 // Data
 import { statusOptions } from '@/data/selectOption'
@@ -68,7 +68,7 @@ export function ModalCreateUser({
   modalCreateRowIsOpen,
   setModalCreateRowIsOpen
 }: modalCreateType<any>) {
-  const { createUser, fetchOneUserByField } = useUsersViewModel()
+  const { createUser, fetchOneUserByField } = useUsersActions()
   const { uploadSimple, isUploading, uploadError } = useFileUploadViewModel()
   const { register, isRegistering, registerError } = useAuthViewModel()
 

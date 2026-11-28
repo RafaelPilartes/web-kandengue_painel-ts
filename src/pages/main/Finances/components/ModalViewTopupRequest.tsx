@@ -17,7 +17,7 @@ import {
 import { formatDateTimeFromFirestore } from '@/utils/date'
 import type { WalletTopupRequestInterface } from '@/interfaces/IWalletTopupRequest'
 import type { RequestStatus } from '@/types/enum'
-import { useWalletsViewModel } from '@/viewModels/WalletViewModel'
+import { useWalletsActions } from '@/viewModels/WalletViewModel'
 import { useQuery } from '@tanstack/react-query'
 import { adminUseCase } from '@/domain/usecases/adminUseCase'
 import { firebaseCollections } from '@/constants/firebaseCollections'
@@ -31,7 +31,7 @@ export function ModalViewTopupRequest({
 }: modalViewType<WalletTopupRequestInterface>) {
   const namePageSingular = 'Solicitação'
 
-  const { fetchWalletById } = useWalletsViewModel()
+  const { fetchWalletById } = useWalletsActions()
 
   const [wallet, setWallet] = useState<WalletInterface | null>(null)
   const [isLoadingWallet, setIsLoadingWallet] = useState(true)

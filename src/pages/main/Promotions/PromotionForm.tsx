@@ -9,10 +9,7 @@ import type { PromotionPayload } from '@/core/interfaces/IAdminPromotionReposito
 import type { PromotionType, RidePaymentMethod } from '@rafaelpilartes/kandengue-shared/types'
 import { RIDE_TYPES, type RideType } from '@rafaelpilartes/kandengue-shared/enums'
 import { RIDE_TYPE_LABELS } from '@rafaelpilartes/kandengue-shared/constants'
-import {
-  usePromotionDetailViewModel,
-  usePromotionsViewModel
-} from '@/viewModels/PromotionViewModel'
+import { usePromotionDetailViewModel, usePromotionsActions } from '@/viewModels/PromotionViewModel'
 import { showToast } from '@/utils/toasts'
 
 /**
@@ -131,7 +128,7 @@ export function PromotionFormPage() {
 
   const { promotion, isLoading } = usePromotionDetailViewModel(codeParam)
   const { createPromotion, updatePromotion, addAllowedUsersBulk } =
-    usePromotionsViewModel()
+    usePromotionsActions()
 
   const [form, setForm] = useState<FormState>(emptyState)
   const [csvText, setCsvText] = useState('')

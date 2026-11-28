@@ -18,7 +18,7 @@ import {
   Map,
   Eye
 } from 'lucide-react'
-import { useApplicationsViewModel } from '@/viewModels/ApplicationViewModel'
+import { useApplicationsActions } from '@/viewModels/ApplicationViewModel'
 import type { ApplicationInterface } from '@/interfaces/IApplication'
 import { formatDateTimeFromFirestore } from '@/utils/date'
 import CategoryBadge from '@/components/badge/BadgeCategory'
@@ -29,7 +29,7 @@ export function ApplicationViewPage() {
 
   const [isLoading, setIsLoading] = useState(true)
 
-  const { fetchApplicationById } = useApplicationsViewModel()
+  const { fetchApplicationById } = useApplicationsActions()
 
   // Data
   const [rowDataApplication, setRowDataApplication] =

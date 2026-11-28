@@ -19,7 +19,7 @@ import type { OptionType } from '@/types/option'
 import type { UserInterface } from '@/interfaces/IUser'
 import { mapUserToOptionsJson } from '@/utils/arrays'
 import { showToast } from '@/utils/toasts' // se existir
-import { useNotificationsViewModel } from '@/viewModels/NotificationViewModel'
+import { useNotificationsActions } from '@/viewModels/NotificationViewModel'
 import type { NotificationInterface } from '@/interfaces/INotification'
 import { mapFirebaseError } from '@/helpers/mapFirebaseError'
 
@@ -50,7 +50,7 @@ export function ModalSendNotification({
   // Options
   const [rowsCategoryOption, setRowsCategoryOption] = useState<OptionType[]>([])
 
-  const { createNotification } = useNotificationsViewModel()
+  const { createNotification } = useNotificationsActions()
 
   // Fecha modal e limpa estado
   const handleCloseModal = () => {

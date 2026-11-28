@@ -7,7 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 
 import { useFileUploadViewModel } from '@/viewModels/FileUploadViewModel'
-import { useDriversViewModel } from '@/viewModels/DriverViewModel'
+import { useDriversActions } from '@/viewModels/DriverViewModel'
 
 import { CustomInput } from '@/components/input/InputLabel'
 
@@ -30,7 +30,7 @@ export function ModalEditDriver({
   setModalEditRowIsOpen,
   baseInfo
 }: modalEditType<DriverInterface>) {
-  const { updateDriver } = useDriversViewModel()
+  const { updateDriver } = useDriversActions()
   const { uploadSimple, isUploading, uploadError } = useFileUploadViewModel()
 
   const [selectedFile, setSelectedFile] = useState<File | undefined>()

@@ -11,7 +11,7 @@ import { z } from 'zod'
 
 // Services
 import { useFileUploadViewModel } from '@/viewModels/FileUploadViewModel'
-import { useDriversViewModel } from '@/viewModels/DriverViewModel'
+import { useDriversActions } from '@/viewModels/DriverViewModel'
 
 // Component
 import { CustomInput } from '@/components/input/InputLabel'
@@ -60,7 +60,7 @@ export function ModalCreateDriver({
   modalCreateRowIsOpen,
   setModalCreateRowIsOpen
 }: modalCreateType<any>) {
-  const { createDriver, fetchOneDriverByField } = useDriversViewModel()
+  const { createDriver, fetchOneDriverByField } = useDriversActions()
   const { uploadSimple, isUploading, uploadError } = useFileUploadViewModel()
   const { register, isRegistering, registerError } = useAuthViewModel()
 

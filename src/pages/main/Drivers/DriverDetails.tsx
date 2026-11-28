@@ -27,10 +27,12 @@ import {
   Wallet2,
   XIcon
 } from 'lucide-react'
-import { useDriversViewModel } from '@/viewModels/DriverViewModel'
-import { useWalletsViewModel } from '@/viewModels/WalletViewModel'
-import { useVehiclesViewModel } from '@/viewModels/VehicleViewModel'
-import { useDocumentsViewModel } from '@/viewModels/DocumentViewModel'
+import { useDriversActions } from '@/viewModels/DriverViewModel'
+import { calculateDriverEarnings } from '@/utils/rideTotals'
+import { filterDocsBy } from '@/helpers/documents'
+import { useWalletsActions } from '@/viewModels/WalletViewModel'
+import { useVehiclesActions } from '@/viewModels/VehicleViewModel'
+import { useDocumentsActions } from '@/viewModels/DocumentViewModel'
 import type { WalletInterface } from '@/interfaces/IWallet'
 import type { VehicleInterface } from '@/interfaces/IVehicle'
 import { RIDE_TYPES, type RideType } from '@rafaelpilartes/kandengue-shared/enums'
@@ -53,13 +55,13 @@ import {
 import { RIDE_TYPE_LABELS } from '@rafaelpilartes/kandengue-shared/constants'
 import type { DocumentInterface } from '@/interfaces/IDocument'
 import type { DriverInterface } from '@/interfaces/IDriver'
-import { useRidesViewModel } from '@/viewModels/RideViewModel'
+import { useRidesActions } from '@/viewModels/RideViewModel'
 import type { RideInterface } from '@/interfaces/IRide'
 import { formatDateTimeFromFirestore } from '@/utils/date'
 import { formatMoney, formatKwanza } from '@/utils/number'
 import { Card } from '@/components/ui/card'
-import { useTransactionsViewModel } from '@/viewModels/TransactionViewModel'
-import { useWalletTopupRequestsViewModel } from '@/viewModels/WalletTopupRequestViewModel'
+import { useTransactionsActions } from '@/viewModels/TransactionViewModel'
+import { useWalletTopupRequestsActions } from '@/viewModels/WalletTopupRequestViewModel'
 import type { WalletTopupRequestInterface } from '@/interfaces/IWalletTopupRequest'
 import { showToast, showToastLoading, updateToast } from '@/utils/toasts'
 import type { TransactionInterface } from '@/interfaces/ITransaction'
@@ -97,22 +99,21 @@ export function DriverViewPage() {
     addDriverService,
     removeDriverService,
     setDriverStatus
-  } = useDriversViewModel()
-  const { fetchOneWalletByField } = useWalletsViewModel()
-  const { fetchAllTransactionsByField } = useTransactionsViewModel()
-  const { fetchAllRidesByField, calculateDriverEarnings } = useRidesViewModel()
-  const { fetchAllVehiclesByField, reviewVehicle } = useVehiclesViewModel()
+  } = useDriversActions()
+  const { fetchOneWalletByField } = useWalletsActions()
+  const { fetchAllTransactionsByField } = useTransactionsActions()
+  const { fetchAllRidesByField } = useRidesActions()
+  const { fetchAllVehiclesByField, reviewVehicle } = useVehiclesActions()
   const { can } = useAccess()
   const {
     fetchAllDocumentsByField,
-    filterDocsBy,
     createDocument,
     approveDocument,
     rejectDocument
-  } = useDocumentsViewModel()
+  } = useDocumentsActions()
   const { uploadSimple } = useFileUploadViewModel()
   const { fetchAllWalletTopupRequestsByField } =
-    useWalletTopupRequestsViewModel()
+    useWalletTopupRequestsActions()
 
   // Data
   const [rowDataDriver, setRowDataDriver] = useState<DriverInterface | null>(

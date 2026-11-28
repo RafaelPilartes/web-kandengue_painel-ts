@@ -10,7 +10,7 @@ import { BaseButton } from '../../components/buttons/baseButton'
 import { useAdminStore } from '../../stores/userStore'
 import { showToast } from '../../utils/toasts'
 import { BeatLoader } from 'react-spinners'
-import { useAdminsViewModel } from '@/viewModels/AdminViewModel'
+import { useAdminsActions } from '@/viewModels/AdminViewModel'
 import { useAuthViewModel } from '@/viewModels/AuthViewModel'
 import type { AdminEntity } from '@/core/entities/Admin'
 import { mapFirebaseError } from '@/helpers/mapFirebaseError'
@@ -34,7 +34,7 @@ type loginUserType = z.infer<typeof loginUserSchema>
 export function Login() {
   const { addAdmin } = useAdminStore()
 
-  const { fetchAllAdminsByField, updateAdmin } = useAdminsViewModel()
+  const { fetchAllAdminsByField, updateAdmin } = useAdminsActions()
   const { login, isLoggingIn, loginError } = useAuthViewModel()
 
   const {

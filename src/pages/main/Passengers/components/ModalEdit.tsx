@@ -7,7 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 
 import { useFileUploadViewModel } from '@/viewModels/FileUploadViewModel'
-import { useUsersViewModel } from '@/viewModels/UserViewModel'
+import { useUsersActions } from '@/viewModels/UserViewModel'
 import { statusOptions } from '@/data/selectOption'
 
 import { CustomInput } from '@/components/input/InputLabel'
@@ -35,7 +35,7 @@ export function ModalEditUser({
   setModalEditRowIsOpen,
   baseInfo
 }: modalEditType<UserInterface>) {
-  const { updateUser } = useUsersViewModel()
+  const { updateUser } = useUsersActions()
   const { uploadSimple, isUploading, uploadError } = useFileUploadViewModel()
 
   const [selectedFile, setSelectedFile] = useState<File | undefined>()

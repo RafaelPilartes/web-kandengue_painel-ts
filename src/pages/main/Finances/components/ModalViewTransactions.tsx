@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { BeatLoader } from 'react-spinners'
 
 // ViewModel
-import { useTransactionsViewModel } from '@/viewModels/TransactionViewModel'
+import { useTransactionsActions } from '@/viewModels/TransactionViewModel'
 
 // Styles
 
@@ -31,7 +31,7 @@ export function ModalViewTransactions({
   setModalViewRowIsOpen,
   baseInfo
 }: ModalViewTransactionsProps) {
-  const { fetchAllTransactionsByField } = useTransactionsViewModel()
+  const { fetchAllTransactionsByField } = useTransactionsActions()
   const [isLoading, setIsLoading] = useState(true)
   const [transactions, setTransactions] = useState<TransactionEntity[]>([])
 

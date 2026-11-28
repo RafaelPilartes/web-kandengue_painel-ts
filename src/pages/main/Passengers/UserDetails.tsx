@@ -11,9 +11,10 @@ import { Avatar } from '@/components/ui/avatar'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { ClipboardList, Mail, Phone, Wallet, XCircle } from 'lucide-react'
 import { RideDetailsDrawer } from './components/RideDetailsDrawer'
-import { useUsersViewModel } from '@/viewModels/UserViewModel'
+import { useUsersActions } from '@/viewModels/UserViewModel'
+import { calculatePassengerExpenses } from '@/utils/rideTotals'
 import type { UserInterface } from '@/interfaces/IUser'
-import { useRidesViewModel } from '@/viewModels/RideViewModel'
+import { useRidesActions } from '@/viewModels/RideViewModel'
 import type { RideInterface } from '@/interfaces/IRide'
 import { formatDateTimeFromFirestore } from '@/utils/date'
 import { formatMoney, formatKwanza } from '@/utils/number'
@@ -26,9 +27,8 @@ export function UserViewPage() {
 
   const [isLoading, setIsLoading] = useState(true)
 
-  const { fetchUserById } = useUsersViewModel()
-  const { fetchAllRidesByField, calculatePassengerExpenses } =
-    useRidesViewModel()
+  const { fetchUserById } = useUsersActions()
+  const { fetchAllRidesByField } = useRidesActions()
 
   // Data
   const [rowDataUser, setRowDataUser] = useState<UserInterface | null>(null)

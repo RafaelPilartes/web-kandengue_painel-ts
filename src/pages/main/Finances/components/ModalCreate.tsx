@@ -10,7 +10,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 
 // ViewModels
-import { useWalletsViewModel } from '@/viewModels/WalletViewModel'
+import { useWalletsActions } from '@/viewModels/WalletViewModel'
 import { useDriversViewModel } from '@/viewModels/DriverViewModel'
 
 // Components
@@ -75,7 +75,7 @@ export function ModalCreateWallet({
   modalCreateRowIsOpen,
   setModalCreateRowIsOpen
 }: modalCreateType<any>) {
-  const { createWallet, fetchAllWalletsByField } = useWalletsViewModel()
+  const { createWallet, fetchAllWalletsByField } = useWalletsActions()
   const [isSending, setIsSending] = useState(false)
 
   const { drivers, isLoadingDrivers } = useDriversViewModel(
