@@ -7,6 +7,7 @@ import type { WorkTaskStatus } from '@rafaelpilartes/kandengue-shared/types'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { AppModal } from '@/components/modal/AppModal'
+import { LoadMore } from '@/components/LoadMore'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -42,7 +43,9 @@ export function TaskDrawer({
   const ctx = useWorkContext()
   const { projects } = useWorkProjects()
   const { move, archive } = useTaskMutations()
-  const { comments, add } = useTaskComments(task.id)
+  const { comments, add, hasMore, loadingMore, loadMore } = useTaskComments(
+    task.id
+  )
   const [editing, setEditing] = useState(false)
   const [comment, setComment] = useState('')
   const project = projects.find(p => p.id === task.project_id)
@@ -228,6 +231,9 @@ export function TaskDrawer({
                 </li>
               ))}
             </ul>
+          )}
+          {hasMore && (
+            <LoadMore hasMore loading={loadingMore} onClick={loadMore} />
           )}
           <form onSubmit={sendComment} className="flex flex-col gap-2">
             <TextAreaField

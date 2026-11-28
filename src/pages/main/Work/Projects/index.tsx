@@ -1,7 +1,8 @@
 import { WORK_PROJECT_STATUS_LABELS } from '@rafaelpilartes/kandengue-shared/constants'
 import type { WorkProjectStatus } from '@rafaelpilartes/kandengue-shared/types'
 import { AlertTriangle, ChevronRight, FolderKanban, Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
+import { LoadMore } from '@/components/LoadMore'
 import { Link, useNavigate } from 'react-router-dom'
 import { AvatarStack } from '@/components/ui/avatar-stack'
 import { Button } from '@/components/ui/button'
@@ -10,13 +11,13 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Panel } from '@/components/ui/panel'
 import { Segmented } from '@/components/ui/segmented'
 import { cn } from '@/lib/tailwind-merge'
-import type { WorkTask } from '@/modules/Api/rest/work.dao'
-import { useWorkProjects, useWorkTasks } from '@/viewModels/WorkViewModel'
+import {
+  useProjectStatusCounts,
+  useWorkProjectList
+} from '@/viewModels/WorkViewModel'
 import {
   formatDay,
-  isOverdue,
   projectPath,
-  projectPeople,
   useWorkContext
 } from '../shared'
 import { ProgressBar } from '../Tasks/TaskChecklist'
@@ -25,30 +26,19 @@ import { ProjectFormModal } from './ProjectFormModal'
 export function WorkProjectsPage() {
   const ctx = useWorkContext()
   const navigate = useNavigate()
-  const { projects, isLoading } = useWorkProjects()
-  const { tasks } = useWorkTasks()
   const [creating, setCreating] = useState(false)
   const [status, setStatus] = useState<WorkProjectStatus>('active')
-
-  const tasksOf = useMemo(() => {
-    const map = new Map<string, WorkTask[]>()
-    for (const t of tasks)
-      if (t.project_id)
-        map.set(t.project_id, [...(map.get(t.project_id) ?? []), t])
-    return map
-  }, [tasks])
-  const counts = {
-    active: projects.filter(p => p.status === 'active').length,
-    completed: projects.filter(p => p.status === 'completed').length,
-    archived: projects.filter(p => p.status === 'archived').length
-  }
-  const shown = projects
-    .filter(p => p.status === status)
-    .sort(
-      (a, b) =>
-        (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999') ||
-        a.name.localeCompare(b.name, 'pt')
-    )
+  // One cursor page list per status tab, ordered by name by the API; the tab
+  // counts are the API's `status_counts`.
+  const {
+    projects: shown,
+    isLoading,
+    hasMore,
+    loadingMore,
+    loadMore
+  } = useWorkProjectList(status)
+  // ⚠️ TEMPORARY: `null` is the old API with no `status_counts`; the tabs then show no number.
+  const counts = useProjectStatusCounts()
 
   return (
     <div className="flex w-full flex-col gap-6">
@@ -80,7 +70,7 @@ export function WorkProjectsPage() {
                 : s === 'completed'
                   ? 'Concluídos'
                   : 'Arquivados',
-            count: counts[s]
+            count: counts?.[s]
           }))}
         />
 
@@ -92,12 +82,12 @@ export function WorkProjectsPage() {
           <EmptyState
             icon={<FolderKanban size={36} />}
             title={
-              projects.length === 0
+              status === 'active' && counts?.active === 0 && !counts.completed && !counts.archived
                 ? 'Ainda não há projectos'
                 : `Nenhum projecto ${WORK_PROJECT_STATUS_LABELS[status].toLowerCase()}`
             }
             description={
-              projects.length > 0
+              (counts?.active ?? 0) + (counts?.completed ?? 0) + (counts?.archived ?? 0) > 0
                 ? 'Os outros estão nos separadores ao lado.'
                 : ctx.canManageProjects
                   ? 'Crie um projecto para juntar as tarefas de uma mesma entrega.'
@@ -118,9 +108,10 @@ export function WorkProjectsPage() {
             </div>
             <ul className="flex flex-col divide-y divide-gray-200 dark:divide-gray-700">
               {shown.map(p => {
-                const list = tasksOf.get(p.id) ?? []
-                const done = list.filter(t => t.status === 'done').length
-                const late = list.filter(t => isOverdue(t)).length
+                // Served by the API per project; no task is read here.
+                const total = p.task_count
+                const done = Math.round(p.progress * total)
+                const late = p.overdue_count
                 const pastDue =
                   p.status === 'active' &&
                   !!p.due_date &&
@@ -148,20 +139,18 @@ export function WorkProjectsPage() {
                       </div>
                       <div className="justify-self-end lg:justify-self-start">
                         <AvatarStack
-                          names={ctx.peopleNames(projectPeople(p, list))}
+                          names={ctx.peopleNames([p.owner_id])}
                           max={4}
                         />
                       </div>
                       <div className="col-span-2 flex items-center gap-3 lg:col-span-1">
                         <ProgressBar
                           done={done}
-                          total={list.length}
+                          total={total}
                           label={`Progresso de ${p.name}`}
                         />
                         <span className="w-16 shrink-0 text-right text-xs tabular-nums text-gray-600 dark:text-gray-300">
-                          {list.length
-                            ? `${done}/${list.length}`
-                            : 'sem tarefas'}
+                          {total ? `${done}/${total}` : 'sem tarefas'}
                         </span>
                       </div>
                       <span
@@ -184,6 +173,11 @@ export function WorkProjectsPage() {
                 )
               })}
             </ul>
+            <LoadMore
+              hasMore={hasMore}
+              loading={loadingMore}
+              onClick={loadMore}
+            />
           </div>
         )}
       </Panel>

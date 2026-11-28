@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 import type { BadgeTone } from '@/components/ui/badge'
 import { useAccess } from '@/hooks/useAccess'
 import { routsNameMain } from '@/constants/routsName'
-import type { WorkProject, WorkTask } from '@/modules/Api/rest/work.dao'
+import type { WorkTask } from '@/modules/Api/rest/work.dao'
 import { useAdminStore } from '@/stores/userStore'
 import { useAdminDirectory, useDepartments } from '@/viewModels/AccessViewModel'
 
@@ -22,11 +22,6 @@ export const PROJECT_STATUS_TONE = {
 
 export const projectPath = (id: string) =>
   `${routsNameMain.work.projectStr}${id}`
-
-/** Owner first, then everyone on the project's tasks, without repeats. */
-export const projectPeople = (project: WorkProject, tasks: WorkTask[]) => [
-  ...new Set([project.owner_id, ...tasks.flatMap(t => t.assignee_ids)])
-]
 
 /** A due date picked as a day is the end of that day in Angola (UTC+1). */
 export const dueDateToIso = (day: string) =>
