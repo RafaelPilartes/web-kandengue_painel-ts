@@ -1,16 +1,22 @@
 import { formatKwanza } from '@/utils/number'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus, Tag, Eye, Edit2, Power } from 'lucide-react'
 import { Spinner } from 'phosphor-react'
 import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { routsNameMain } from '@/constants/routsName'
 import { PromotionEntity } from '@/core/entities/Promotion'
-import { usePromotionsViewModel } from '@/viewModels/PromotionViewModel'
+import {
+  usePromotionCodeSearch,
+  usePromotionsActions,
+  usePromotionsCount,
+  usePromotionsList,
+  type PromotionStatusFilter,
+  type PromotionTypeFilter
+} from '@/viewModels/PromotionViewModel'
+import { useSearchTerm } from '@/hooks/useSearchTerm'
+import { ListFooter } from '@/components/ListFooter'
 import { showToast } from '@/utils/toasts'
-
-type StatusFilter = 'all' | 'active' | 'inactive' | 'expired'
-type TypeFilter = 'all' | 'percentage' | 'fixed' | 'free_ride'
 
 function getStatusLabel(p: PromotionEntity): {
   label: string
@@ -42,39 +48,22 @@ function getStatusLabel(p: PromotionEntity): {
 }
 
 export function PromotionsPage() {
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
-  const [searchTerm, setSearchTerm] = useState('')
+  const [statusFilter, setStatusFilter] =
+    useState<PromotionStatusFilter>('all')
+  const [typeFilter, setTypeFilter] = useState<PromotionTypeFilter>('all')
+  const search = useSearchTerm()
 
-  const { promotions, loading, toggleActive } = usePromotionsViewModel(
-    100,
-    0,
-    undefined,
-    typeFilter !== 'all' ? { type: typeFilter as any } : undefined
-  )
+  const { toggleActive } = usePromotionsActions()
+  const list = usePromotionsList({
+    status: statusFilter,
+    type: typeFilter,
+    enabled: !search.active
+  })
+  const { data: count } = usePromotionsCount(statusFilter, typeFilter)
+  const found = usePromotionCodeSearch(search.active ? search.debounced : '')
 
-  const filtered = useMemo(() => {
-    const now = Date.now()
-    return promotions.filter(p => {
-      if (statusFilter === 'active') {
-        if (!p.active) return false
-        if (now > p.valid_until.getTime()) return false
-        if (now < p.valid_from.getTime()) return false
-      }
-      if (statusFilter === 'inactive') {
-        if (p.active && now <= p.valid_until.getTime()) return false
-      }
-      if (statusFilter === 'expired') {
-        if (now <= p.valid_until.getTime()) return false
-      }
-      if (searchTerm.trim()) {
-        const t = searchTerm.trim().toUpperCase()
-        if (!p.code.includes(t)) return false
-      }
-      return true
-    })
-  }, [promotions, statusFilter, searchTerm])
-
+  const promotions = search.active ? (found.data ?? []) : list.items
+  const loading = search.active ? found.isLoading : list.isLoading
   const items = [
     { label: 'Painel', to: routsNameMain.home },
     { label: 'Promoções' }
@@ -116,15 +105,24 @@ export function PromotionsPage() {
       {/* Filtros */}
       <div className="flex flex-wrap gap-3 bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-100 dark:border-gray-700">
         <input
-          value={searchTerm}
-          onChange={e => setSearchTerm(e.target.value)}
-          placeholder="Buscar por código…"
+          value={search.term}
+          onChange={e => search.setTerm(e.target.value)}
+          placeholder="Pesquisar pelo código exacto"
           className="flex-1 min-w-[180px] bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-4 py-2 text-gray-800 dark:text-white outline-none focus:ring-2 focus:ring-primary-500"
         />
         <select
           value={statusFilter}
-          onChange={e => setStatusFilter(e.target.value as StatusFilter)}
-          className="bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 text-gray-800 dark:text-white outline-none"
+          onChange={e =>
+            setStatusFilter(e.target.value as PromotionStatusFilter)
+          }
+          // The type filter has an index only without a status filter.
+          disabled={typeFilter !== 'all'}
+          title={
+            typeFilter !== 'all'
+              ? 'Escolha “Todos os tipos” para filtrar por estado'
+              : undefined
+          }
+          className="bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 text-gray-800 dark:text-white outline-none disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <option value="all">Todos os status</option>
           <option value="active">Ativas</option>
@@ -133,8 +131,14 @@ export function PromotionsPage() {
         </select>
         <select
           value={typeFilter}
-          onChange={e => setTypeFilter(e.target.value as TypeFilter)}
-          className="bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 text-gray-800 dark:text-white outline-none"
+          onChange={e => setTypeFilter(e.target.value as PromotionTypeFilter)}
+          disabled={statusFilter !== 'all'}
+          title={
+            statusFilter !== 'all'
+              ? 'Escolha “Todos os status” para filtrar por tipo'
+              : undefined
+          }
+          className="bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 text-gray-800 dark:text-white outline-none disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <option value="all">Todos os tipos</option>
           <option value="percentage">Percentagem</option>
@@ -147,7 +151,7 @@ export function PromotionsPage() {
         <div className="flex justify-center py-20">
           <Spinner size={48} className="animate-spin text-primary-500" />
         </div>
-      ) : filtered.length === 0 ? (
+      ) : promotions.length === 0 ? (
         <div className="py-20 text-center bg-gray-50 dark:bg-gray-800/50 rounded-2xl border-2 border-dashed border-gray-200 dark:border-gray-700">
           <Tag className="mx-auto text-gray-400" size={32} />
           <p className="mt-2 text-gray-500 dark:text-gray-400">
@@ -169,7 +173,7 @@ export function PromotionsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-              {filtered.map(p => {
+              {promotions.map(p => {
                 const status = getStatusLabel(p)
                 const usage = `${p.used_count_approx}${
                   p.usage_limit_total !== undefined
@@ -239,6 +243,16 @@ export function PromotionsPage() {
               })}
             </tbody>
           </table>
+          <div className="px-4 pb-4">
+            <ListFooter
+              count={count}
+              searching={search.active}
+              searchResults={promotions.length}
+              hasMore={!!list.hasNextPage}
+              loadingMore={list.isFetchingNextPage}
+              onLoadMore={() => list.fetchNextPage()}
+            />
+          </div>
         </div>
       )}
     </div>

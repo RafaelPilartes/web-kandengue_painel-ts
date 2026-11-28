@@ -106,53 +106,62 @@ describe('FirebasePromotionDAO (leitura)', () => {
     expect((await dao.getAll()).data.map(p => p.id)).toEqual(['B', 'A'])
   })
 
-  // ── Subcolecção de utilizadores permitidos ──
+  // ── Allowed users subcollection ──
 
-  it('listAllowedUsers percorre a subcolecção', async () => {
-    await seedPromotion('VERAO10')
-    for (const uid of ['us-1', 'us-2']) {
-      await setDoc(doc(testDb, `${COLLECTION}/VERAO10/allowed_users/${uid}`), {
+  async function seedAllowed(code: string, ids: string[]) {
+    for (const uid of ids) {
+      await setDoc(doc(testDb, `${COLLECTION}/${code}/allowed_users/${uid}`), {
         user_id: uid,
         added_at: Timestamp.fromDate(d('2026-02-01')),
         added_by: 'adm-1'
       })
     }
+  }
 
-    const permitidos = await dao.listAllowedUsers(' verao10 ')
-
-    expect(permitidos.map(u => u.user_id).sort()).toEqual(['us-1', 'us-2'])
-    expect(permitidos[0].added_by).toBe('adm-1')
-    expect(permitidos[0].added_at).toEqual(d('2026-02-01'))
-  })
-
-  it('listAllowedUsers numa promoção sem lista devolve vazio', async () => {
+  it('listAllowedUsersPage walks the subcollection by cursor', async () => {
     await seedPromotion('VERAO10')
+    await seedAllowed('VERAO10', ['us-1', 'us-2', 'us-3'])
 
-    expect(await dao.listAllowedUsers('VERAO10')).toEqual([])
+    const first = await dao.listAllowedUsersPage(' verao10 ', { limit: 2 })
+    expect(first.data.map(u => u.id)).toEqual(['us-1', 'us-2'])
+    expect(first.pagination?.hasMore).toBe(true)
+    expect(first.data[0].added_by).toBe('adm-1')
+    expect(first.data[0].added_at).toEqual(d('2026-02-01'))
+
+    const second = await dao.listAllowedUsersPage('VERAO10', {
+      limit: 2,
+      after: first.pagination?.cursor
+    })
+    expect(second.data.map(u => u.id)).toEqual(['us-3'])
+    expect(second.pagination?.hasMore).toBe(false)
   })
 
-  /**
-   * Documentos antigos da subcolecção podem não ter `user_id` nem `added_by`
-   * — o id do documento é a fonte fiável do primeiro.
-   */
-  it('listAllowedUsers recua para o id do documento e para "unknown"', async () => {
+  it('countAllowedUsers counts the subcollection', async () => {
+    await seedPromotion('VERAO10')
+    expect(await dao.countAllowedUsers('VERAO10')).toBe(0)
+    await seedAllowed('VERAO10', ['us-1', 'us-2'])
+    expect(await dao.countAllowedUsers(' verao10 ')).toBe(2)
+  })
+
+  /** Old subcollection documents may lack `user_id` and `added_by`. */
+  it('listAllowedUsersPage falls back to the document id and "unknown"', async () => {
     await seedPromotion('VERAO10')
     await setDoc(doc(testDb, `${COLLECTION}/VERAO10/allowed_users/us-velho`), {})
 
-    const [permitido] = await dao.listAllowedUsers('VERAO10')
+    const [row] = (await dao.listAllowedUsersPage('VERAO10')).data
 
-    expect(permitido.user_id).toBe('us-velho')
-    expect(permitido.added_by).toBe('unknown')
+    expect(row.user_id).toBe('us-velho')
+    expect(row.added_by).toBe('unknown')
   })
 
-  // ── Usages, na colecção de raiz separada ──
+  // ── Usages, in the separate root collection ──
 
-  it('listUsages filtra pelo promotion_id normalizado', async () => {
+  async function seedUsages() {
     await setDoc(doc(testDb, `${USAGES}/u-1`), {
       promotion_id: 'VERAO10',
       user_id: 'us-1',
-      ride_id: 'rid-1',
-      status: 'confirmed',
+      ride_id: null,
+      status: 'used',
       discount_applied: 100,
       grace_cancel_count: 0,
       driver_cancel_counts: {},
@@ -163,10 +172,10 @@ describe('FirebasePromotionDAO (leitura)', () => {
     })
     await setDoc(doc(testDb, `${USAGES}/u-2`), {
       promotion_id: 'OUTRA',
-      user_id: 'us-2',
+      user_id: 'us-1',
       ride_id: null,
-      status: 'confirmed',
-      discount_applied: 50,
+      status: 'used',
+      discount_applied: 100,
       grace_cancel_count: 0,
       driver_cancel_counts: {},
       cancellation_history: [],
@@ -174,10 +183,47 @@ describe('FirebasePromotionDAO (leitura)', () => {
       created_at: Timestamp.fromDate(d('2026-03-01')),
       updated_at: Timestamp.fromDate(d('2026-03-01'))
     })
+    await setDoc(doc(testDb, `${USAGES}/u-3`), {
+      promotion_id: 'VERAO10',
+      user_id: 'us-1',
+      ride_id: null,
+      status: 'reserved',
+      discount_applied: 100,
+      grace_cancel_count: 0,
+      driver_cancel_counts: {},
+      cancellation_history: [],
+      expires_at: null,
+      created_at: Timestamp.fromDate(d('2026-02-10')),
+      updated_at: Timestamp.fromDate(d('2026-02-10'))
+    })
+  }
 
-    const usages = await dao.listUsages(' verao10 ')
+  it('listUsagesPage filters by the normalised promotion id, newest first', async () => {
+    await seedUsages()
 
-    expect(usages.map(u => u.id)).toEqual(['u-1'])
-    expect(usages[0].created_at).toEqual(d('2026-02-01'))
+    const page = await dao.listUsagesPage(' verao10 ', { limit: 1 })
+    expect(page.data.map(u => u.id)).toEqual(['u-3'])
+    expect(page.pagination?.hasMore).toBe(true)
+
+    const next = await dao.listUsagesPage('VERAO10', {
+      limit: 1,
+      after: page.pagination?.cursor
+    })
+    expect(next.data.map(u => u.id)).toEqual(['u-1'])
+    expect(next.data[0].created_at).toEqual(d('2026-02-01'))
+    expect(next.pagination?.hasMore).toBe(false)
+  })
+
+  it('countUsages counts by promotion, by status and by created_at range', async () => {
+    await seedUsages()
+
+    expect(await dao.countUsages(' verao10 ')).toBe(2)
+    expect(await dao.countUsages('VERAO10', { status: 'used' })).toBe(1)
+    expect(
+      await dao.countUsages('VERAO10', {
+        createdFrom: d('2026-02-05'),
+        createdBefore: d('2026-02-20')
+      })
+    ).toBe(1)
   })
 })

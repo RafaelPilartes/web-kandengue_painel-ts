@@ -107,24 +107,4 @@ describe('FirebaseRideDAO', () => {
     await dao.delete('rid-a')
     expect(await dao.getById('rid-a')).toBeNull()
   })
-
-  // ─────────── O caso que motivou a Task 1: pesquisa em driver.email ───────────
-
-  it('pesquisar por driver.email (campo aninhado) encontra a corrida seeded', async () => {
-    await seed('rid-a', {
-      ...base,
-      driver: { name: 'Motorista A', email: 'joao.motorista@kandengue.ao' },
-      created_at: ts('2026-01-01')
-    })
-    await seed('rid-b', {
-      ...base,
-      driver: { name: 'Motorista B', email: 'maria.motorista@kandengue.ao' },
-      created_at: ts('2026-01-02')
-    })
-
-    const res = await dao.getAll({ searchTerm: 'joao.motorista' })
-
-    expect(res.data.map(r => r.id)).toEqual(['rid-a'])
-    expect(res.data[0].driver?.email).toBe('joao.motorista@kandengue.ao')
-  })
 })

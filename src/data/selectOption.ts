@@ -107,17 +107,6 @@ export const isOnlineOptions: OptionType[] = [
   { value: 'false', label: 'Offline' }
 ]
 
-export const rowPerPageOptions: OptionType[] = [
-  { value: '8', label: '8' },
-  { value: '16', label: '16' },
-  { value: '32', label: '32' },
-  { value: '64', label: '64' },
-  { value: '128', label: '128' },
-  { value: '256', label: '256' },
-  { value: '512', label: '512' }
-  // { value: '-1', label: 'Todos' }
-]
-
 export const numberOptions: OptionType[] = [
   { value: '1', label: '1º' },
   { value: '2', label: '2º' },

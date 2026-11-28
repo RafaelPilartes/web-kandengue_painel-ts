@@ -2,7 +2,10 @@ import { ApiRepository } from '@/modules/Api/factory'
 import { BaseUseCase } from './BaseUseCase'
 import { AppError } from '@/domain/errors/AppError'
 import type { VehicleEntity } from '@/core/entities/Vehicle'
-import type { QueryOptions } from '@/core/interfaces/IBaseRepository'
+import type {
+  AggregateQuery,
+  QueryOptions
+} from '@/core/interfaces/IBaseRepository'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
 
 type NewVehicle = Omit<VehicleEntity, 'id' | 'created_at' | 'updated_at'>
@@ -18,10 +21,15 @@ export class VehicleUseCase extends BaseUseCase {
     return ApiRepository.adminVehicle
   }
 
-  executeGetAll(
-    options?: QueryOptions<VehicleEntity>
+  /** One cursor page, straight from the repository. */
+  executeGetPage(
+    options: QueryOptions<VehicleEntity>
   ): Promise<ListResponseType<VehicleEntity[]>> {
-    return this.run('getAll', () => this.repository.getAll(options))
+    return this.run('getPage', () => this.repository.getAll(options))
+  }
+
+  executeCount(q?: AggregateQuery<VehicleEntity>): Promise<number> {
+    return this.run('count', () => this.repository.count(q))
   }
 
   executeGetById(id: string): Promise<VehicleEntity | null> {
