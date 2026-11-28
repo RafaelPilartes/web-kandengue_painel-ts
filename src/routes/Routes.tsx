@@ -289,6 +289,17 @@ export function Router() {
               </React.Suspense>
             }
           />
+          {/* Same page as the list: the id in the URL opens the ride's drawer. */}
+          <Route
+            path={routsNameMain.rides.view}
+            element={
+              <React.Suspense fallback={<Loading />}>
+                <Private>
+                  <RidesPage />
+                </Private>
+              </React.Suspense>
+            }
+          />
           <Route
             path={routsNameMain.rides.realtime}
             element={

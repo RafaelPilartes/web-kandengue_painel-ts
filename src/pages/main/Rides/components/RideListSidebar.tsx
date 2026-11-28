@@ -1,4 +1,5 @@
-import { InputWithButton } from '@/components/input/InputWithButton'
+import { SearchField } from '@/components/ui/search-field'
+import { StatusBadge } from '@/components/ui/status-badge'
 import { LoadMore } from '@/components/LoadMore'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
 import {
@@ -7,12 +8,9 @@ import {
 } from '@/components/selects/EntitySearchSelect'
 import { rideStatusOptions } from '@/data/selectOption'
 import type { RideInterface } from '@/interfaces/IRide'
-import { colorRideStatus } from '@/utils/colorBy'
 import { formatDateTimeFromFirestore } from '@/utils/date'
-import { getRideStatusLabel } from '@/utils/gettersLabels'
 import { Package, User } from 'lucide-react'
 import { formatAmount } from '@/utils/number'
-import { IoSearchSharp } from 'react-icons/io5'
 import { RideSkeleton } from '../components/RideSkeleton'
 
 interface RideListSidebarProps {
@@ -54,21 +52,18 @@ export function RideListSidebar({
   return (
     <div className="w-full lg:w-96 p-4 flex flex-col gap-3 overflow-y-auto bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 h-full">
       <h2 className="font-semibold text-lg mb-2 text-gray-800 dark:text-gray-100">
-        Lista de Corridas
+        Corridas
       </h2>
-      <div className="w-full">
-        <InputWithButton
-          onChange={e => setTermForSearch(e.target.value)}
-          placeholder="Pesquisar pelo ID da corrida"
-          icon={<IoSearchSharp size={20} />}
-          onButtonClick={() => null}
-        />
-      </div>
+      <SearchField
+        label="Pesquisar corridas"
+        placeholder="Pesquisar pelo código da corrida"
+        onChange={e => setTermForSearch(e.target.value)}
+      />
 
       {/* Filtro por status */}
       <SelectSearchableCustom
         name="status"
-        label="Filtrar por Status"
+        label="Estado"
         options={rideStatusOptions}
         onOptionChange={e => onFilterStatusChange(e as string)}
       />
@@ -89,8 +84,8 @@ export function RideListSidebar({
           <div className="text-center py-8">
             <p className="text-gray-500 dark:text-gray-400">
               {termForSearch
-                ? `Nenhuma corrida encontrada para "${termForSearch}"`
-                : 'Nenhuma corrida disponível'}
+                ? 'Nenhuma corrida encontrada com esse código.'
+                : 'Ainda não há corridas.'}
             </p>
           </div>
         )}
@@ -128,11 +123,7 @@ export function RideListSidebar({
                 </span>
               </div>
 
-              <span
-                className={`px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider rounded-full ${colorRideStatus(ride.status)}`}
-              >
-                {getRideStatusLabel(ride.status)}
-              </span>
+              <StatusBadge domain="ride" value={ride.status} />
             </div>
 
             {/* Trajeto Simplificado */}
@@ -145,9 +136,9 @@ export function RideListSidebar({
                 <div className="w-2 h-2 mt-1.5 rounded-full bg-blue-500 ring-2 ring-white dark:ring-gray-800" />
                 <div className="flex-1 overflow-hidden">
                   <p className="text-xs font-medium text-gray-800 dark:text-gray-100 truncate">
-                    {ride.pickup.name ?? 'Origem desconhecida'}
+                    {ride.pickup.name ?? 'Origem sem nome'}
                   </p>
-                  <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate">
+                  <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
                     {ride.pickup.description}
                   </p>
                 </div>
@@ -158,9 +149,9 @@ export function RideListSidebar({
                 <div className="w-2 h-2 mt-1.5 rounded-full bg-gray-900 dark:bg-gray-400 ring-2 ring-white dark:ring-gray-800" />
                 <div className="flex-1 overflow-hidden">
                   <p className="text-xs font-medium text-gray-800 dark:text-gray-100 truncate">
-                    {ride.dropoff.name ?? 'Destino desconhecido'}
+                    {ride.dropoff.name ?? 'Destino sem nome'}
                   </p>
-                  <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate">
+                  <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
                     {ride.dropoff.description}
                   </p>
                 </div>
@@ -184,7 +175,7 @@ export function RideListSidebar({
               </div>
 
               <div className="flex flex-col items-end">
-                <span className="text-[10px] text-gray-400 dark:text-gray-500">
+                <span className="text-xs text-gray-500 dark:text-gray-400">
                   {ride.created_at &&
                     formatDateTimeFromFirestore(ride.created_at as any).time}
                 </span>
@@ -196,7 +187,7 @@ export function RideListSidebar({
         <div className="pt-2 pb-4 flex flex-col justify-center items-center gap-1">
           <div className="text-xs text-gray-500 dark:text-gray-400 text-center">
             {searching
-              ? `${rides.length} resultados da pesquisa`
+              ? `${rides.length} ${rides.length === 1 ? 'resultado' : 'resultados'} da pesquisa`
               : totalCount === undefined
                 ? 'A contar…'
                 : `${formatAmount(totalCount, { decimals: 0 })} resultados`}

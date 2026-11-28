@@ -124,11 +124,11 @@ export function RealtimePage() {
   const getDriverPopupText = () => {
     switch (liveStatus) {
       case 'driver_on_the_way':
-        return `A caminho de: ${liveRide?.pickup?.name || '---'}`
+        return `A caminho de: ${liveRide?.pickup?.name || '—'}`
       case 'arrived_pickup':
         return `Chegou ao local de recolha`
       case 'picked_up':
-        return `Em viagem para: ${liveRide?.dropoff?.name || '---'}`
+        return `Em viagem para: ${liveRide?.dropoff?.name || '—'}`
       case 'arrived_dropoff':
         return `Chegou ao destino`
       default:
@@ -214,8 +214,7 @@ export function RealtimePage() {
                         <p className="text-xs text-gray-500">{driver.phone}</p>
                         <p className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full w-fit">
                           Disponível
-                        </p>
-                      </div>
+                        </p>                      </div>
                     </Popup>
                   </Marker>
                 )
@@ -231,7 +230,7 @@ export function RealtimePage() {
                 ]}
                 icon={customPickupIcon}
               >
-                <Popup>Local de recolha: {selectedRide.pickup.name}</Popup>
+                <Popup>Origem: {selectedRide.pickup.name}</Popup>
               </Marker>
 
               {/* Dropoff Marker */}
@@ -242,7 +241,7 @@ export function RealtimePage() {
                 ]}
                 icon={customDropoffIcon}
               >
-                <Popup>Local de entrega: {selectedRide.dropoff.name}</Popup>
+                <Popup>Destino: {selectedRide.dropoff.name}</Popup>
               </Marker>
 
               {/* Dynamic Polylines from hook */}
@@ -269,7 +268,7 @@ export function RealtimePage() {
                   <Popup>
                     <div className="flex flex-col gap-1">
                       <p className="font-bold text-sm">
-                        Motorista: {liveRide?.driver?.name || '---'}
+                        Motorista: {liveRide?.driver?.name || '—'}
                       </p>
                       <p className="text-xs text-blue-600 font-medium">
                         {getDriverPopupText()}
@@ -310,11 +309,11 @@ export function RealtimePage() {
               </div>
             </div>
             <h3 className="text-lg font-bold text-gray-800 dark:text-gray-100">
-              Nenhuma corrida selecionada
+              Nenhuma corrida seleccionada
             </h3>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
-              Selecione uma corrida na lista lateral para ver os detalhes e
-              monitorar em tempo real.
+              Escolha uma corrida na lista ao lado para ver o detalhe e
+              acompanhá-la em tempo real.
             </p>
           </div>
         )}

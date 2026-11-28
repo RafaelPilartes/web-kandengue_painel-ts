@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react'
-import { Spinner } from 'phosphor-react'
-import swal from 'sweetalert'
 import { CheckCircle2, Info, TicketPercent } from 'lucide-react'
 
-import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { BadgeSimple } from '@/components/badge/BadgeSimple'
+import { PageHeader } from '@/components/ui/page-header'
+import { Section } from '@/components/ui/panel'
+import { EmptyState } from '@/components/ui/empty-state'
+import { PersonName } from '@/components/ui/entity-name'
+import { Button } from '@/components/ui/button'
+import { useConfirm } from '@/hooks/useConfirm'
+import { showToast } from '@/utils/toasts'
 import { FareReviewMap } from './FareReviewMap'
 
 import {
@@ -84,6 +88,7 @@ const REASON_FILTERS: Array<{ key: ReviewReasonFilter; label: string }> = [
 ]
 
 export function FareReviewPage() {
+  const confirm = useConfirm()
   const [onlyPending, setOnlyPending] = useState(true)
   const [reason, setReason] = useState<ReviewReasonFilter>('all')
 
@@ -192,33 +197,24 @@ export function FareReviewPage() {
     }
   }, [flagged, closeReasons])
 
-  const itemsBreadcrumbs = [
-    { label: 'Início', to: '/' },
-    { label: 'Revisão de tarifas' }
-  ]
-
   async function handleMarkReviewed(ride: RideEntity) {
-    const willMark = await swal({
-      title: 'Marcar como revista?',
-      text: 'Não altera a tarifa — só registra que foi vista, e por quem.',
-      content: {
-        element: 'textarea',
-        attributes: {
-          placeholder: 'Nota (opcional): o que concluiu',
-          rows: 3,
-          id: 'fare-review-note'
-        }
-      },
-      buttons: ['Cancelar', 'Marcar'],
-      icon: 'info'
+    const answer = await confirm({
+      title: `Marcar como revista a corrida de ${ride.user?.name || 'passageiro sem nome'}?`,
+      description:
+        'Não altera a tarifa. Regista apenas que a corrida foi vista, e por quem.',
+      confirmLabel: 'Marcar como revista',
+      reason: {
+        label: 'Nota para o registo',
+        hint: 'Opcional. O que concluiu da revisão.',
+        placeholder: 'Ex.: distância confirmada com o motorista',
+        minLength: 0
+      }
     })
 
-    if (!willMark) return
+    if (!answer) return
 
-    const textarea = document.getElementById(
-      'fare-review-note'
-    ) as HTMLTextAreaElement | null
-    const note = textarea?.value.trim() || undefined
+    const note =
+      typeof answer === 'object' ? answer.reason.trim() || undefined : undefined
 
     try {
       const result = await markFareReviewed.mutateAsync({
@@ -226,9 +222,9 @@ export function FareReviewPage() {
         note
       })
 
-      swal(
-        result.changed ? 'Marcada como revista' : 'Já estava marcada',
-        { icon: result.changed ? 'success' : 'info' }
+      showToast(
+        result.changed ? 'success' : 'info',
+        result.changed ? 'Corrida marcada como revista.' : 'A corrida já estava marcada como revista.'
       )
     } catch (error) {
       /*
@@ -240,33 +236,34 @@ export function FareReviewPage() {
        * "body/code Code must contain only A-Z…" on a passenger's screen, and
        * the reason the error contract landed in this batch.
        */
-      swal('Erro ao marcar', {
-        text: mapApiError(error, 'Houve algum erro ao marcar a revisão...'),
-        icon: 'error'
-      })
+      showToast(
+        'error',
+        `Não foi possível marcar a revisão. ${mapApiError(error, 'Tente de novo dentro de instantes.')}`
+      )
     }
   }
 
   return (
     <div className="w-full h-full flex flex-col gap-6">
-      <div className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-4">
-        <div className="flex flex-row justify-between items-center">
-          <h1 className="text-2xl font-bold text-dark dark:text-light">
-            Revisão de tarifas
-          </h1>
-          <Breadcrumbs items={itemsBreadcrumbs} />
-        </div>
-        <p className="text-sm text-gray-600 dark:text-gray-300">
-          Corridas que o servidor marcou para confirmação humana: o{' '}
-          <strong>desvio de distância</strong> no fecho da tarifa, a{' '}
-          <strong>reserva de promoção que falhou</strong> na criação — em que o
-          cliente viu um preço e pagou outro — e qualquer{' '}
-          <strong>marca escrita pelo servidor</strong> (fecho forçado, fecho
-          antecipado, tarifa cobrada pela distância estimada), cada uma
-          explicada na linha da corrida.{' '}
-          <strong>Marcar como revista não altera a tarifa</strong> — registra
-          apenas quem reviu e quando.
-        </p>
+      <PageHeader
+        title="Revisão de tarifas"
+        description="Corridas que o sistema marcou para confirmação humana. Marcar como revista não altera a tarifa: regista apenas quem reviu e quando."
+        breadcrumbs={[{ label: 'Corridas' }, { label: 'Revisão de tarifas' }]}
+      />
+      <Section>
+        <details className="group text-sm text-gray-600 dark:text-gray-300">
+          <summary className="w-fit cursor-pointer rounded font-medium text-primary-300 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-200 dark:text-primary-100">
+            Saber mais
+          </summary>
+          <p className="mt-2 max-w-[70ch]">
+            Entram aqui o <strong>desvio de distância</strong> no fecho da
+            tarifa, a <strong>reserva de promoção que falhou</strong> na
+            criação (o passageiro viu um preço e pagou outro) e qualquer{' '}
+            <strong>marca do sistema</strong>: fecho forçado, fecho antecipado
+            ou tarifa cobrada pela distância estimada. Cada uma vem explicada
+            na linha da corrida.
+          </p>
+        </details>
         <div className="flex flex-row flex-wrap gap-2">
           {REASON_FILTERS.map(f => {
             const active = reason === f.key
@@ -307,20 +304,40 @@ export function FareReviewPage() {
           />
           Mostrar só as que ainda não foram revistas
         </label>
-        <p className="text-xs text-gray-500 dark:text-gray-400">
-          Mostra as corridas concluídas que pedem revisão. A lista vem do
-          servidor.
-        </p>
-      </div>
+      </Section>
 
       {isLoadingRides ? (
-        <div className="w-full py-16 flex justify-center">
-          <Spinner size={28} className="text-primary-200 animate-spin" />
-        </div>
+        <Section>
+          <div
+            role="status"
+            className="flex flex-col gap-3"
+            aria-label="A carregar corridas"
+          >
+            {[0, 1, 2].map(i => (
+              <div
+                key={i}
+                className="h-16 animate-pulse rounded bg-gray-200 dark:bg-gray-700"
+              />
+            ))}
+          </div>
+        </Section>
+      ) : list.error ? (
+        <Section>
+          <EmptyState
+            variant="error"
+            title="Não foi possível ler a fila de revisão"
+            description="Verifique a ligação e tente de novo."
+            onRetry={() => void list.refetch()}
+          />
+        </Section>
       ) : flagged.length === 0 ? (
-        <div className="w-full p-10 rounded-md bg-light dark:bg-dark text-center text-sm text-gray-500 dark:text-gray-400">
-          Nenhuma corrida à espera de revisão.
-        </div>
+        <Section>
+          <EmptyState
+            variant="empty"
+            title="Nenhuma corrida à espera de revisão"
+            description="As corridas marcadas pelo sistema aparecem aqui."
+          />
+        </Section>
       ) : (
         <div className="w-full flex flex-col gap-6">
           {flagged.map(ride => {
@@ -348,24 +365,22 @@ export function FareReviewPage() {
               failedReservation(ride) || !!comparison?.discountNotApplied
 
             return (
-              <div
-                key={ride.id}
-                className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-5"
-              >
-                {/* Cabeçalho: que corrida, e porque está aqui */}
+              <Section key={ride.id} className="gap-5">
+                {/* Header: which ride, and why it is here */}
                 <div className="flex flex-row flex-wrap justify-between items-start gap-4">
-                  <div className="flex flex-col">
-                    <span className="text-sm font-mono text-gray-500 dark:text-gray-400">
-                      {ride.id}
-                    </span>
+                  <div className="flex flex-col" title={`Código: ${ride.id}`}>
                     <span className="text-base font-semibold text-dark dark:text-light">
                       {ride.type ? RIDE_TYPE_LABELS[ride.type] : '—'}
                       {ride.vehicle_type
                         ? ` · ${VEHICLE_TYPE_LABELS[ride.vehicle_type]}`
                         : ''}
                     </span>
+                    <span className="text-sm text-gray-600 dark:text-gray-300">
+                      {ride.user?.name || 'Passageiro sem nome'} →{' '}
+                      {ride.dropoff?.name || 'destino sem nome'}
+                    </span>
                     <span className="text-xs text-gray-500 dark:text-gray-400">
-                      {ride.driver?.name ?? '— sem motorista —'} · concluída a{' '}
+                      {ride.driver?.name ?? 'Sem motorista'} · concluída a{' '}
                       {completedAt.date} às {completedAt.time}
                     </span>
                   </div>
@@ -441,7 +456,7 @@ export function FareReviewPage() {
                             </span>{' '}
                             {explanation
                               ? stripMarkdown(explanation)
-                              : 'Marca nova — ainda sem explicação escrita no painel.'}
+                              : 'Marca nova, ainda sem explicação escrita neste painel.'}
                             {isForcedClose && (
                               <span className="mt-1 block">
                                 <span className="font-medium text-gray-800 dark:text-gray-100">
@@ -477,7 +492,7 @@ export function FareReviewPage() {
                       label="Distância real"
                       value={
                         distance.tracked_km === null
-                          ? '— sem percurso —'
+                          ? 'sem percurso gravado'
                           : `${distance.tracked_km.toFixed(1)} km`
                       }
                       hint={
@@ -515,11 +530,17 @@ export function FareReviewPage() {
                 <div className="flex flex-row flex-wrap items-center justify-between gap-3 pt-2 border-t border-gray-200 dark:border-gray-700">
                   {reviewed ? (
                     <span className="flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
-                      <CheckCircle2 size={16} />
-                      Revista por {ride.fare_reviewed_by}
-                      {ride.fare_reviewed_at
-                        ? ` a ${formatDateTimeFromFirestore(ride.fare_reviewed_at).date}`
-                        : ''}
+                      <CheckCircle2 size={16} aria-hidden="true" />
+                      <span>
+                        Revista por{' '}
+                        <PersonName
+                          collection="admins"
+                          id={ride.fare_reviewed_by}
+                        />
+                        {ride.fare_reviewed_at
+                          ? ` a ${formatDateTimeFromFirestore(ride.fare_reviewed_at).date}`
+                          : ''}
+                      </span>
                     </span>
                   ) : (
                     <>
@@ -527,19 +548,17 @@ export function FareReviewPage() {
                         Marcar não altera a tarifa nem o que o motorista
                         recebeu.
                       </span>
-                      <button
-                        type="button"
+                      <Button
+                        icon={<CheckCircle2 size={16} aria-hidden="true" />}
                         onClick={() => handleMarkReviewed(ride)}
-                        disabled={markFareReviewed.isPending}
-                        className="flex items-center justify-center gap-2 px-5 py-2 rounded-md bg-primary-500 text-white text-sm font-semibold hover:bg-primary-600 disabled:opacity-50"
+                        loading={markFareReviewed.isPending}
                       >
-                        <CheckCircle2 size={16} />
                         Marcar como revista
-                      </button>
+                      </Button>
                     </>
                   )}
                 </div>
-              </div>
+              </Section>
             )
           })}
         </div>
@@ -719,14 +738,13 @@ function ReservationFailedNotice({
               </>
             ) : (
               <>
-                A corrida tem código promocional e não tem reserva
-                (`promotion_id` sem `promotion_usage_id`).{' '}
+                A corrida tem código promocional, mas o desconto não ficou
+                reservado.{' '}
               </>
             )}
             {brutoBate
               ? 'Não é um desvio de tarifa — o bruto bate com o cotado.'
               : 'Confirmar também o bruto: há diferença para além do desconto.'}{' '}
-            O <code>onRideCreated</code> avisa isto nos logs.
           </span>
         </div>
       </div>
