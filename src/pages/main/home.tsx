@@ -228,7 +228,7 @@ export function OperationOverview() {
               className="text-amber-600 dark:text-amber-400"
             />
             <span className="text-xs font-medium text-amber-800 dark:text-amber-300 uppercase tracking-wide">
-              Receita Total (Completas)
+              Receita da empresa (concluídas)
             </span>
           </div>
           <div className="text-3xl font-bold text-amber-900 dark:text-amber-100 tracking-tight">
@@ -237,7 +237,7 @@ export function OperationOverview() {
             </KpiValue>
           </div>
           <p className="text-xs text-amber-700 dark:text-amber-400 mt-2">
-            Faturamento da empresa
+            Parte da empresa nas corridas concluídas
           </p>
         </div>
 
@@ -306,7 +306,7 @@ export function OperationOverview() {
                 </div>
                 <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
                   {driver.completed} corridas ·{" "}
-                  {formatKwanza(driver.fare_total)}
+                  {formatKwanza(driver.fare_total)} pagos
                 </span>
               </li>
             ))}
@@ -348,14 +348,14 @@ export function OperationOverview() {
           </div>
           <div className="p-6 rounded-xl bg-white dark:bg-gray-800 shadow-md">
             <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
-              Receita por Mês
+              Receita da empresa por mês
             </h3>
             <Bar
               data={{
                 labels: revenueByMonth.labels,
                 datasets: [
                   {
-                    label: "Receita por mês (Kz)",
+                    label: "Receita da empresa por mês (Kz)",
                     data: revenueByMonth.values,
                     backgroundColor: "#10B981",
                   },

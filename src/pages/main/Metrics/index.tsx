@@ -208,7 +208,7 @@ export function MetricsPage() {
         labels: revenueSeries.labels,
         datasets: [
           {
-            label: "Receita (Kz)",
+            label: "Total pago pelos clientes (Kz)",
             data: revenueSeries.values,
             backgroundColor: "rgba(37,99,235,0.6)",
             borderWidth: 1,
@@ -321,7 +321,7 @@ export function MetricsPage() {
         {(status !== "all" || type !== "all") && (
           <p>
             O estado escolhe a série de corridas; o tipo escolhe as corridas
-            concluídas e a receita. Tarifas e repasses são sempre do total.
+            concluídas e o total pago pelos clientes. Tarifas e repasses são sempre do total.
           </p>
         )}
       </div>
@@ -330,7 +330,7 @@ export function MetricsPage() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <StatCard label="Total Corridas" value={dash(metrics.totalRides)} />
         <StatCard
-          label="Receita Total"
+          label="Total pago pelos clientes"
           value={dash(formatKwanza(metrics.totalRevenue))}
           highlight
         />
@@ -479,7 +479,7 @@ export function MetricsPage() {
         {/* revenue By Month Data */}
         <div className="p-6 rounded-2xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shadow-sm">
           <h4 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-6">
-            Receita por Mês
+            Total pago pelos clientes por mês
           </h4>
           <Bar
             data={revenueByMonthData}
@@ -561,7 +561,7 @@ export function MetricsPage() {
             <Crown size={18} className="text-yellow-500" /> Top Motoristas
           </h4>
           <p className="-mt-4 mb-4 text-xs text-gray-500 dark:text-gray-400">
-            Por receita, só dias já fechados.
+            Pelo total pago pelos clientes, só dias já fechados.
           </p>
           {summaries.isError ? (
             <div className="text-sm text-gray-500">
