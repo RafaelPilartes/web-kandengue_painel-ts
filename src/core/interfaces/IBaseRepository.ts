@@ -10,6 +10,31 @@ import type { ListResponseType } from '@/interfaces/IApiResponse'
  */
 export type FieldPath<T> = (keyof T & string) | `${string}.${string}`
 
+export interface AnyOfClause {
+  field: string
+  values: readonly unknown[]
+}
+
+export interface RangeClause {
+  field: string
+  gte?: Date
+  lt?: Date
+}
+
+/** SDK-free query shape shared by `count` and `aggregate`. */
+export interface AggregateQuery<T> {
+  /** Equality, same semantics as `getAll` filters (dotted paths supported). */
+  filters?: Partial<T>
+  /** `in`, 1..30 values (throws otherwise). */
+  anyOf?: AnyOfClause
+  range?: RangeClause
+}
+
+export type AggregateSpec<K extends string> = Record<
+  K,
+  { op: 'count' } | { op: 'sum' | 'average'; field: string }
+>
+
 export interface QueryOptions<T> {
   /** Máximo de documentos a devolver. Omisso: 50. */
   limit?: number
@@ -24,12 +49,16 @@ export interface QueryOptions<T> {
   filters?: Partial<T>
   /** Pesquisa por prefixo sobre o `searchField` do DAO. */
   searchTerm?: string
-  /** Pedir o total da colecção. Custa 1 leitura agregada. Omisso: false. */
-  withTotal?: boolean
+  /** `in` filter: 1..30 values (Firestore limit). */
+  anyOf?: AnyOfClause
+  /** Half-open date range `[gte, lt)` on one field. */
+  range?: RangeClause
 }
 
 export interface ListenOptions<T> {
   limit?: number
+  anyOf?: AnyOfClause
+  range?: RangeClause
   orderBy?: keyof T
   orderDirection?: 'asc' | 'desc'
   filters?: Partial<T>
@@ -51,7 +80,17 @@ export interface IBaseRepository<T extends { id: string }> {
     options?: Omit<QueryOptions<T>, 'filters'>
   ): Promise<ListResponseType<T[]>>
   getOneByField(field: FieldPath<T>, value: unknown): Promise<T | null>
-  count(filters?: Partial<T>): Promise<number>
+  count(q?: AggregateQuery<T>): Promise<number>
+  /** At most 5 aggregates per call; null results become 0. */
+  aggregate<K extends string>(
+    q: AggregateQuery<T>,
+    spec: AggregateSpec<K>
+  ): Promise<Record<K, number>>
+  /** Prefix/id search over the normalised `search.*` fields. */
+  search(
+    term: string,
+    opts?: { filters?: Partial<T>; limit?: number }
+  ): Promise<T[]>
 
   // ---- Escrita ----
   create(
