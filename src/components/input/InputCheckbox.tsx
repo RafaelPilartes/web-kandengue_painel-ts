@@ -36,7 +36,7 @@ export function InputCheckbox({
   return (
     <label
       htmlFor={htmlFor}
-      className="relative custom-radio py-2.5 px-2 flex flex-row justify-start items-center gap-4 border dark:bg-gray-700/60 bg-gray-100/10 dark:border-gray-500/60 border-gray-300/60 dark:text-gray-300 text-gray-500 text-sm rounded-lg"
+      className="relative custom-radio py-2.5 px-2 flex flex-row justify-start items-center gap-4 border dark:bg-gray-700/60 bg-light dark:border-gray-500/60 border-gray-300 dark:text-gray-300 text-dark text-sm rounded-lg"
     >
       {label}
       <input

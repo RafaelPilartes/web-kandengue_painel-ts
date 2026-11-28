@@ -1,5 +1,8 @@
 import { Controller } from 'react-hook-form'
 import Select from 'react-select'
+import { fieldLabel } from '@/components/ui/field'
+import { cn } from '@/lib/tailwind-merge'
+import { selectClassNames } from './selectClassNames'
 
 interface OptionOption {
   value: string
@@ -30,7 +33,7 @@ export function MultiSelectCustomZod({
       {label && (
         <label
           htmlFor={name}
-          className="block mb-2 text-sm font-medium dark:text-light text-gray-400"
+          className={cn(fieldLabel, 'mb-1.5 block')}
         >
           {label}
         </label>
@@ -48,8 +51,9 @@ export function MultiSelectCustomZod({
             isDisabled={isDisabled}
             options={options}
             isMulti // Habilita seleção múltipla
-            className="react-select-container"
             classNamePrefix="react-select"
+            unstyled
+            classNames={selectClassNames<OptionOption, true>()}
             onChange={selectedOptions => {
               const values = selectedOptions.map((option: any) => option.value)
               field.onChange(values) // Atualiza o valor no form
