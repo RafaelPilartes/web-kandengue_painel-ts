@@ -148,6 +148,12 @@ export function FinancePage() {
               Os passageiros não têm carregamentos.
             </p>
           )}
+          {tab === 'topups' && (
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Lista os pedidos pela data do pedido; o cartão soma o valor creditado pela data
+              do crédito.
+            </p>
+          )}
         </div>
 
         {!valid ? (
