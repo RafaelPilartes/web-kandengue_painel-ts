@@ -1,5 +1,5 @@
 import { LoadMore } from "@/components/LoadMore";
-import { formatMoney } from "@/utils/number";
+import { formatAmount } from "@/utils/number";
 
 interface ListFooterProps {
   /** Total matching the filters (from the count query); undefined while loading. */
@@ -25,7 +25,7 @@ export function ListFooter({
   onLoadMore,
 }: ListFooterProps) {
   const totalLabel =
-    count === undefined ? "A contar…" : `${formatMoney(count, 0)} resultados`;
+    count === undefined ? "A contar…" : `${formatAmount(count, { decimals: 0 })} resultados`;
 
   return (
     <div className="pt-4 flex flex-col items-center max-w-s-960:items-start gap-1">
