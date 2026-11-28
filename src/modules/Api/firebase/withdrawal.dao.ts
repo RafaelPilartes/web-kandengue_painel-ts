@@ -10,7 +10,6 @@ import {
 } from '@/core/entities/Promotion'
 import type { IWithdrawalRepository } from '@/core/interfaces/IWithdrawalRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
-import type { WithdrawalStatus } from '@rafaelpilartes/kandengue-shared/types'
 import { ReadOnlyDAO } from './ReadOnlyDAO'
 
 /** Firestore limita o operador `in` a 30 valores por query — agrupa em chunks. */
@@ -34,10 +33,6 @@ export class FirebaseWithdrawalDAO
       withdrawalRequestConverter,
       'wdr'
     )
-  }
-
-  async countByStatus(status: WithdrawalStatus): Promise<number> {
-    return this.count({ filters: { status } as Partial<WithdrawalRequestEntity> })
   }
 
   async getEarningsByIds(ids: string[]): Promise<ReferralEarningEntity[]> {

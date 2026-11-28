@@ -21,9 +21,5 @@ export interface IMissionProgressRepository
     IBaseRepository<MissionProgressEntity>,
     'create' | 'update' | 'delete'
   > {
-  getProgress(
-    driverId: string,
-    missionId: string
-  ): Promise<MissionProgressEntity | null>
   getAllProgressByDriver(driverId: string): Promise<MissionProgressEntity[]>
 }

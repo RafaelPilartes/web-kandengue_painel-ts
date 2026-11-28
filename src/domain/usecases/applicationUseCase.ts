@@ -47,23 +47,6 @@ export class ApplicationUseCase extends BaseUseCase {
     )
   }
 
-  executeGetAllByField(
-    field: FieldPath<ApplicationEntity>,
-    value: unknown,
-    limit?: number
-  ): Promise<ListResponseType<ApplicationEntity[]>> {
-    return this.run('getAllByField', async () => {
-      const filters = { [field]: value } as Partial<ApplicationEntity>
-
-      const { data, pagination } = await this.repository.getAll({
-        filters,
-        limit
-      })
-
-      return { data, pagination }
-    })
-  }
-
   executeGetByEmail(email: string): Promise<ApplicationEntity | null> {
     return this.run('getByEmail', () => this.repository.getByEmail(email))
   }

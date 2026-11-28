@@ -15,20 +15,6 @@ import { withAudit } from '@/observability/audit'
 export function useApplicationsActions() {
   const queryClient = useQueryClient()
 
-  /** Buscar lista de usuários por field */
-  const fetchAllApplicationsByField = async (
-    field: FieldPath<ApplicationEntity>,
-    value: any,
-    limit?: number
-  ) => {
-    try {
-      return await applicationUseCase.executeGetAllByField(field, value, limit)
-    } catch (err) {
-      console.error('Erro ao buscar usuários por campo:', err)
-      return null
-    }
-  }
-
   /** Criar usuário */
   const createApplication = useMutation({
     mutationFn: (application: Omit<ApplicationEntity, 'id'>) =>
@@ -134,7 +120,6 @@ export function useApplicationsActions() {
 
   return {
 
-    fetchAllApplicationsByField,
     fetchOneApplicationByField,
     fetchApplicationByEmail,
 

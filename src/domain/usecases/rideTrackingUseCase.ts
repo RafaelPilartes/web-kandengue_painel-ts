@@ -1,7 +1,6 @@
 import { ApiRepository } from '@/modules/Api/factory'
 import { BaseUseCase } from './BaseUseCase'
 import type { RideTrackingEntity } from '@/core/entities/RideTracking'
-import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 
 export class RideTrackingUseCase extends BaseUseCase {
@@ -22,23 +21,6 @@ export class RideTrackingUseCase extends BaseUseCase {
     return this.run('getOneByField', () =>
       this.repository.getOneByField(field, value)
     )
-  }
-
-  executeGetAllByField(
-    field: FieldPath<RideTrackingEntity>,
-    value: unknown,
-    limit?: number
-  ): Promise<ListResponseType<RideTrackingEntity[]>> {
-    return this.run('getAllByField', async () => {
-      const filters = { [field]: value } as Partial<RideTrackingEntity>
-
-      const { data, pagination } = await this.repository.getAll({
-        filters,
-        limit
-      })
-
-      return { data, pagination }
-    })
   }
 
   executeCreate(

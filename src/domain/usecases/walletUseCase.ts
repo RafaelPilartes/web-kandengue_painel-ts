@@ -4,7 +4,6 @@ import type { WalletEntity } from '@/core/entities/Wallet'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type {
   AggregateQuery,
-  FieldPath,
   QueryOptions
 } from '@/core/interfaces/IBaseRepository'
 
@@ -44,26 +43,6 @@ export class WalletUseCase extends BaseUseCase {
     return this.run('getOneByField', () =>
       this.repository.getOneByField(field, value)
     )
-  }
-
-  // Aqui o filtro é montado à mão (como no `driverUseCase`), não passa por
-  // `getAllByField` do repositório — por isso aceita `FieldPath<WalletEntity>`,
-  // incluindo caminhos aninhados como `user.email`.
-  executeGetAllByField(
-    field: FieldPath<WalletEntity>,
-    value: unknown,
-    limit?: number
-  ): Promise<ListResponseType<WalletEntity[]>> {
-    return this.run('getAllByField', async () => {
-      const filters = { [field]: value } as Partial<WalletEntity>
-
-      const { data, pagination } = await this.repository.getAll({
-        filters,
-        limit
-      })
-
-      return { data, pagination }
-    })
   }
 
   /**

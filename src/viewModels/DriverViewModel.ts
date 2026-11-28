@@ -18,20 +18,6 @@ import type { RideType } from '@/types/enum'
 export function useDriversActions() {
   const queryClient = useQueryClient()
 
-  /** Buscar lista de motoristas por field */
-  const fetchAllDriversByField = async (
-    field: FieldPath<DriverEntity>,
-    value: any,
-    limit?: number
-  ) => {
-    try {
-      return await driverUseCase.executeGetAllByField(field, value, limit)
-    } catch (err) {
-      console.error('Erro ao buscar motoristas por campo:', err)
-      return null
-    }
-  }
-
   /** Criar motorista */
   const createDriver = useMutation({
     mutationFn: (driver: Omit<DriverEntity, 'id'>) =>
@@ -214,7 +200,6 @@ export function useDriversActions() {
 
   return {
 
-    fetchAllDriversByField,
     fetchOneDriverByField,
 
     createDriver,

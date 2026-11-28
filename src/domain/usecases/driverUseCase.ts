@@ -56,23 +56,6 @@ export class DriverUseCase extends BaseUseCase {
     )
   }
 
-  executeGetAllByField(
-    field: FieldPath<DriverEntity>,
-    value: unknown,
-    limit?: number
-  ): Promise<ListResponseType<DriverEntity[]>> {
-    return this.run('getAllByField', async () => {
-      const filters = { [field]: value } as Partial<DriverEntity>
-
-      const { data, pagination } = await this.repository.getAll({
-        filters,
-        limit
-      })
-
-      return { data, pagination }
-    })
-  }
-
   executeCreate(driver: Omit<DriverEntity, 'id'>): Promise<DriverEntity> {
     return this.run('create', () => {
       if (!driver.name || !driver.email) {

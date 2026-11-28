@@ -51,23 +51,6 @@ export class AdminUseCase extends BaseUseCase {
     )
   }
 
-  executeGetAllByField(
-    field: FieldPath<AdminEntity>,
-    value: unknown,
-    limit?: number
-  ): Promise<ListResponseType<AdminEntity[]>> {
-    return this.run('getAllByField', async () => {
-      const filters = { [field]: value } as Partial<AdminEntity>
-
-      const { data, pagination } = await this.repository.getAll({
-        filters,
-        limit
-      })
-
-      return { data, pagination }
-    })
-  }
-
   executeCreate(admin: Omit<AdminEntity, 'id'>): Promise<AdminEntity> {
     return this.run('create', () => {
       if (!admin.name || !admin.email) {

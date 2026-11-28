@@ -13,24 +13,6 @@ import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 export function useNotificationsActions() {
   const queryClient = useQueryClient()
 
-  /** Buscar lista de notificações por field */
-  const fetchAllNotificationsByField = async (
-    field: FieldPath<NotificationEntity>,
-    value: any,
-    limit?: number
-  ) => {
-    try {
-      return await notificationUseCase.executeGetAllByField(
-        field,
-        value,
-        limit
-      )
-    } catch (err) {
-      console.error('Erro ao buscar notificações por campo:', err)
-      return null
-    }
-  }
-
   /** Criar notificação */
   const createNotification = useMutation({
     mutationFn: async (notification: Omit<NotificationEntity, 'id'>) => {
@@ -97,7 +79,6 @@ export function useNotificationsActions() {
 
   return {
 
-    fetchAllNotificationsByField,
     fetchOneNotificationByField,
 
     createNotification,
