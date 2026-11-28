@@ -7,7 +7,7 @@ import { Spinner } from 'phosphor-react'
 // Components
 import TableRow from '@/components/table/TableRowApplication'
 import { Breadcrumbs } from '@/components/Breadcrumbs'
-import ExportToExcel from '@/components/ExportToExcel'
+import { ExportListButton } from '@/components/ExportListButton'
 import { ListFooter } from '@/components/ListFooter'
 import { InputWithButton } from '@/components/input/InputWithButton'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
@@ -23,7 +23,8 @@ import {
   useApplicationsActions,
   useApplicationsList,
   useApplicationCount,
-  useApplicationSearch
+  useApplicationSearch,
+  fetchApplicationsPage
 } from '@/viewModels/ApplicationViewModel'
 import { useSearchTerm } from '@/hooks/useSearchTerm'
 import { toApplicationExportRows } from '@/utils/exportRows'
@@ -44,7 +45,6 @@ export function ApplicationPage() {
 
   const applications = search.active ? (found.data ?? []) : list.items
   const isLoadingApplications = search.active ? found.isLoading : list.isLoading
-  const dataToExport = useMemo(() => toApplicationExportRows(applications), [applications])
 
   // Consts
   const namePageUppercase = 'Candidaturas'
@@ -134,14 +134,13 @@ export function ApplicationPage() {
       </div>
       <div className="w-full flex flex-row justify-between items-end max-w-s-960:flex-col max-w-s-960:items-start gap-2">
         <div className="flex flex-row gap-4 items-center max-w-s-640:flex-col max-w-s-640:items-start">
-          <ExportToExcel
-            data={dataToExport}
-            filename="candidaturas"
-            sheetName="Candidaturas"
-            titlePage="Lista de Candidaturas"
-            imageSrc="/logo/logo.png"
-            orientation="landscape"
-            scale={0.8}
+          <ExportListButton
+            count={count}
+            fetchPage={(after, limit) => fetchApplicationsPage({ filters, limit, after })}
+            toRows={toApplicationExportRows}
+            filename="applications"
+            title="Candidaturas"
+            searchRows={search.active ? applications : null}
           />
         </div>
 

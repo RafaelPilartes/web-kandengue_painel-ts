@@ -252,6 +252,30 @@ export function useDriversOnlineRealtime() {
 const DRIVERS_PAGE_SIZE = 20
 
 /**
+ * One cursor page of drivers, newest first. The list and the xlsx export share it,
+ * so the exported file follows exactly the filters the screen shows.
+ */
+export function fetchDriversPage({
+  filters,
+  orderBy = 'created_at',
+  limit = DRIVERS_PAGE_SIZE,
+  after
+}: {
+  filters?: Partial<DriverEntity>
+  orderBy?: keyof DriverEntity
+  limit?: number
+  after?: string
+}) {
+  return driverUseCase.executeGetPage({
+    filters,
+    orderBy,
+    orderDirection: 'desc',
+    limit,
+    after
+  })
+}
+
+/**
  * Cursor-paginated list of drivers, newest first. `searchTerm` is the debounced
  * term: while a search is active the list is not read (the search hook is).
  */
@@ -269,14 +293,7 @@ export function useDriversList({
   const searching = searchTerm.trim().length >= SEARCH_MIN_LENGTH
   return useCursorList<DriverEntity>({
     queryKey: [firebaseCollections.drivers.root, 'list', filters, orderBy],
-    fetchPage: after =>
-      driverUseCase.executeGetPage({
-        filters,
-        orderBy,
-        orderDirection: 'desc',
-        limit: DRIVERS_PAGE_SIZE,
-        after
-      }),
+    fetchPage: after => fetchDriversPage({ filters, orderBy, after }),
     enabled: enabled && !searching
   })
 }

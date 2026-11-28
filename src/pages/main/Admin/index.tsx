@@ -7,7 +7,7 @@ import { Spinner } from 'phosphor-react'
 // Components
 import TableRow from '@/components/table/TableRowAdmin'
 import { Breadcrumbs } from '@/components/Breadcrumbs'
-import ExportToExcel from '@/components/ExportToExcel'
+import { ExportListButton } from '@/components/ExportListButton'
 import { ListFooter } from '@/components/ListFooter'
 import { InputWithButton } from '@/components/input/InputWithButton'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
@@ -25,7 +25,8 @@ import {
   useAdminsActions,
   useAdminsList,
   useAdminCount,
-  useAdminSearch
+  useAdminSearch,
+  fetchAdminsPage
 } from '@/viewModels/AdminViewModel'
 import { useSearchTerm } from '@/hooks/useSearchTerm'
 import { toAdminExportRows } from '@/utils/exportRows'
@@ -50,7 +51,6 @@ export function AdminPage() {
 
   const admins = search.active ? (found.data ?? []) : list.items
   const isLoadingAdmins = search.active ? found.isLoading : list.isLoading
-  const dataToExport = useMemo(() => toAdminExportRows(admins), [admins])
 
   // Department and level live outside the lib 3.1 entity; read them from the API.
   const { byId: accessById } = useAdminDirectory()
@@ -176,14 +176,13 @@ export function AdminPage() {
             Cadastrar {namePageSingular}
           </button>
 
-          <ExportToExcel
-            data={dataToExport}
+          <ExportListButton
+            count={count}
+            fetchPage={(after, limit) => fetchAdminsPage({ filters, limit, after })}
+            toRows={toAdminExportRows}
             filename="admins"
-            sheetName="Administradores"
-            titlePage="Lista de Administradores"
-            imageSrc="/logo/logo.png"
-            orientation="landscape"
-            scale={0.8}
+            title="Administradores"
+            searchRows={search.active ? admins : null}
           />
         </div>
 

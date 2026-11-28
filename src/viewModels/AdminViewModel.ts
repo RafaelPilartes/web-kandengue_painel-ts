@@ -138,6 +138,30 @@ export function useAdminsActions() {
 const ADMINS_PAGE_SIZE = 20
 
 /**
+ * One cursor page of admins, newest first. The list and the xlsx export share it,
+ * so the exported file follows exactly the filters the screen shows.
+ */
+export function fetchAdminsPage({
+  filters,
+  orderBy = 'created_at',
+  limit = ADMINS_PAGE_SIZE,
+  after
+}: {
+  filters?: Partial<AdminEntity>
+  orderBy?: keyof AdminEntity
+  limit?: number
+  after?: string
+}) {
+  return adminUseCase.executeGetPage({
+    filters,
+    orderBy,
+    orderDirection: 'desc',
+    limit,
+    after
+  })
+}
+
+/**
  * Cursor-paginated list of admins, newest first. `searchTerm` is the debounced
  * term: while a search is active the list is not read (the search hook is).
  */
@@ -155,14 +179,7 @@ export function useAdminsList({
   const searching = searchTerm.trim().length >= SEARCH_MIN_LENGTH
   return useCursorList<AdminEntity>({
     queryKey: [firebaseCollections.admins.root, 'list', filters, orderBy],
-    fetchPage: after =>
-      adminUseCase.executeGetPage({
-        filters,
-        orderBy,
-        orderDirection: 'desc',
-        limit: ADMINS_PAGE_SIZE,
-        after
-      }),
+    fetchPage: after => fetchAdminsPage({ filters, orderBy, after }),
     enabled: enabled && !searching
   })
 }

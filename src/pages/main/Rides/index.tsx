@@ -7,7 +7,7 @@ import { Spinner } from 'phosphor-react'
 // Components
 import TableRow from '@/components/table/TableRowRide'
 import { Breadcrumbs } from '@/components/Breadcrumbs'
-import ExportToExcel from '@/components/ExportToExcel'
+import { ExportListButton } from '@/components/ExportListButton'
 import { ListFooter } from '@/components/ListFooter'
 import { InputWithButton } from '@/components/input/InputWithButton'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
@@ -31,7 +31,8 @@ import {
   useRidesActions,
   useRidesList,
   useRidesCount,
-  useRideIdSearch
+  useRideIdSearch,
+  fetchRidesPage
 } from '@/viewModels/RideViewModel'
 import { useSearchTerm } from '@/hooks/useSearchTerm'
 import { toRideExportRows } from '@/utils/exportRows'
@@ -58,7 +59,6 @@ export function RidesPage() {
 
   const rides = search.active ? (found.data ?? []) : list.items
   const isLoadingRides = search.active ? found.isLoading : list.isLoading
-  const dataToExport = useMemo(() => toRideExportRows(rides), [rides])
 
   // Estados para modais
   // const [rowSelect, setRowSelect] = useState<RideInterface | null>(null)
@@ -173,14 +173,13 @@ export function RidesPage() {
       </div>
       <div className="w-full flex flex-row justify-between items-end max-w-s-960:flex-col max-w-s-960:items-start gap-2">
         <div className="flex flex-row gap-4 items-center max-w-s-640:flex-col max-w-s-640:items-start">
-          <ExportToExcel
-            data={dataToExport}
+          <ExportListButton
+            count={count}
+            fetchPage={(after, limit) => fetchRidesPage({ filters, limit, after })}
+            toRows={toRideExportRows}
             filename="rides"
-            sheetName="Rideistradores"
-            titlePage="Lista de Rideistradores"
-            imageSrc="/logo/logo.png"
-            orientation="landscape"
-            scale={0.8}
+            title="Corridas"
+            searchRows={search.active ? rides : null}
           />
         </div>
 

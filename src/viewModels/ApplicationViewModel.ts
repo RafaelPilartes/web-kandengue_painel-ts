@@ -133,6 +133,30 @@ export function useApplicationsActions() {
 const APPLICATIONS_PAGE_SIZE = 20
 
 /**
+ * One cursor page of applications, newest first. The list and the xlsx export share it,
+ * so the exported file follows exactly the filters the screen shows.
+ */
+export function fetchApplicationsPage({
+  filters,
+  orderBy = 'created_at',
+  limit = APPLICATIONS_PAGE_SIZE,
+  after
+}: {
+  filters?: Partial<ApplicationEntity>
+  orderBy?: keyof ApplicationEntity
+  limit?: number
+  after?: string
+}) {
+  return applicationUseCase.executeGetPage({
+    filters,
+    orderBy,
+    orderDirection: 'desc',
+    limit,
+    after
+  })
+}
+
+/**
  * Cursor-paginated list of applications, newest first. `searchTerm` is the debounced
  * term: while a search is active the list is not read (the search hook is).
  */
@@ -150,14 +174,7 @@ export function useApplicationsList({
   const searching = searchTerm.trim().length >= SEARCH_MIN_LENGTH
   return useCursorList<ApplicationEntity>({
     queryKey: [firebaseCollections.applications.root, 'list', filters, orderBy],
-    fetchPage: after =>
-      applicationUseCase.executeGetPage({
-        filters,
-        orderBy,
-        orderDirection: 'desc',
-        limit: APPLICATIONS_PAGE_SIZE,
-        after
-      }),
+    fetchPage: after => fetchApplicationsPage({ filters, orderBy, after }),
     enabled: enabled && !searching
   })
 }

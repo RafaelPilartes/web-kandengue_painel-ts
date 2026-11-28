@@ -83,6 +83,30 @@ export function useWalletsActions() {
 
 const WALLETS_PAGE_SIZE = 20
 
+/**
+ * One cursor page of wallets, newest first. The list and the xlsx export share it,
+ * so the exported file follows exactly the filters the screen shows.
+ */
+export function fetchWalletsPage({
+  filters,
+  orderBy = 'created_at',
+  limit = WALLETS_PAGE_SIZE,
+  after
+}: {
+  filters?: Partial<WalletEntity>
+  orderBy?: keyof WalletEntity
+  limit?: number
+  after?: string
+}) {
+  return walletUseCase.executeGetPage({
+    filters,
+    orderBy,
+    orderDirection: 'desc',
+    limit,
+    after
+  })
+}
+
 /** Cursor-paginated list of wallets, newest first, by equality filters. */
 export function useWalletsList({
   filters,
@@ -95,14 +119,7 @@ export function useWalletsList({
 } = {}) {
   return useCursorList<WalletEntity>({
     queryKey: [firebaseCollections.wallets.root, 'list', filters, orderBy],
-    fetchPage: after =>
-      walletUseCase.executeGetPage({
-        filters,
-        orderBy,
-        orderDirection: 'desc',
-        limit: WALLETS_PAGE_SIZE,
-        after
-      }),
+    fetchPage: after => fetchWalletsPage({ filters, orderBy, after }),
     enabled
   })
 }

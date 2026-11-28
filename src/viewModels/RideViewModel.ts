@@ -165,6 +165,33 @@ export function useRidesActions() {
 
 const RIDES_PAGE_SIZE = 20
 
+/**
+ * One cursor page of rides, newest first. The list and the xlsx export share
+ * it, so the exported file follows exactly the filters the screen shows.
+ */
+export function fetchRidesPage({
+  filters,
+  range,
+  orderBy = 'created_at',
+  limit = RIDES_PAGE_SIZE,
+  after
+}: {
+  filters?: Partial<RideEntity>
+  range?: DateRange
+  orderBy?: keyof RideEntity
+  limit?: number
+  after?: string
+}) {
+  return rideUseCase.executeGetPage({
+    filters,
+    range,
+    orderBy,
+    orderDirection: 'desc',
+    limit,
+    after
+  })
+}
+
 /** Cursor-paginated list of rides, newest first, by equality filters and range. */
 export function useRidesList({
   filters,
@@ -185,15 +212,7 @@ export function useRidesList({
       orderBy,
       rangeKey(range)
     ],
-    fetchPage: after =>
-      rideUseCase.executeGetPage({
-        filters,
-        range,
-        orderBy,
-        orderDirection: 'desc',
-        limit: RIDES_PAGE_SIZE,
-        after
-      }),
+    fetchPage: after => fetchRidesPage({ filters, range, orderBy, after }),
     enabled
   })
 }

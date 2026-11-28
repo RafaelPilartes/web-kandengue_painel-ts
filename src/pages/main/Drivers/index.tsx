@@ -7,7 +7,7 @@ import { Spinner } from 'phosphor-react'
 // Components
 import TableRow from '@/components/table/TableRowDriver'
 import { Breadcrumbs } from '@/components/Breadcrumbs'
-import ExportToExcel from '@/components/ExportToExcel'
+import { ExportListButton } from '@/components/ExportListButton'
 import { ListFooter } from '@/components/ListFooter'
 import { InputWithButton } from '@/components/input/InputWithButton'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
@@ -26,7 +26,8 @@ import {
   useDriversActions,
   useDriversList,
   useDriverCount,
-  useDriverSearch
+  useDriverSearch,
+  fetchDriversPage
 } from '@/viewModels/DriverViewModel'
 import { useSearchTerm } from '@/hooks/useSearchTerm'
 import { toDriverExportRows } from '@/utils/exportRows'
@@ -50,7 +51,6 @@ export function DriverPage() {
 
   const drivers = search.active ? (found.data ?? []) : list.items
   const isLoadingDrivers = search.active ? found.isLoading : list.isLoading
-  const dataToExport = useMemo(() => toDriverExportRows(drivers), [drivers])
 
   // Estados para modais
   const [rowSelect, setRowSelect] = useState<DriverInterface | null>(null)
@@ -180,14 +180,13 @@ export function DriverPage() {
             Cadastrar {namePageSingular}
           </button>
 
-          <ExportToExcel
-            data={dataToExport}
+          <ExportListButton
+            count={count}
+            fetchPage={(after, limit) => fetchDriversPage({ filters, limit, after })}
+            toRows={toDriverExportRows}
             filename="drivers"
-            sheetName="Driveristradores"
-            titlePage="Lista de Driveristradores"
-            imageSrc="/logo/logo.png"
-            orientation="landscape"
-            scale={0.8}
+            title="Motoristas"
+            searchRows={search.active ? drivers : null}
           />
         </div>
 
