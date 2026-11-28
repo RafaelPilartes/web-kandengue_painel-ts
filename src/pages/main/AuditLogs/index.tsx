@@ -17,13 +17,14 @@ import {
 
 import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
-import { Pagination } from '@/components/Pagination'
-import { SelectCustom } from '@/components/selects/SelectCustom'
+import { ListFooter } from '@/components/ListFooter'
 
-import { useAuditLogViewModel } from '@/viewModels/AuditLogViewModel'
+import {
+  useAuditLogsList,
+  useAuditLogsCount
+} from '@/viewModels/AuditLogViewModel'
 import type { AuditLogInterface, AuditModule } from '@/interfaces/IAuditLog'
 import type { LogActionType } from '@/types/enum'
-import { rowPerPageOptions } from '@/data/selectOption'
 
 const moduleOptions = [
   { value: '', label: 'Todos' },
@@ -314,34 +315,26 @@ function LogRow({
 }
 
 export function AuditLogsPage() {
-  const [currentPage, setCurrentPage] = useState(0)
-  const [docsPerPage, setDocsPerPage] = useState(25)
   const [expandedRow, setExpandedRow] = useState<string | null>(null)
 
   const [selectedModule, setSelectedModule] = useState<string>('')
   const [selectedAction, setSelectedAction] = useState<string>('')
   const [selectedSeverity, setSelectedSeverity] = useState<string>('')
 
-  const filters = useMemo(
+  const filters = useMemo<Partial<AuditLogInterface>>(
     () => ({
       ...(selectedModule ? { module: selectedModule as AuditModule } : {}),
       ...(selectedAction ? { action: selectedAction as LogActionType } : {}),
-      ...(selectedSeverity ? { severity: selectedSeverity } : {})
+      ...(selectedSeverity ? { severity: selectedSeverity as AuditLogInterface['severity'] } : {})
     }),
     [selectedModule, selectedAction, selectedSeverity]
   )
 
-  const { logs, pagination, isLoading } = useAuditLogViewModel(
-    docsPerPage,
-    currentPage * docsPerPage,
-    Object.keys(filters).length > 0 ? filters : undefined
-  )
-
-  const handleSelectChange = (value: number) => {
-    const rowsPerPage = value === -1 ? 25 : value
-    setDocsPerPage(rowsPerPage)
-    setCurrentPage(0)
-  }
+  const filterOrUndefined = Object.keys(filters).length > 0 ? filters : undefined
+  const list = useAuditLogsList(filterOrUndefined)
+  const { data: count } = useAuditLogsCount(filterOrUndefined)
+  const logs = list.items
+  const isLoading = list.isLoading
 
   return (
     <div className="w-full h-full flex flex-col gap-6">
@@ -386,7 +379,6 @@ export function AuditLogsPage() {
               setSelectedModule('')
               setSelectedAction('')
               setSelectedSeverity('')
-              setCurrentPage(0)
             }}
             className="py-2 px-4 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 transition-all text-sm"
           >
@@ -450,41 +442,13 @@ export function AuditLogsPage() {
           </table>
         </div>
 
-        {/* Paginação */}
-        <div className="pt-4 flex flex-row justify-between items-center">
-          <p className="text-xs flex flex-row gap-1">
-            Mostrando
-            <strong>
-              {logs?.length ? currentPage * docsPerPage + 1 : 0}
-            </strong>
-            a
-            <strong>
-              {currentPage * docsPerPage + (logs?.length ?? 0)}
-            </strong>
-            de
-            <strong>{pagination?.count ?? 0}</strong> registos
-          </p>
-
-          <div className="flex flex-row justify-center items-center gap-4 mb-3 max-w-s-640:flex-wrap">
-            <div className="flex flex-row max-w-s-640:w-full max-w-s-640:flex-col justify-center items-center gap-4 mb-3 max-w-s-640:flex-wrap">
-              <span>Registos por página: </span>
-              <span className="max-w-24">
-                <SelectCustom
-                  options={rowPerPageOptions}
-                  selectedValue={docsPerPage}
-                  onChange={value => handleSelectChange(Number(value))}
-                  padding="2"
-                />
-              </span>
-            </div>
-            <Pagination
-              currentPage={currentPage}
-              totalDocs={pagination?.count ?? 0}
-              docsPerPage={docsPerPage}
-              onPageChange={setCurrentPage}
-            />
-          </div>
-        </div>
+        <ListFooter
+          count={count}
+          searching={false}
+          hasMore={!!list.hasNextPage}
+          loadingMore={list.isFetchingNextPage}
+          onLoadMore={() => list.fetchNextPage()}
+        />
       </div>
     </div>
   )

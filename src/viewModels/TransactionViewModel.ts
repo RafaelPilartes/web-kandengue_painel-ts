@@ -1,8 +1,8 @@
 // viewModels/TransactionViewModel.ts
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useCursorList } from '@/hooks/useCursorList'
 import { transactionUseCase } from '@/domain/usecases/transactionUseCase'
 import { TransactionEntity } from '@/core/entities/Transaction'
-import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
 import { withAudit } from '@/observability/audit'
@@ -132,41 +132,41 @@ export function useTransactionsActions() {
   }
 }
 
-export function useTransactionsViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
+const TRANSACTIONS_PAGE_SIZE = 20
+
+/** Cursor-paginated list of transactions, newest first, by equality filters. */
+export function useTransactionsList({
+  filters,
+  orderBy = 'created_at',
+  enabled = true
+}: {
   filters?: Partial<TransactionEntity>
-) {
-  const actions = useTransactionsActions()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de transações */
-  const {
-    data: transactionsResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<TransactionEntity[]>>({
-    queryKey: [
-      firebaseCollections.transactions.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () =>
-      transactionUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 1000 * 60 // cache 1min
+  orderBy?: keyof TransactionEntity
+  enabled?: boolean
+} = {}) {
+  return useCursorList<TransactionEntity>({
+    queryKey: [firebaseCollections.transactions.root, 'list', filters, orderBy],
+    fetchPage: after =>
+      transactionUseCase.executeGetPage({
+        filters,
+        orderBy,
+        orderDirection: 'desc',
+        limit: TRANSACTIONS_PAGE_SIZE,
+        after
+      }),
+    enabled
   })
+}
 
-  return {
-    ...actions,
-    transactions: transactionsResponse?.data ?? [],
-    pagination: transactionsResponse?.pagination,
-    loading,
-    error,
-    refresh: refetch
-  }
+/** Total of transactions matching the equality filters (one aggregate read). */
+export function useTransactionsCount(
+  filters?: Partial<TransactionEntity>,
+  enabled = true
+) {
+  return useQuery({
+    queryKey: [firebaseCollections.transactions.root, 'count', filters],
+    queryFn: () => transactionUseCase.executeCount({ filters }),
+    staleTime: 1000 * 60,
+    enabled
+  })
 }

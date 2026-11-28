@@ -1,5 +1,7 @@
 // viewModels/RideViewModel.ts
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useCursorList } from '@/hooks/useCursorList'
+import { SEARCH_MIN_LENGTH } from '@rafaelpilartes/kandengue-shared/functions'
 import { rideUseCase } from '@/domain/usecases/rideUseCase'
 import { RideEntity } from '@/core/entities/Ride'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
@@ -356,4 +358,56 @@ export function useRidesViewModel(
     ridesMetrics: metrics,
     dataToExport
   }
+}
+
+const RIDES_PAGE_SIZE = 20
+
+/** Cursor-paginated list of rides, newest first, by equality filters. */
+export function useRidesList({
+  filters,
+  orderBy = 'created_at',
+  enabled = true
+}: {
+  filters?: Partial<RideEntity>
+  orderBy?: keyof RideEntity
+  enabled?: boolean
+} = {}) {
+  return useCursorList<RideEntity>({
+    queryKey: [firebaseCollections.rides.root, 'list', filters, orderBy],
+    fetchPage: after =>
+      rideUseCase.executeGetPage({
+        filters,
+        orderBy,
+        orderDirection: 'desc',
+        limit: RIDES_PAGE_SIZE,
+        after
+      }),
+    enabled
+  })
+}
+
+/** Total of rides matching the equality filters (one aggregate read). */
+export function useRidesCount(filters?: Partial<RideEntity>) {
+  return useQuery({
+    queryKey: [firebaseCollections.rides.root, 'count', filters],
+    queryFn: () => rideUseCase.executeCount({ filters }),
+    staleTime: 1000 * 60
+  })
+}
+
+/**
+ * Ride search is by exact id only: rides no longer store the people's emails,
+ * so there is nothing to prefix-match on. Resolves to the one ride, or none.
+ */
+export function useRideIdSearch(term: string) {
+  const id = term.trim()
+  return useQuery({
+    queryKey: [firebaseCollections.rides.root, 'byId', id],
+    queryFn: async () => {
+      const ride = await rideUseCase.executeGetById(id)
+      return ride ? [ride] : []
+    },
+    enabled: id.length >= SEARCH_MIN_LENGTH && !id.includes('/'),
+    staleTime: 30_000
+  })
 }

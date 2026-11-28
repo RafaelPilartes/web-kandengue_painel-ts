@@ -5,10 +5,12 @@ import {
   WithdrawalRequestEntity
 } from '@/core/entities/Promotion'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
+import type {
+  AggregateQuery,
+  QueryOptions
+} from '@/core/interfaces/IBaseRepository'
 import type { WithdrawalStatus } from '@rafaelpilartes/kandengue-shared/types'
 
-// Default do DAO antigo — preservado aqui para o motor novo (que usa 50).
-const LEGACY_PAGE_SIZE = 50
 
 /**
  * Híbrido: lê do Firestore via `withdrawalRepository` (`ReadOnlyDAO`),
@@ -23,20 +25,15 @@ export class WithdrawalUseCase extends BaseUseCase {
     return ApiRepository.withdrawals
   }
 
-  executeGetAll(
-    limit?: number,
-    offset?: number,
-    filters?: { status?: WithdrawalStatus; user_id?: string }
+  /** One cursor page, straight from the repository (no offset shim). */
+  executeGetPage(
+    options: QueryOptions<WithdrawalRequestEntity>
   ): Promise<ListResponseType<WithdrawalRequestEntity[]>> {
-    return this.run('getAll', async () => {
-      const base = { filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
-      return this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_PAGE_SIZE,
-        after
-      })
-    })
+    return this.run('getPage', () => this.repository.getAll(options))
+  }
+
+  executeCount(q?: AggregateQuery<WithdrawalRequestEntity>): Promise<number> {
+    return this.run('count', () => this.repository.count(q))
   }
 
   executeGetById(id: string): Promise<WithdrawalRequestEntity | null> {

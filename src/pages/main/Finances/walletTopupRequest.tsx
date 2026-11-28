@@ -8,32 +8,33 @@ import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { InputWithButton } from '@/components/input/InputWithButton'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
 import ExportToExcel from '@/components/ExportToExcel'
-import { Pagination } from '@/components/Pagination'
+import { ListFooter } from '@/components/ListFooter'
 
 // Interfaces
 import TableRow from '../../../components/table/TableRowWalletTopupRequest'
 
 // ViewModel (simulação, depois ligamos com API)
-import { useWalletTopupRequestsViewModel } from '@/viewModels/WalletTopupRequestViewModel'
+import {
+  useWalletTopupRequestsActions,
+  useWalletTopupRequestsList,
+  useWalletTopupRequestsCount,
+  useWalletTopupRequestsSearch
+} from '@/viewModels/WalletTopupRequestViewModel'
+import { useSearchTerm } from '@/hooks/useSearchTerm'
+import { toWalletTopupRequestExportRows } from '@/utils/exportRows'
 import type { WalletTopupStatus } from '@/types/enum'
 import type { WalletTopupRequestInterface } from '@/interfaces/IWalletTopupRequest'
-import { SelectCustom } from '@/components/selects/SelectCustom'
-import { rowPerPageOptions } from '@/data/selectOption'
 import { ModalViewTopupRequest } from './components/ModalViewTopupRequest'
 import { useDriversByIds } from '@/hooks/useDriversByIds'
 
 export function WalletTopupRequestsPage() {
   // Filtros
-  const [termForSearch, setTermForSearch] = useState<string>('')
+  const search = useSearchTerm()
   // A fila é a dos pedidos por decidir. Ver os já decididos é um clique no
   // filtro; abrir o ecrã na lista toda escondia o trabalho que falta fazer.
   const [filters, setFilters] = useState<Partial<WalletTopupRequestInterface>>({
     status: 'pending'
   })
-
-  // Paginação
-  const [currentPage, setCurrentPage] = useState(0)
-  const [docsPerPage, setDocsPerPage] = useState(10)
 
   // Estados para modais
   const [rowSelect, setRowSelect] =
@@ -41,18 +42,21 @@ export function WalletTopupRequestsPage() {
   const [modalViewTopupRequestIsOpen, setModalViewTopupRequestIsOpen] =
     useState<boolean>(false)
 
-  const {
-    walletTopupRequests,
-    pagination,
-    isLoadingWalletTopupRequests,
-    approveTopup,
-    rejectTopup,
-    dataToExport
-  } = useWalletTopupRequestsViewModel(
-    docsPerPage,
-    currentPage * docsPerPage,
-    termForSearch,
+  const { approveTopup, rejectTopup } = useWalletTopupRequestsActions()
+  const list = useWalletTopupRequestsList({ filters, enabled: !search.active })
+  const { data: count } = useWalletTopupRequestsCount(filters)
+  const found = useWalletTopupRequestsSearch(
+    search.active ? search.debounced : '',
     filters
+  )
+
+  const walletTopupRequests = search.active ? (found.data ?? []) : list.items
+  const isLoadingWalletTopupRequests = search.active
+    ? found.isLoading
+    : list.isLoading
+  const dataToExport = useMemo(
+    () => toWalletTopupRequestExportRows(walletTopupRequests),
+    [walletTopupRequests]
   )
 
   // Nome e telefone do motorista de cada linha. A lista só guarda o
@@ -180,12 +184,6 @@ export function WalletTopupRequestsPage() {
     [walletTopupRequests, driversById]
   )
 
-  // Change rows per page
-  const handleSelectChange = (value: number) => {
-    const rowsPerPage = value === -1 ? 8 : value
-    setDocsPerPage(rowsPerPage)
-  }
-
   // openModalViewRow
   function openModalViewTopupRequestRow(item: WalletTopupRequestInterface) {
     setRowSelect(item)
@@ -219,7 +217,6 @@ export function WalletTopupRequestsPage() {
           onOptionChange={e => {
             // `''` é "Todos": tem de limpar o filtro, não filtrar por
             // `status: ''`, que não devolve documento nenhum.
-            setCurrentPage(0)
             setFilters(prev => ({
               ...prev,
               status: (e || undefined) as WalletTopupRequestInterface['status']
@@ -242,10 +239,11 @@ export function WalletTopupRequestsPage() {
 
         <div className="w-full max-w-sm">
           <InputWithButton
-            onChange={e => setTermForSearch(e.target.value)}
-            placeholder="Pesquisar motorista..."
+            onChange={e => search.setTerm(e.target.value)}
+            // Prefix of the Unitel payer phone number (`phone_number`).
+            placeholder="Pesquisar pelo telefone do pagador"
             icon={<IoSearchSharp size={20} />}
-            onButtonClick={() => setCurrentPage(0)}
+            onButtonClick={() => undefined} // the search runs as you type
           />
         </div>
       </div>
@@ -292,41 +290,14 @@ export function WalletTopupRequestsPage() {
           </table>
         </div>
 
-        {/* Footer */}
-        <div className="pt-4 flex flex-row justify-between items-center">
-          <p className="text-xs flex flex-row gap-1">
-            Mostrando
-            <strong>
-              {walletTopupRequests?.length ? currentPage * docsPerPage + 1 : 0}
-            </strong>
-            a
-            <strong>
-              {currentPage * docsPerPage + (walletTopupRequests?.length ?? 0)}
-            </strong>
-            de
-            <strong>{pagination?.count ?? 0}</strong> {namePageLowercase}
-          </p>
-          <div className="flex flex-row justify-center items-center gap-4 mb-3 max-w-s-640:flex-wrap">
-            <div className="flex flex-row max-w-s-640:w-full max-w-s-640:flex-col justify-center items-center gap-4 mb-3 max-w-s-640:flex-wrap">
-              <span className="">Registos por página: </span>
-
-              <span className="max-w-24">
-                <SelectCustom
-                  options={rowPerPageOptions}
-                  selectedValue={docsPerPage}
-                  onChange={value => handleSelectChange(Number(value))}
-                  padding="2"
-                />
-              </span>
-            </div>
-            <Pagination
-              currentPage={currentPage}
-              totalDocs={pagination?.count ?? 0}
-              docsPerPage={docsPerPage}
-              onPageChange={setCurrentPage}
-            />
-          </div>
-        </div>
+        <ListFooter
+          count={count}
+          searching={search.active}
+          searchResults={walletTopupRequests.length}
+          hasMore={!!list.hasNextPage}
+          loadingMore={list.isFetchingNextPage}
+          onLoadMore={() => list.fetchNextPage()}
+        />
       </div>
 
       {modalViewTopupRequestIsOpen && rowSelect && (

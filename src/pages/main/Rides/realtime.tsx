@@ -11,7 +11,12 @@ import {
 import { Package } from 'lucide-react'
 import { RideListSidebar } from './components/RideListSidebar'
 import { RideDetailsPanel } from './components/RideDetailsPanel'
-import { useRidesViewModel } from '@/viewModels/RideViewModel'
+import {
+  useRidesList,
+  useRidesCount,
+  useRideIdSearch
+} from '@/viewModels/RideViewModel'
+import { useSearchTerm } from '@/hooks/useSearchTerm'
 import { useDriversOnlineRealtime } from '@/viewModels/DriverViewModel'
 import { useRideMapRoutes } from '@/hook/useRideMapRoutes'
 import type { RideInterface } from '@/interfaces/IRide'
@@ -26,21 +31,19 @@ import type { GeoLocationType } from '@/types/geoLocation'
 import { MapController } from './components/MapController'
 
 export function RealtimePage() {
-  // Paginação
-  const [currentPage, setCurrentPage] = useState(0)
-  const [docsPerPage, setDocsPerPage] = useState(8)
-
   // Filtros
-  const [termForSearch, setTermForSearch] = useState<string>('')
+  const search = useSearchTerm()
   const [filters, setFilters] = useState<Partial<RideInterface>>()
 
-  // ViewModel com paginação do servidor
-  const { rides, pagination, isLoadingRides } = useRidesViewModel(
-    docsPerPage,
-    currentPage * docsPerPage,
-    termForSearch,
-    filters
-  )
+  // The sidebar list is a cursor-paginated read (plus a count), not a listener:
+  // only the selected ride is live, through `useRideMapRoutes`. So nothing here
+  // needed bounding. Search is by exact ride id; the person filter is added by
+  // the EntitySearchSelect task.
+  const list = useRidesList({ filters, enabled: !search.active })
+  const { data: totalCount } = useRidesCount(filters)
+  const found = useRideIdSearch(search.active ? search.debounced : '')
+  const rides = search.active ? (found.data ?? []) : list.items
+  const isLoadingRides = search.active ? found.isLoading : list.isLoading
 
   const [selectedRide, setSelectedRide] = useState<RideInterface | null>(null)
 
@@ -103,14 +106,6 @@ export function RealtimePage() {
         status: valueSelected as RideInterface['status']
       }))
     }
-    setCurrentPage(0)
-  }
-
-  // Change rows per page
-  const handleSelectChange = (value: number) => {
-    const rowsPerPage = value === -1 ? 8 : value
-    setDocsPerPage(rowsPerPage)
-    setCurrentPage(0)
   }
 
   // Popup text baseado no status real-time
@@ -137,14 +132,14 @@ export function RealtimePage() {
         selectedRideId={selectedRide?.id}
         isLoading={isLoadingRides}
         onSelectRide={handleSelectRide}
-        termForSearch={termForSearch}
-        setTermForSearch={setTermForSearch}
-        docsPerPage={docsPerPage}
-        setDocsPerPage={handleSelectChange}
+        termForSearch={search.debounced}
+        setTermForSearch={search.setTerm}
         onFilterStatusChange={handleRideStatusChange}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        totalCount={pagination?.count || 0}
+        totalCount={totalCount}
+        searching={search.active}
+        hasMore={!!list.hasNextPage}
+        loadingMore={list.isFetchingNextPage}
+        onLoadMore={() => list.fetchNextPage()}
       />
 
       {/* Mapa */}

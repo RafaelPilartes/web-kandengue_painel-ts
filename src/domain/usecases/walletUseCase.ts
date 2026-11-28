@@ -2,7 +2,11 @@ import { ApiRepository } from '@/modules/Api/factory'
 import { BaseUseCase } from './BaseUseCase'
 import type { WalletEntity } from '@/core/entities/Wallet'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
-import type { FieldPath } from '@/core/interfaces/IBaseRepository'
+import type {
+  AggregateQuery,
+  FieldPath,
+  QueryOptions
+} from '@/core/interfaces/IBaseRepository'
 
 // Defaults do DAO antigo — preservados aqui para o motor novo (que usa 50).
 const LEGACY_PAGE_SIZE = 500
@@ -34,6 +38,17 @@ export class WalletUseCase extends BaseUseCase {
         after
       })
     })
+  }
+
+  /** One cursor page, straight from the repository (no offset shim). */
+  executeGetPage(
+    options: QueryOptions<WalletEntity>
+  ): Promise<ListResponseType<WalletEntity[]>> {
+    return this.run('getPage', () => this.repository.getAll(options))
+  }
+
+  executeCount(q?: AggregateQuery<WalletEntity>): Promise<number> {
+    return this.run('count', () => this.repository.count(q))
   }
 
   executeGetById(id: string): Promise<WalletEntity | null> {

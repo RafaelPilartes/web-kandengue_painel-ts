@@ -1,12 +1,11 @@
 // viewModels/WalletViewModel.ts
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useCursorList } from '@/hooks/useCursorList'
+import { SEARCH_MIN_LENGTH } from '@rafaelpilartes/kandengue-shared/functions'
 import { walletUseCase } from '@/domain/usecases/walletUseCase'
 import { WalletEntity } from '@/core/entities/Wallet'
-import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
-import { useMemo } from 'react'
-import { toWalletExportRows } from '@/utils/exportRows'
 
 /**
  * Mutations, fetchers and helpers of wallets — no list query, so a caller
@@ -98,46 +97,51 @@ export function useWalletsActions() {
   }
 }
 
-export function useWalletsViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
+const WALLETS_PAGE_SIZE = 20
+
+/** Cursor-paginated list of wallets, newest first, by equality filters. */
+export function useWalletsList({
+  filters,
+  orderBy = 'created_at',
+  enabled = true
+}: {
   filters?: Partial<WalletEntity>
-) {
-  const actions = useWalletsActions()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de Carteiras */
-  const {
-    data: walletsResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<WalletEntity[]>>({
-    queryKey: [
-      firebaseCollections.wallets.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () => walletUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 1000 * 60 // cache 1min
+  orderBy?: keyof WalletEntity
+  enabled?: boolean
+} = {}) {
+  return useCursorList<WalletEntity>({
+    queryKey: [firebaseCollections.wallets.root, 'list', filters, orderBy],
+    fetchPage: after =>
+      walletUseCase.executeGetPage({
+        filters,
+        orderBy,
+        orderDirection: 'desc',
+        limit: WALLETS_PAGE_SIZE,
+        after
+      }),
+    enabled
   })
+}
 
-  const dataToExport = useMemo(
-    () => toWalletExportRows(walletsResponse?.data ?? []),
-    [walletsResponse?.data]
-  )
+/** Total of wallets matching the equality filters (one aggregate read). */
+export function useWalletsCount(filters?: Partial<WalletEntity>) {
+  return useQuery({
+    queryKey: [firebaseCollections.wallets.root, 'count', filters],
+    queryFn: () => walletUseCase.executeCount({ filters }),
+    staleTime: 1000 * 60
+  })
+}
 
-  return {
-    ...actions,
-    wallets: walletsResponse?.data ?? [],
-    pagination: walletsResponse?.pagination,
-    isLoadingWallets: loading,
-    error,
-    refresh: refetch,
-    dataToExport
-  }
+/** Wallet search is by exact wallet id: resolves to the one wallet, or none. */
+export function useWalletIdSearch(term: string) {
+  const id = term.trim()
+  return useQuery({
+    queryKey: [firebaseCollections.wallets.root, 'byId', id],
+    queryFn: async () => {
+      const wallet = await walletUseCase.executeGetById(id)
+      return wallet ? [wallet] : []
+    },
+    enabled: id.length >= SEARCH_MIN_LENGTH && !id.includes('/'),
+    staleTime: 30_000
+  })
 }

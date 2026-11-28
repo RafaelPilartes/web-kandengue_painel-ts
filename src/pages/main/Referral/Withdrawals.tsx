@@ -5,7 +5,11 @@ import { Spinner } from 'phosphor-react'
 import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { routsNameMain } from '@/constants/routsName'
 import type { WithdrawalStatus } from '@rafaelpilartes/kandengue-shared/types'
-import { useWithdrawalsViewModel } from '@/viewModels/WithdrawalViewModel'
+import {
+  useWithdrawalsList,
+  useWithdrawalsCount
+} from '@/viewModels/WithdrawalViewModel'
+import { ListFooter } from '@/components/ListFooter'
 import { formatMoney } from '@/utils/number'
 
 const STATUS_LABELS: Record<WithdrawalStatus, { label: string; cn: string }> = {
@@ -20,9 +24,11 @@ export function WithdrawalsPage() {
     'all'
   )
 
-  const { withdrawals, isLoading } = useWithdrawalsViewModel(
-    statusFilter === 'all' ? undefined : { status: statusFilter }
-  )
+  const filters = statusFilter === 'all' ? undefined : { status: statusFilter }
+  const list = useWithdrawalsList(filters)
+  const { data: count } = useWithdrawalsCount(filters)
+  const withdrawals = list.items
+  const isLoading = list.isLoading
 
   const items = [
     { label: 'Painel', to: routsNameMain.home },
@@ -127,6 +133,14 @@ export function WithdrawalsPage() {
           </table>
         </div>
       )}
+
+      <ListFooter
+        count={count}
+        searching={false}
+        hasMore={!!list.hasNextPage}
+        loadingMore={list.isFetchingNextPage}
+        onLoadMore={() => list.fetchNextPage()}
+      />
     </div>
   )
 }

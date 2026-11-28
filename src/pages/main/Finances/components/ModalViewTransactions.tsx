@@ -1,28 +1,24 @@
 import { AppModal } from '@/components/modal/AppModal'
 // src/components/modals/ModalViewTransactions.tsx
-import { useEffect, useState } from 'react'
 import { BeatLoader } from 'react-spinners'
 
 // ViewModel
-import { useTransactionsActions } from '@/viewModels/TransactionViewModel'
+import {
+  useTransactionsList,
+  useTransactionsCount
+} from '@/viewModels/TransactionViewModel'
 
 // Styles
 
 // Types
 import type { modalViewType } from '@/types/modal'
-import { TransactionEntity } from '@/core/entities/Transaction'
 
 // Utils
-import { showToast } from '@/utils/toasts'
 import type { WalletInterface } from '@/interfaces/IWallet'
 import { getTransactionTypeLabel } from '@/utils/gettersLabels'
 import { BadgeSimple } from '@/components/badge/BadgeSimple'
 import { formatDateTimeFromFirestore } from '@/utils/date'
-import { Pagination } from '@/components/Pagination'
-import type { paginationType } from '@/interfaces/IApiResponse'
-import { SelectCustom } from '@/components/selects/SelectCustom'
-import { rowPerPageOptions } from '@/data/selectOption'
-import { mapFirebaseError } from '@/helpers/mapFirebaseError'
+import { ListFooter } from '@/components/ListFooter'
 
 interface ModalViewTransactionsProps extends modalViewType<WalletInterface> {}
 
@@ -31,58 +27,22 @@ export function ModalViewTransactions({
   setModalViewRowIsOpen,
   baseInfo
 }: ModalViewTransactionsProps) {
-  const { fetchAllTransactionsByField } = useTransactionsActions()
-  const [isLoading, setIsLoading] = useState(true)
-  const [transactions, setTransactions] = useState<TransactionEntity[]>([])
+  const filters = { wallet_id: baseInfo?.id }
+  const list = useTransactionsList({
+    filters,
+    enabled: modalViewRowIsOpen && !!baseInfo?.id
+  })
+  const { data: count } = useTransactionsCount(
+    filters,
+    modalViewRowIsOpen && !!baseInfo?.id
+  )
+  const transactions = list.items
+  const isLoading = list.isLoading
 
-  // Paginação
-  const [currentPage, setCurrentPage] = useState(0)
-  const [docsPerPage, setDocsPerPage] = useState(10)
-  const [paginationPage, setPaginationPage] = useState<paginationType>(null)
-
-  const namePageLowercase = 'transação'
   // Modal
   function closeModal() {
     setModalViewRowIsOpen(false)
   }
-
-  async function fetchTransactions() {
-    if (!baseInfo?.id) return
-
-    setIsLoading(true)
-    try {
-      const response = await fetchAllTransactionsByField(
-        'wallet_id',
-        baseInfo.id,
-        20 // limit
-      )
-
-      if (!response) {
-        showToast('error', 'Erro ao buscar transações')
-      } else {
-        setPaginationPage(response.pagination as paginationType)
-        setTransactions(response.data as TransactionEntity[])
-      }
-    } catch (err) {
-      const message = mapFirebaseError(err)
-
-      showToast('error', String(message))
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  // Change rows per page
-  const handleSelectChange = (value: number) => {
-    const rowsPerPage = value === -1 ? 8 : value
-    setDocsPerPage(rowsPerPage)
-  }
-
-  useEffect(() => {
-    if (modalViewRowIsOpen) {
-      fetchTransactions()
-    }
-  }, [modalViewRowIsOpen])
 
   return (
     <AppModal
@@ -99,6 +59,8 @@ export function ModalViewTransactions({
                 <BeatLoader color="white" size={10} />
                 <span>Carregando transações...</span>
               </div>
+            ) : list.error ? (
+              <p className="text-light">Erro ao buscar transações.</p>
             ) : transactions.length === 0 ? (
               <p className="text-light">Nenhuma transação encontrada.</p>
             ) : (
@@ -146,42 +108,14 @@ export function ModalViewTransactions({
                   </tbody>
                 </table>
 
-                {/* Footer */}
-                <div className="pt-4 flex flex-row justify-between items-center text-dark dark:text-light">
-                  <p className="text-xs flex flex-row gap-1">
-                    Mostrando
-                    <strong>
-                      {transactions?.length ? currentPage * docsPerPage + 1 : 0}
-                    </strong>
-                    a
-                    <strong>
-                      {currentPage * docsPerPage + (transactions?.length ?? 0)}
-                    </strong>
-                    de
-                    <strong>{paginationPage?.count ?? 0}</strong>{' '}
-                    {namePageLowercase}
-                  </p>
-
-                  <div className="flex flex-row justify-center items-center gap-4 mb-3 max-w-s-640:flex-wrap">
-                    <div className="flex flex-row max-w-s-640:w-full max-w-s-640:flex-col justify-center items-center gap-4 mb-3 max-w-s-640:flex-wrap">
-                      <span className="">Registos por página: </span>
-
-                      <span className="max-w-24">
-                        <SelectCustom
-                          options={rowPerPageOptions}
-                          selectedValue={docsPerPage}
-                          onChange={value => handleSelectChange(Number(value))}
-                          padding="2"
-                        />
-                      </span>
-                    </div>
-                    <Pagination
-                      currentPage={currentPage}
-                      totalDocs={paginationPage?.count ?? 0}
-                      docsPerPage={docsPerPage}
-                      onPageChange={setCurrentPage}
-                    />
-                  </div>
+                <div className="text-dark dark:text-light">
+                  <ListFooter
+                    count={count}
+                    searching={false}
+                    hasMore={!!list.hasNextPage}
+                    loadingMore={list.isFetchingNextPage}
+                    onLoadMore={() => list.fetchNextPage()}
+                  />
                 </div>
               </div>
             )}
