@@ -1,7 +1,8 @@
 import React from 'react'
-import { Eye, Pencil, Trash2 } from 'lucide-react'
+import { Eye, Trash2 } from 'lucide-react'
 import type { UserInterface } from '../../interfaces/IUser'
 import { ActionsMenu } from '../ActionsMenu'
+import { DataRow } from '@/components/list/DataTable'
 import { Avatar } from '@/components/ui/avatar'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { formatRegisteredAt } from '@/utils/registeredAt'
@@ -10,17 +11,18 @@ interface TableRowProps {
   rowItem: UserInterface
   openPageViewRow?: (id: string) => void
   handleDeleteRow: (action: UserInterface) => void
-  openModalEditRow: (action: UserInterface) => void
 }
 
 const TableRow: React.FC<TableRowProps> = ({
   rowItem,
   openPageViewRow,
-  openModalEditRow,
   handleDeleteRow
 }) => {
   return (
-    <tr className="transition-colors">
+    <DataRow
+      onOpen={() => openPageViewRow?.(rowItem.id as string)}
+      label={`Abrir ${rowItem.name}`}
+    >
       <td className="px-3 py-3">
         <div className="flex flex-row items-center justify-start gap-3">
           <Avatar src={rowItem.photo} alt={rowItem.name} size="sm" />
@@ -48,11 +50,6 @@ const TableRow: React.FC<TableRowProps> = ({
               onClick: () => openPageViewRow?.(rowItem.id as string)
             },
             {
-              icon: <Pencil size={16} />,
-              label: 'Editar',
-              onClick: () => openModalEditRow(rowItem)
-            },
-            {
               icon: <Trash2 size={16} />,
               label: 'Eliminar',
               onClick: () => handleDeleteRow(rowItem),
@@ -62,7 +59,7 @@ const TableRow: React.FC<TableRowProps> = ({
           ]}
         />
       </td>
-    </tr>
+    </DataRow>
   )
 }
 

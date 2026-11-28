@@ -36,16 +36,20 @@ describe('people list rows', () => {
     expect(screen.getByText('Eliminar')).toBeTruthy()
   })
 
-  it('offers detail, edit and delete for a passenger', () => {
+  it('offers detail and delete, but no edit, for a passenger; the row opens the detail', () => {
+    const open = vi.fn()
     inTable(
       <TableRowUser
         rowItem={{ id: 'u1', name: 'Rui', email: 'r@x.ao', status: 'active' } as never}
         handleDeleteRow={vi.fn()}
-        openModalEditRow={vi.fn()}
+        openPageViewRow={open}
       />
     )
+    fireEvent.click(screen.getByText('Rui'))
+    expect(open).toHaveBeenCalledWith('u1')
     openMenu()
     expect(screen.getByText('Ver detalhes')).toBeTruthy()
+    expect(screen.queryByText('Editar')).toBeNull()
     expect(screen.getByText('Eliminar')).toBeTruthy()
     expect(screen.getByText('Activo')).toBeTruthy()
   })
@@ -68,6 +72,19 @@ describe('people list rows', () => {
     expect(screen.getByText('Maria Costa')).toBeTruthy()
     expect(screen.getByText('Pendente')).toBeTruthy()
     expect(screen.queryByText('#c1')).toBeNull()
+  })
+
+  it('opens the application detail when its row is clicked', () => {
+    const open = vi.fn()
+    inTable(
+      <TableRowApplication
+        rowItem={{ id: 'c1', first_name: 'Maria', last_name: 'Costa', status: 'pending' } as never}
+        handleDeleteRow={vi.fn()}
+        openPageViewRow={open}
+      />
+    )
+    fireEvent.click(screen.getByText('Maria Costa'))
+    expect(open).toHaveBeenCalledWith('c1')
   })
 })
 

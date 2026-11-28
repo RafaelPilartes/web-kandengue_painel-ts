@@ -6,13 +6,15 @@ import {
 } from "react-router-dom";
 
 import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { ModalEditUser } from "./components/ModalEdit";
 import { DetailPage } from "@/components/ui/detail-page";
 import { DataTable, type DataTableColumn } from "@/components/list/DataTable";
 import { StatCard } from "@/components/ui/stat-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Panel } from "@/components/ui/panel";
 import { routsNameMain } from "@/constants/routsName";
-import { ClipboardList, Mail, Phone, Wallet, XCircle } from "lucide-react";
+import { ClipboardList, Mail, Pencil, Phone, Wallet, XCircle } from "lucide-react";
 import { RideDetailsDrawer } from "./components/RideDetailsDrawer";
 import { useUsersActions } from "@/viewModels/UserViewModel";
 import type { UserInterface } from "@/interfaces/IUser";
@@ -55,6 +57,7 @@ export function UserViewPage() {
   // Drawer state
   const [selectedRide, setSelectedRide] = useState<RideInterface | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
 
   useEffect(() => {
     if (!clientId) {
@@ -102,6 +105,12 @@ export function UserViewPage() {
     setIsDrawerOpen(true);
   };
 
+  // The edit modal closes itself after saving; reload so the page shows the new data.
+  const handleEditOpenChange = (open: boolean) => {
+    setIsEditOpen(open);
+    if (!open) setReloadKey((k) => k + 1);
+  };
+
   const memberSince = rowDataUser
     ? formatDateTimeFromFirestore(rowDataUser.created_at as any).date
     : undefined;
@@ -117,6 +126,17 @@ export function UserViewPage() {
         { label: rowDataUser?.name ?? "Passageiro" },
       ]}
       meta={memberSince ? `Membro desde ${memberSince}` : undefined}
+      actions={
+        rowDataUser ? (
+          <Button
+            variant="secondary"
+            icon={<Pencil size={16} aria-hidden="true" />}
+            onClick={() => setIsEditOpen(true)}
+          >
+            Editar
+          </Button>
+        ) : undefined
+      }
       loading={isLoading}
       loadingLabel="A carregar os dados do passageiro…"
       error={
@@ -132,6 +152,14 @@ export function UserViewPage() {
             isOpen={isDrawerOpen}
             onClose={() => setIsDrawerOpen(false)}
           />
+
+          {isEditOpen && (
+            <ModalEditUser
+              modalEditRowIsOpen={isEditOpen}
+              setModalEditRowIsOpen={handleEditOpenChange}
+              baseInfo={rowDataUser}
+            />
+          )}
 
           <Panel>
             <div className="flex flex-wrap items-center gap-4">
