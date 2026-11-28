@@ -53,6 +53,7 @@ import { formatKwanza } from "@/utils/number";
 import { useAccess } from "@/hooks/useAccess";
 import { useAdminStore } from "@/stores/userStore";
 import { Panel } from "@/components/ui/panel";
+import { KpiValue, SummaryStatus } from "@/components/ui/summary-state";
 import { greeting } from "./Home/greeting";
 import { messageOfTheDay } from "./Home/messages";
 import { MyWorkPanel } from "./Home/MyWorkPanel";
@@ -120,12 +121,24 @@ const YEAR_DAYS = 364;
 const TOP_DRIVERS_DAYS = 29;
 const SUMMARY_STALE_MS = 10 * 60_000;
 
+/** The slice of a query the KPI components need. */
+function queryState(q: {
+  isLoading: boolean;
+  isError: boolean;
+  refetch: () => unknown;
+}) {
+  return {
+    isLoading: q.isLoading,
+    isError: q.isError,
+    onRetry: () => void q.refetch(),
+  };
+}
+
 export function OperationOverview() {
-  const { data: userCount, isLoading: isLoadingUsers } = useActiveUserCount();
-  const { data: driverCount, isLoading: isLoadingDrivers } =
-    useActiveDriverCount();
-  const { data: completed, isLoading: isLoadingCompleted } =
-    useCompletedRidesSummary();
+  const users = useActiveUserCount();
+  const drivers = useActiveDriverCount();
+  const completedQuery = useCompletedRidesSummary();
+  const completed = completedQuery.data;
   const { data: activeCount } = useActiveRidesCount();
   const { data: activeRides = [], isLoading: isLoadingActive } =
     useActiveRides();
@@ -134,11 +147,10 @@ export function OperationOverview() {
   // query keys do not change at midnight under an open tab.
   const today = useMemo(() => luandaDayOf(new Date()), []);
   const yearFrom = addDays(today, -YEAR_DAYS);
-  const { docs, isLoading: isLoadingSummaries } = useDailyMetrics(
-    yearFrom,
-    today,
-    { staleTime: SUMMARY_STALE_MS },
-  );
+  const summaries = useDailyMetrics(yearFrom, today, {
+    staleTime: SUMMARY_STALE_MS,
+  });
+  const { docs, isLoading: isLoadingSummaries } = summaries;
 
   const ridesByMonth = monthSeries(
     byMonth(docs, "rides_completed"),
@@ -190,13 +202,11 @@ export function OperationOverview() {
                   Total de Corridas Completas
                 </span>
               </div>
-              {isLoadingCompleted ? (
-                <Spinner size={32} className="text-orange-600 animate-spin" />
-              ) : (
-                <div className="text-6xl font-bold text-orange-900 dark:text-orange-100 tracking-tight">
-                  {completed?.n ?? 0}
-                </div>
-              )}
+              <div className="text-6xl font-bold text-orange-900 dark:text-orange-100 tracking-tight">
+                <KpiValue {...queryState(completedQuery)}>
+                  {completed?.n}
+                </KpiValue>
+              </div>
               <p className="text-sm text-orange-700 dark:text-orange-400 mt-2">
                 Atividade total do sistema
               </p>
@@ -219,18 +229,14 @@ export function OperationOverview() {
               Receita Total (Completas)
             </span>
           </div>
-          {isLoadingCompleted ? (
-            <Spinner size={24} className="text-amber-600 animate-spin" />
-          ) : (
-            <>
-              <div className="text-3xl font-bold text-amber-900 dark:text-amber-100 tracking-tight">
-                {formatKwanza(completed?.revenue ?? 0)}
-              </div>
-              <p className="text-xs text-amber-700 dark:text-amber-400 mt-2">
-                Faturamento da empresa
-              </p>
-            </>
-          )}
+          <div className="text-3xl font-bold text-amber-900 dark:text-amber-100 tracking-tight">
+            <KpiValue {...queryState(completedQuery)}>
+              {completed ? formatKwanza(completed.revenue) : "—"}
+            </KpiValue>
+          </div>
+          <p className="text-xs text-amber-700 dark:text-amber-400 mt-2">
+            Faturamento da empresa
+          </p>
         </div>
 
         {/* Usuários */}
@@ -241,13 +247,9 @@ export function OperationOverview() {
               Usuários
             </span>
           </div>
-          {isLoadingUsers ? (
-            <Spinner size={24} className="text-blue-600 animate-spin" />
-          ) : (
-            <div className="text-4xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">
-              {userCount ?? 0}
-            </div>
-          )}
+          <div className="text-4xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">
+            <KpiValue {...queryState(users)}>{users.data ?? "—"}</KpiValue>
+          </div>
         </div>
 
         {/* Motoristas */}
@@ -261,13 +263,9 @@ export function OperationOverview() {
               Motoristas
             </span>
           </div>
-          {isLoadingDrivers ? (
-            <Spinner size={24} className="text-emerald-600 animate-spin" />
-          ) : (
-            <div className="text-4xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">
-              {driverCount ?? 0}
-            </div>
-          )}
+          <div className="text-4xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">
+            <KpiValue {...queryState(drivers)}>{drivers.data ?? "—"}</KpiValue>
+          </div>
         </div>
       </div>
 
@@ -276,7 +274,11 @@ export function OperationOverview() {
         <h2 className="flex items-center gap-2 font-semibold text-lg text-gray-900 dark:text-gray-100 mb-4">
           <Crown className="text-yellow-500" /> Top motoristas — últimos 30 dias
         </h2>
-        {isLoadingSummaries || isLoadingTopNames ? (
+        {summaries.isError ? (
+          <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-4">
+            Não foi possível ler os resumos diários.
+          </p>
+        ) : isLoadingSummaries || isLoadingTopNames ? (
           <div className="flex justify-center py-8">
             <Spinner size={28} className="text-blue-600 animate-spin" />
           </div>
@@ -312,11 +314,15 @@ export function OperationOverview() {
 
       {/* Gráficos */}
       <div className="flex flex-col gap-3">
-        <p className="text-xs text-gray-500 dark:text-gray-400">
-          {computedAt
-            ? `Dados actualizados às ${luandaClock(computedAt)}`
-            : "Resumos ainda por calcular."}
-        </p>
+        <SummaryStatus
+          {...queryState(summaries)}
+          updated={
+            computedAt
+              ? `Dados actualizados às ${luandaClock(computedAt)}`
+              : "Resumos ainda por calcular."
+          }
+        />
+        {!summaries.isError && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="p-6 rounded-xl bg-white dark:bg-gray-800 shadow-md">
             <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
@@ -355,6 +361,7 @@ export function OperationOverview() {
             />
           </div>
         </div>
+        )}
       </div>
 
       {/* Mapa dos motoristas */}
@@ -430,12 +437,14 @@ export function OperationOverview() {
       </div>
 
       {/* Distribuição de Tipos de Corrida */}
-      <div className="p-6 rounded-xl bg-white dark:bg-gray-800 shadow-md">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
-          Distribuição de Tipos de Corrida
-        </h3>
-        <Bar data={ridesByType} />
-      </div>
+      {!summaries.isError && (
+        <div className="p-6 rounded-xl bg-white dark:bg-gray-800 shadow-md">
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
+            Distribuição de Tipos de Corrida
+          </h3>
+          <Bar data={ridesByType} />
+        </div>
+      )}
     </div>
   );
 }
