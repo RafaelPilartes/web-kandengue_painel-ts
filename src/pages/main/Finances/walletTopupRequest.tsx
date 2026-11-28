@@ -4,17 +4,19 @@ import { useState, useMemo } from 'react'
 import { ExportListButton } from '@/components/ExportListButton'
 import { ListFooter } from '@/components/ListFooter'
 import { ListPage } from '@/components/list/ListPage'
-import { DataTable, type DataTableColumn } from '@/components/list/DataTable'
+import { ReviewCard, ReviewGrid } from '@/components/review/ReviewCard'
+import { EmptyState } from '@/components/ui/empty-state'
+import { StatusBadge } from '@/components/ui/status-badge'
 import { SearchField } from '@/components/ui/search-field'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
 import { EntitySearchSelect } from '@/components/selects/EntitySearchSelect'
-import { useConfirm } from '@/hooks/useConfirm'
 import { showToast } from '@/utils/toasts'
 import { STATUS } from '@/constants/statusLabels'
 import { formatKwanza } from '@/utils/number'
 
-// Interfaces
-import TableRow from '../../../components/table/TableRowWalletTopupRequest'
+import { Wallet } from 'lucide-react'
+import { formatDateTimeFromFirestore } from '@/utils/date'
+import { getWalletTopupMethodTypeLabel } from '@/utils/gettersLabels'
 
 // ViewModel
 import {
@@ -27,7 +29,7 @@ import {
 import { useSearchTerm } from '@/hooks/useSearchTerm'
 import { toWalletTopupRequestExportRows } from '@/utils/exportRows'
 import type { WalletTopupRequestInterface } from '@/interfaces/IWalletTopupRequest'
-import { ModalViewTopupRequest } from './components/ModalViewTopupRequest'
+import { TopupReviewDrawer } from './components/TopupReviewDrawer'
 import { useDriversByIds } from '@/hooks/useDriversByIds'
 
 const statusFilterOptions = [
@@ -35,16 +37,6 @@ const statusFilterOptions = [
   { value: 'pending', label: STATUS.walletTopup.pending.label },
   { value: 'approved', label: STATUS.walletTopup.approved.label },
   { value: 'rejected', label: STATUS.walletTopup.rejected.label }
-]
-
-const columns: DataTableColumn[] = [
-  { key: 'driver', header: 'Motorista', width: 'min-w-[12rem]' },
-  { key: 'amount', header: 'Valor', align: 'right', width: 'min-w-[7rem]' },
-  { key: 'proof', header: 'Comprovativo', width: 'min-w-[7rem]' },
-  { key: 'date', header: 'Data', width: 'min-w-[7rem]' },
-  { key: 'status', header: 'Estado', width: 'min-w-[7rem]' },
-  { key: 'method', header: 'Método', width: 'min-w-[8rem]' },
-  { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[4rem]' }
 ]
 
 export function WalletTopupRequestsPage() {
@@ -64,13 +56,10 @@ export function WalletTopupRequestsPage() {
     [statusFilter, driverId]
   )
 
-  // Estados para modais
+  // The request whose detail is open.
   const [rowSelect, setRowSelect] =
     useState<WalletTopupRequestInterface | null>(null)
-  const [modalViewTopupRequestIsOpen, setModalViewTopupRequestIsOpen] =
-    useState<boolean>(false)
 
-  const confirm = useConfirm()
   const { approveTopup, rejectTopup } = useWalletTopupRequestsActions()
   const list = useWalletTopupRequestsList({ filters, enabled: !search.active })
   const {
@@ -101,17 +90,9 @@ export function WalletTopupRequestsPage() {
     return driversById.get(item.user_id)?.name ?? 'este motorista'
   }
 
-  // The API calls below are unchanged; only the confirmation and the feedback
-  // are presented differently.
+  // The API calls are unchanged; the confirmations live in the detail drawer
+  // (`TopupReviewDrawer`). Both resolve `true` when the write went through.
   async function handleApprove(item: WalletTopupRequestInterface) {
-    const confirmed = await confirm({
-      title: `Aprovar o carregamento de ${formatKwanza(item.amount)} de ${driverNameOf(item)}?`,
-      description:
-        'O valor é creditado na carteira do motorista. Depois de aprovado, não se pode reverter.',
-      confirmLabel: 'Aprovar carregamento'
-    })
-    if (confirmed !== true) return
-
     try {
       const result = await approveTopup.mutateAsync(item.id)
 
@@ -124,6 +105,7 @@ export function WalletTopupRequestsPage() {
         // A API é idempotente: repetir não credita outra vez.
         showToast('info', 'Este carregamento já tinha sido aprovado.')
       }
+      return true
     } catch (error) {
       showToast(
         'error',
@@ -133,33 +115,17 @@ export function WalletTopupRequestsPage() {
             : 'Houve um erro durante a aprovação.'
         }`
       )
+      return false
     }
   }
 
-  async function handleReject(item: WalletTopupRequestInterface) {
-    const confirmed = await confirm({
-      title: `Rejeitar o carregamento de ${formatKwanza(item.amount)} de ${driverNameOf(item)}?`,
-      description:
-        'O pedido fica rejeitado e o valor não é creditado. Depois de rejeitado, não se pode reverter.',
-      confirmLabel: 'Rejeitar carregamento',
-      tone: 'danger',
-      reason: {
-        label: 'Motivo da rejeição',
-        hint: 'Fica registado junto do pedido.',
-        placeholder: 'Indique porque o carregamento é rejeitado'
-      }
-    })
-    if (typeof confirmed !== 'object') return
-
+  async function handleReject(item: WalletTopupRequestInterface, reason: string) {
     try {
       // Pela API: o motivo, o admin e o momento ficam em
       // `walletAuditLogs` dentro da mesma transacção. O painel não
       // escreve `topupRequests`. `adminId` não vai no corpo — a API
       // tira-o do token verificado.
-      const result = await rejectTopup.mutateAsync({
-        id: item.id,
-        reason: confirmed.reason
-      })
+      const result = await rejectTopup.mutateAsync({ id: item.id, reason })
 
       if (result.changed) {
         showToast(
@@ -170,6 +136,7 @@ export function WalletTopupRequestsPage() {
         // A API é idempotente: o primeiro motivo é o que fica.
         showToast('info', 'Este carregamento já tinha sido rejeitado.')
       }
+      return true
     } catch (error) {
       showToast(
         'error',
@@ -179,29 +146,9 @@ export function WalletTopupRequestsPage() {
             : 'Houve um erro durante a rejeição.'
         }`
       )
+      return false
     }
   }
-
-  function openModalViewTopupRequestRow(item: WalletTopupRequestInterface) {
-    setRowSelect(item)
-    setModalViewTopupRequestIsOpen(true)
-  }
-
-  // Rows da tabela
-  const rowsTable = useMemo(
-    () =>
-      walletTopupRequests?.map(item => (
-        <TableRow
-          key={item.id}
-          rowItem={item}
-          driver={driversById.get(item.user_id)}
-          openPageViewRow={openModalViewTopupRequestRow}
-          handleApprove={handleApprove}
-          handleReject={handleReject}
-        />
-      )),
-    [walletTopupRequests, driversById]
-  )
 
   const onlyPendingQueue =
     !search.active && !driverId && statusFilter.status === 'pending'
@@ -278,43 +225,78 @@ export function WalletTopupRequestsPage() {
           />
         }
       >
-        <DataTable
-          columns={columns}
-          caption="Lista de carregamentos"
-          state={{
-            isLoading: isLoadingRequests,
-            isError: isErrorRequests,
-            onRetry: () => void retryRequests(),
-            isEmpty: walletTopupRequests.length === 0
-          }}
-          empty={
-            onlyPendingQueue
-              ? {
-                  title: 'Não há carregamentos por decidir',
-                  description:
-                    'Os pedidos novos aparecem aqui. Escolha "Todos" no estado para ver os já decididos.'
-                }
-              : search.active || driverId || statusFilter.status
-                ? {
-                    title: 'Nenhum carregamento corresponde à pesquisa',
-                    description: 'Experimente outro termo ou retire os filtros.',
-                    filtered: true
-                  }
-                : {
-                    title: 'Ainda não há carregamentos',
-                    description: 'Os pedidos de carregamento aparecem aqui.'
-                  }
-          }
-        >
-          {rowsTable}
-        </DataTable>
+        {isLoadingRequests ? (
+          <div
+            aria-busy="true"
+            aria-label="A carregar os carregamentos"
+            className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3"
+          >
+            {Array.from({ length: 6 }, (_, i) => (
+              <div
+                key={i}
+                aria-hidden="true"
+                className="h-24 animate-pulse rounded-xl bg-gray-200 dark:bg-gray-700"
+              />
+            ))}
+          </div>
+        ) : isErrorRequests ? (
+          <EmptyState
+            variant="error"
+            compact
+            title="Não foi possível ler a lista"
+            description="Verifique a ligação e tente de novo."
+            onRetry={() => void retryRequests()}
+          />
+        ) : walletTopupRequests.length === 0 ? (
+          <EmptyState
+            compact
+            variant={onlyPendingQueue ? 'empty' : 'filtered'}
+            title={
+              onlyPendingQueue
+                ? 'Não há carregamentos por decidir'
+                : 'Nenhum carregamento corresponde à pesquisa'
+            }
+            description={
+              onlyPendingQueue
+                ? 'Os pedidos novos aparecem aqui. Escolha "Todos" no estado para ver os já decididos.'
+                : 'Experimente outro termo ou retire os filtros.'
+            }
+          />
+        ) : (
+          <ReviewGrid>
+            {walletTopupRequests.map(item => {
+              const driver = driversById.get(item.user_id)
+              const at = formatDateTimeFromFirestore(item.created_at)
+              return (
+                <ReviewCard
+                  key={item.id}
+                  thumbnail={item.proof_url || undefined}
+                  icon={<Wallet size={24} aria-hidden />}
+                  title={formatKwanza(item.amount)}
+                  meta={[
+                    driver ? `${driver.name} · ${driver.phone ?? '—'}` : '—',
+                    item.method ? getWalletTopupMethodTypeLabel(item.method) : '—'
+                  ]}
+                  status={<StatusBadge domain="walletTopup" value={item.status} />}
+                  date={`Pedido a ${at.date} às ${at.time}`}
+                  label={`Abrir o carregamento de ${formatKwanza(item.amount)} de ${driverNameOf(item)}`}
+                  onOpen={() => setRowSelect(item)}
+                />
+              )
+            })}
+          </ReviewGrid>
+        )}
       </ListPage>
 
-      {modalViewTopupRequestIsOpen && rowSelect && (
-        <ModalViewTopupRequest
-          modalViewRowIsOpen={modalViewTopupRequestIsOpen}
-          setModalViewRowIsOpen={setModalViewTopupRequestIsOpen}
-          baseInfo={rowSelect}
+      {rowSelect && (
+        <TopupReviewDrawer
+          item={rowSelect}
+          driver={driversById.get(rowSelect.user_id)}
+          driverName={driverNameOf(rowSelect)}
+          onClose={() => setRowSelect(null)}
+          onApprove={handleApprove}
+          onReject={handleReject}
+          isPending={approveTopup.isPending || rejectTopup.isPending}
         />
       )}
     </>
