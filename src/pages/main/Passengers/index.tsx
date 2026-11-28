@@ -14,7 +14,6 @@ import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCus
 import { useConfirm } from '@/hooks/useConfirm'
 import { showToast } from '@/utils/toasts'
 import { ModalCreateUser } from './components/ModalCreate'
-import { ModalEditUser } from './components/ModalEdit'
 
 // Data
 import { routsNameMain } from '@/constants/routsName'
@@ -57,9 +56,7 @@ export function UserPage() {
   const confirm = useConfirm()
 
   // Estados para modais
-  const [rowSelect, setRowSelect] = useState<UserInterface | null>(null)
   const [modalCreateRowIsOpen, setModalCreateRowIsOpen] = useState(false)
-  const [modalEditRowIsOpen, setModalEditRowIsOpen] = useState(false)
 
   const breadcrumbs = [
     { label: 'Utilizadores' },
@@ -67,11 +64,11 @@ export function UserPage() {
   ]
 
   const columns: DataTableColumn[] = [
-    { key: 'passenger', header: 'Passageiro', width: 'min-w-[16rem]' },
+    { key: 'passenger', header: 'Passageiro', width: 'min-w-[16rem]', mobile: 'title' },
     { key: 'contact', header: 'Contacto', width: 'min-w-[8rem]' },
     { key: 'status', header: 'Estado da conta', width: 'min-w-[8rem]' },
     { key: 'registeredAt', header: 'Registado em', width: 'min-w-[8rem]' },
-    { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[4rem]' }
+    { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[4rem]', mobile: 'actions' }
   ]
 
   // Handle Select
@@ -89,12 +86,6 @@ export function UserPage() {
   // Abrir modal de criação
   function openModalCreateRow() {
     setModalCreateRowIsOpen(true)
-  }
-
-  // Abrir modal de edição
-  function openModalEditRow(item: UserInterface) {
-    setRowSelect(item)
-    setModalEditRowIsOpen(true)
   }
 
   // Abrir página de detalhe
@@ -135,7 +126,6 @@ export function UserPage() {
         <TableRow
           key={item.id}
           rowItem={item}
-          openModalEditRow={openModalEditRow}
           handleDeleteRow={handleDeleteRow}
           openPageViewRow={openPageViewRow}
         />
@@ -151,7 +141,7 @@ export function UserPage() {
         header={{
           title: 'Passageiros',
           description:
-            'Consulte, crie e edite as contas dos passageiros.',
+            'Consulte e crie as contas dos passageiros. Para editar, abra o passageiro.',
           breadcrumbs
         }}
         filters={
@@ -236,13 +226,6 @@ export function UserPage() {
         <ModalCreateUser
           modalCreateRowIsOpen={modalCreateRowIsOpen}
           setModalCreateRowIsOpen={setModalCreateRowIsOpen}
-        />
-      )}
-      {modalEditRowIsOpen && rowSelect && (
-        <ModalEditUser
-          modalEditRowIsOpen={modalEditRowIsOpen}
-          setModalEditRowIsOpen={setModalEditRowIsOpen}
-          baseInfo={rowSelect}
         />
       )}
     </>

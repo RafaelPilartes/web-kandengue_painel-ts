@@ -2,6 +2,7 @@ import React from 'react'
 import { Eye, Trash2 } from 'lucide-react'
 import type { ApplicationInterface } from '../../interfaces/IApplication'
 import { ActionsMenu } from '../ActionsMenu'
+import { DataRow } from '@/components/list/DataTable'
 import { Avatar } from '@/components/ui/avatar'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { formatRegisteredAt } from '@/utils/registeredAt'
@@ -19,7 +20,10 @@ const TableRow: React.FC<TableRowProps> = ({
 }) => {
   const fullName = `${rowItem.first_name} ${rowItem.last_name}`.trim()
   return (
-    <tr className="transition-colors">
+    <DataRow
+      onOpen={() => openPageViewRow?.(rowItem.id as string)}
+      label={`Abrir candidatura de ${fullName}`}
+    >
       <td className="px-3 py-3">
         <div className="flex flex-row items-center justify-start gap-3">
           <Avatar src={rowItem.photo} alt={fullName} size="sm" />
@@ -56,7 +60,7 @@ const TableRow: React.FC<TableRowProps> = ({
           ]}
         />
       </td>
-    </tr>
+    </DataRow>
   )
 }
 
