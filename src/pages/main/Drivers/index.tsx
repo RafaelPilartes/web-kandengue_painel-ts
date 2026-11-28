@@ -46,7 +46,8 @@ export function DriverPage() {
 
   const { softDeleteDriver } = useDriversActions()
   const list = useDriversList({ filters, searchTerm: search.debounced })
-  const { data: count } = useDriverCount(filters)
+  const { data: count, isError: countError, refetch: refetchCount } =
+    useDriverCount(filters)
   const found = useDriverSearch(search.active ? search.debounced : '', filters)
 
   const drivers = search.active ? (found.data ?? []) : list.items
@@ -182,6 +183,8 @@ export function DriverPage() {
 
           <ExportListButton
             count={count}
+            countError={countError}
+            onRetryCount={() => void refetchCount()}
             fetchPage={(after, limit) => fetchDriversPage({ filters, limit, after })}
             toRows={toDriverExportRows}
             filename="drivers"

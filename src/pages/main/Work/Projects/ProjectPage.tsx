@@ -55,7 +55,7 @@ export function WorkProjectPage() {
   const ctx = useWorkContext()
   const { projects, isLoading: loadingProjects } = useWorkProjects()
   const [view, setView] = useState<'board' | 'list'>('board')
-  const { board, list, counts, loaded, isLoading } = useTaskViews(
+  const { board, list, counts, countsError, loaded, isLoading } = useTaskViews(
     { project_id: id },
     view
   )
@@ -68,16 +68,19 @@ export function WorkProjectPage() {
   const open = useOpenTask(openId, loaded)
 
   // Totals, late count, progress and per-person load come from the API.
-  const remoteSummary = useProjectSummary(id)
-  const summaryLoading = remoteSummary === undefined
-  // ⚠️ TEMPORARY: `null` is the old API (404); the numbers are then computed
-  // over the cards loaded so far, as before. Remove with `../fallback.ts`.
+  const summaryQuery = useProjectSummary(id)
+  const remoteSummary = summaryQuery.summary
+  // ⚠️ TEMPORARY: only `null` (the old API, 404) falls back to the cards loaded
+  // so far. While loading, or after an error, there are NO numbers: partial
+  // totals from the first page must never pass for the project's. Remove with
+  // `../fallback.ts`.
   const summary =
-    remoteSummary ??
-    summaryFromTasks(
-      id,
-      loaded.filter(t => !t.archived)
-    )
+    remoteSummary === null
+      ? summaryFromTasks(
+          id,
+          loaded.filter(t => !t.archived)
+        )
+      : remoteSummary
 
   // Display-only: the next deadlines among the cards the view has loaded
   // (not a total — the API has no "next due" query for a project yet).
@@ -93,7 +96,7 @@ export function WorkProjectPage() {
   const people = useMemo(
     () => [
       { id: project?.owner_id ?? '', open: 0, late: 0 },
-      ...summary.by_assignee
+      ...(summary?.by_assignee ?? [])
         .filter(a => a.admin_id !== project?.owner_id)
         .map(a => ({ id: a.admin_id, open: a.open, late: a.overdue }))
     ],
@@ -129,8 +132,8 @@ export function WorkProjectPage() {
       </Panel>
     )
 
-  const done = summary.by_status.done
-  const total = summary.task_count
+  const done = summary?.by_status.done ?? 0
+  const total = summary?.task_count ?? 0
   const canAddTask = ctx.canManageProjects || ctx.workScope === 'own'
   const pastDue =
     project.status === 'active' &&
@@ -222,19 +225,34 @@ export function WorkProjectPage() {
         <div className="flex flex-col gap-3 border-t border-gray-200 pt-5 dark:border-gray-700">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-sm font-medium text-dark dark:text-light">
-              {summaryLoading
-                ? 'A contar…'
+              {!summary
+                ? summaryQuery.isError
+                  ? 'Não foi possível ler os totais do projecto.'
+                  : 'A contar…'
                 : total
                   ? `${done} de ${total} tarefas feitas`
                   : 'Ainda sem tarefas'}
-              {total > 0 && (
+              {summary && total > 0 && (
                 <span className="ml-2 tabular-nums text-gray-500 dark:text-gray-400">
                   {Math.round(summary.progress * 100)}%
                 </span>
               )}
             </p>
           </div>
-          <ProgressBar done={done} total={total} label="Tarefas feitas" />
+          {summary ? (
+            <ProgressBar done={done} total={total} label="Tarefas feitas" />
+          ) : summaryQuery.isError ? (
+            <div>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void summaryQuery.refetch()}
+              >
+                Tentar de novo
+              </Button>
+            </div>
+          ) : null}
+          {summary && (
           <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
             {WORK_TASK_STATUSES.map(s => (
               <div key={s} className="flex items-baseline gap-1.5">
@@ -268,6 +286,7 @@ export function WorkProjectPage() {
               </dd>
             </div>
           </dl>
+          )}
         </div>
       </header>
 
@@ -320,6 +339,7 @@ export function WorkProjectPage() {
             <TaskBoard
               columns={board}
               counts={counts}
+              countsError={countsError}
               onOpen={t => setOpenId(t.id)}
               onMove={onMove}
             />
@@ -327,7 +347,7 @@ export function WorkProjectPage() {
             <Panel>
               <TaskTable tasks={list.tasks} onOpen={t => setOpenId(t.id)} />
               <ListFooter
-                count={summaryLoading ? undefined : total}
+                count={summary ? total : undefined}
                 searching={false}
                 hasMore={list.hasMore}
                 loadingMore={list.loadingMore}

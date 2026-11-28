@@ -33,7 +33,16 @@ interface ExportListButtonProps<T> {
    * export then holds only these (the list query is not what the user sees).
    */
   searchRows?: T[] | null
+  /** The count query failed: the modal says so and offers `onRetryCount`. */
+  countError?: boolean
+  onRetryCount?: () => void
 }
+
+/** The cursor row vanished mid-export (a delete): the list changed under the pager. */
+const isCursorGone = (error: unknown) =>
+  typeof error === 'object' &&
+  error !== null &&
+  (error as { code?: unknown }).code === 'not-found'
 
 /**
  * "Exportar .xlsx" for a cursor list. The click shows how many rows will be
@@ -46,7 +55,9 @@ export function ExportListButton<T>({
   toRows,
   filename,
   title,
-  searchRows
+  searchRows,
+  countError = false,
+  onRetryCount
 }: ExportListButtonProps<T>) {
   const [open, setOpen] = useState(false)
   const [running, setRunning] = useState(false)
@@ -54,6 +65,7 @@ export function ExportListButton<T>({
 
   const searching = !!searchRows
   const total = searching ? searchRows.length : count
+  const noRows = !searching && !countError && total === 0
   const over = !searching && total !== undefined && total > EXPORT_ROW_CAP
 
   const run = async () => {
@@ -86,8 +98,14 @@ export function ExportListButton<T>({
           : `Exportadas ${num(rows.length)} linhas.`
       )
       setOpen(false)
-    } catch {
-      showToast('error', 'Não foi possível exportar. Tente outra vez.')
+    } catch (error) {
+      // No partial file: the sheet is only written after every page was read.
+      showToast(
+        'error',
+        isCursorGone(error)
+          ? 'A exportação parou: a lista mudou durante a exportação — tente de novo.'
+          : 'Não foi possível exportar. Tente outra vez.'
+      )
     } finally {
       setRunning(false)
     }
@@ -115,7 +133,7 @@ export function ExportListButton<T>({
             <Button variant="ghost" disabled={running} onClick={() => setOpen(false)}>
               Cancelar
             </Button>
-            <Button loading={running} disabled={!total} onClick={run}>
+            <Button loading={running} disabled={!total || (countError && !searching)} onClick={run}>
               Exportar
             </Button>
           </>
@@ -124,6 +142,19 @@ export function ExportListButton<T>({
         <div className="flex flex-col gap-2 text-sm text-gray-700 dark:text-gray-200">
           {running ? (
             <p role="status">A exportar… {num(progress || total || 0)} linhas</p>
+          ) : countError && !searching ? (
+            <div role="alert" className="flex flex-col items-start gap-2">
+              <p className="text-primary-300 dark:text-primary-100">
+                Não foi possível contar as linhas da lista.
+              </p>
+              {onRetryCount && (
+                <Button variant="secondary" size="sm" onClick={onRetryCount}>
+                  Tentar de novo
+                </Button>
+              )}
+            </div>
+          ) : noRows ? (
+            <p>Sem linhas para exportar.</p>
           ) : (
             <>
               <p>

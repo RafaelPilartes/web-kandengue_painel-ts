@@ -14,7 +14,7 @@ interface UseCursorListArgs<T extends { id: string }> {
         query: Query<
           ListResponseType<T[]>,
           Error,
-          InfiniteData<ListResponseType<T[]>>,
+          InfiniteData<ListResponseType<T[]>, string | undefined>,
           QueryKey
         >,
       ) => number | false);
@@ -36,7 +36,7 @@ export function useCursorList<T extends { id: string }>({
     staleTime: 60_000,
     refetchOnWindowFocus: false,
     enabled,
-    refetchInterval: refetchInterval as never,
+    refetchInterval,
   });
 
   const seen = new Set<string>();

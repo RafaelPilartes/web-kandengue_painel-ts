@@ -23,6 +23,8 @@ export function useDailyMetrics(
   return {
     docs: query.data ?? EMPTY,
     isLoading: query.isLoading,
-    error: query.error
+    isError: query.isError,
+    error: query.error,
+    refetch: query.refetch
   }
 }

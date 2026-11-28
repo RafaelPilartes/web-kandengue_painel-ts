@@ -57,7 +57,14 @@ export const LIST_EXCEPTIONS: ListException[] = [
   {
     rule: 'L4',
     file: 'pages/main/Work/Tasks/TaskChecklist.tsx',
-    reason: 'the items of ONE task checklist (a field of the task, a few lines), not a list read from the database'
+    match: '{group.items.length}',
+    reason: 'the items of ONE task checklist group (a field of the task, a few lines), not a list read from the database'
+  },
+  {
+    rule: 'L4',
+    file: 'pages/main/Work/Tasks/TaskChecklist.tsx',
+    match: 'items.filter(i => i.done).length',
+    reason: 'the done count of ONE task checklist (a field of the task, a few lines), not a list read from the database'
   },
   // ── capped reads, said out loud ──
   {
@@ -106,7 +113,7 @@ export const LIST_EXCEPTIONS: ListException[] = [
   {
     rule: 'L1',
     file: 'viewModels/WorkViewModel.ts',
-    match: 'useEffect',
+    match: 'useEffect(() => { if (hasNextPage &&',
     reason: 'project picker: a select needs every project (a few dozen, pages of 100) and there is no GET /projects/:id yet'
   },
   {
@@ -125,6 +132,13 @@ export const LIST_EXCEPTIONS: ListException[] = [
   {
     rule: 'L4',
     file: 'pages/main/Work/fallback.ts',
+    match: 'total: tasks.length',
+    reason: 'TEMPORARY deploy-order fallback while the API count endpoints answer 404: remove after the API with N15 is live'
+  },
+  {
+    rule: 'L4',
+    file: 'pages/main/Work/fallback.ts',
+    match: 'tasks.filter(t => late(t, now)).length',
     reason: 'TEMPORARY deploy-order fallback while the API count endpoints answer 404: remove after the API with N15 is live'
   }
 ]

@@ -12,6 +12,9 @@ import {
 import { userUseCase } from '@/domain/usecases/userUseCase'
 import { driverUseCase } from '@/domain/usecases/driverUseCase'
 import { adminUseCase } from '@/domain/usecases/adminUseCase'
+import type { AdminEntity } from '@/core/entities/Admin'
+import type { DriverEntity } from '@/core/entities/Driver'
+import type { UserEntity } from '@/core/entities/User'
 import { cn } from '@/lib/tailwind-merge'
 import { selectClassNames } from './selectClassNames'
 
@@ -32,13 +35,23 @@ interface EntityOption extends PickedEntity {
 
 type OptionGroup = GroupBase<EntityOption>
 
+/**
+ * Equality filters for a search over any of the collections. The use cases are
+ * typed per entity, and a call through the `useCases` union needs a filter all
+ * three accept, hence the intersection: pass only fields the picked
+ * collections share (for example `status`).
+ */
+type SearchFilters = Partial<UserEntity> &
+  Partial<DriverEntity> &
+  Partial<AdminEntity>
+
 interface EntitySearchSelectProps {
   entity: Entity | Entity[]
   isMulti?: boolean
   value: string | string[] | null
   onChange: (ids: string[], entities: PickedEntity[]) => void
   /** Equality filters applied to every search (e.g. `{ status: 'active' }`). */
-  filters?: Record<string, unknown>
+  filters?: SearchFilters
   label?: string
   placeholder?: string
   disabled?: boolean
@@ -86,18 +99,16 @@ function toOption(entity: Entity, doc: PersonLike): EntityOption {
 function useSearchEntities(
   entities: Entity[],
   term: string,
-  filters?: Record<string, unknown>
+  filters?: SearchFilters
 ) {
   const active = term.trim().length >= SEARCH_MIN_LENGTH
   return useQueries({
     queries: entities.map(collection => ({
       queryKey: [collection, 'search', term, filters],
       queryFn: async () => {
-        // The use cases are typed per entity; the filters are plain equality
-        // pairs, so the cast is the same for all three.
         const docs: PersonLike[] = await useCases[collection].executeSearch(
           term,
-          { filters: filters as never, limit: 10 }
+          { filters, limit: 10 }
         )
         return docs.map(doc => toOption(collection, doc))
       },

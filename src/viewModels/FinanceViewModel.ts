@@ -12,11 +12,14 @@ import { walletUseCase } from '@/domain/usecases/walletUseCase'
 import { walletTopupRequestUseCase } from '@/domain/usecases/walletTopupRequestUseCase'
 import { transactionUseCase } from '@/domain/usecases/transactionUseCase'
 import type { RideEntity } from '@/core/entities/Ride'
-import type { WalletEntity } from '@/core/entities/Wallet'
 import type { WalletTopupRequestEntity } from '@/core/entities/WalletTopupRequest'
 import type { PickedEntity } from '@/components/selects/EntitySearchSelect'
 import { ridePersonFilter } from '@/utils/personFilter'
-import { latestComputedAt } from '@/utils/dailyMetrics'
+import {
+  latestComputedAt,
+  summaryGapWarning,
+  summaryGaps
+} from '@/utils/dailyMetrics'
 import {
   cardsFromPersonTotals,
   cardsFromSummaries,
@@ -127,7 +130,7 @@ export function useFinanceCards({
   const wallet = useQuery({
     queryKey: ['finance', 'wallet-of', person?.id],
     queryFn: () =>
-      walletUseCase.executeGetOneByField('user.id' as keyof WalletEntity, person!.id),
+      walletUseCase.executeGetOneByField('user.id', person!.id),
     enabled: valid && isDriver,
     staleTime: PERSON_STALE_MS
   })
@@ -175,6 +178,11 @@ export function useFinanceCards({
     error: person ? personRides.error : summaries.error,
     /** The summaries say when they were computed; a person's totals are live. */
     computedAt: person ? null : latestComputedAt(summaries.docs),
+    /** Days of the range whose summary is missing or stale (null: none, or n/a). */
+    gapWarning:
+      person || !valid || summaries.isLoading || summaries.isError
+        ? null
+        : summaryGapWarning(summaryGaps(summaries.docs, from, to)),
     /** A passenger has no top-ups; the card says so instead of showing zero. */
     topupsNotApplicable: !!person && !isDriver
   }

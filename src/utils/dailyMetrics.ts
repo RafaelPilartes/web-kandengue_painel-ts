@@ -1,3 +1,7 @@
+import {
+  addDays,
+  luandaDayOf
+} from '@rafaelpilartes/kandengue-shared/functions'
 import type {
   DailyMapField,
   DailyNumericField,
@@ -135,4 +139,59 @@ export function luandaClock(date: Date): string {
     minute: '2-digit',
     timeZone: 'Africa/Luanda'
   })
+}
+
+/** The Luanda days from `fromDay` to `toDay`, both included ([] when inverted). */
+export function expectedDays(fromDay: string, toDay: string): string[] {
+  const days: string[] = []
+  for (let d = fromDay; d <= toDay; d = addDays(d, 1)) days.push(d)
+  return days
+}
+
+export interface SummaryGaps {
+  /** Days of the range with no summary document at all. */
+  missing: number
+  /** Days with a placeholder still waiting to be recomputed. */
+  stale: number
+  /** `missing + stale`: days whose figures are not in the totals. */
+  incomplete: number
+}
+
+/**
+ * How many days of the range the totals are NOT built from. A missing day and
+ * a stale placeholder both add 0 to a sum, so without this the total reads as
+ * complete when it is not.
+ */
+export function summaryGaps(
+  docs: readonly MetricsDailyDoc[],
+  fromDay: string,
+  toDay: string
+): SummaryGaps {
+  const byDay = new Map(docs.map(d => [d.day, d]))
+  let missing = 0
+  let stale = 0
+  for (const day of expectedDays(fromDay, toDay)) {
+    const doc = byDay.get(day)
+    if (!doc) missing += 1
+    else if (doc.stale === true) stale += 1
+  }
+  return { missing, stale, incomplete: missing + stale }
+}
+
+/** The warning to show for `gaps`, or null when every day is there. */
+export function summaryGapWarning(gaps: SummaryGaps): string | null {
+  if (gaps.incomplete === 0) return null
+  const days = gaps.incomplete === 1 ? '1 dia' : `${gaps.incomplete} dias`
+  return `${days} sem resumo ou por recalcular — os totais podem estar incompletos.`
+}
+
+/**
+ * "Dados actualizados às HH:MM" for today (Luanda), and with the date
+ * ("a DD/MM às HH:MM") for any other day, so an old figure never looks fresh.
+ */
+export function updatedAtLabel(computedAt: Date, now: Date = new Date()): string {
+  const day = luandaDayOf(computedAt)
+  const clock = luandaClock(computedAt)
+  if (day === luandaDayOf(now)) return `Dados actualizados às ${clock}`
+  return `Dados actualizados a ${day.slice(8, 10)}/${day.slice(5, 7)} às ${clock}`
 }

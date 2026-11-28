@@ -87,4 +87,53 @@ describe('ExportListButton', () => {
     expect(fetchPage).not.toHaveBeenCalled()
     expect(downloadSheet.mock.calls[0][0].rows).toEqual([{ Id: 'x' }])
   })
+
+  it('says so, with no file, when the cursor row vanished mid-export', async () => {
+    const fetchPage = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: [{ id: 'a' }],
+        pagination: { hasMore: true, cursor: 'a' }
+      })
+      .mockRejectedValueOnce(Object.assign(new Error('gone'), { code: 'not-found' }))
+    render(
+      <ExportListButton count={2} fetchPage={fetchPage} toRows={toRows} filename="t" title="Coisas" />
+    )
+    fireEvent.click(screen.getByText('Exportar .xlsx'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Exportar' }))
+    await waitFor(() => expect(showToast).toHaveBeenCalled())
+    expect(downloadSheet).not.toHaveBeenCalled()
+    expect(showToast).toHaveBeenCalledWith(
+      'error',
+      'A exportação parou: a lista mudou durante a exportação — tente de novo.'
+    )
+  })
+
+  it('shows the count error with a retry instead of a silently dead button', async () => {
+    const retry = vi.fn()
+    render(
+      <ExportListButton
+        count={undefined}
+        countError
+        onRetryCount={retry}
+        fetchPage={vi.fn()}
+        toRows={toRows}
+        filename="t"
+        title="Coisas"
+      />
+    )
+    fireEvent.click(screen.getByText('Exportar .xlsx'))
+    expect(await screen.findByText(/Não foi possível contar/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    expect(retry).toHaveBeenCalledTimes(1)
+  })
+
+  it('says there is nothing to export when the count is 0', async () => {
+    render(
+      <ExportListButton count={0} fetchPage={vi.fn()} toRows={toRows} filename="t" title="Coisas" />
+    )
+    fireEvent.click(screen.getByText('Exportar .xlsx'))
+    expect(await screen.findByText('Sem linhas para exportar.')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Exportar' }) as HTMLButtonElement).disabled).toBe(true)
+  })
 })

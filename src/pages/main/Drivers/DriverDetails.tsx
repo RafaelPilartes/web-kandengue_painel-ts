@@ -27,7 +27,10 @@ import {
   Wallet2,
   XIcon
 } from 'lucide-react'
-import { useDriversActions } from '@/viewModels/DriverViewModel'
+import {
+  useDriverHeaderCounts,
+  useDriversActions
+} from '@/viewModels/DriverViewModel'
 import { filterDocsBy } from '@/helpers/documents'
 import { useWalletsActions } from '@/viewModels/WalletViewModel'
 import { useVehiclesActions } from '@/viewModels/VehicleViewModel'
@@ -146,6 +149,8 @@ export function DriverViewPage() {
 
   // Header totals: one aggregate read instead of summing loaded rides.
   const totals = useDriverRideTotals(driverId)
+  // The two count cards come from the server: the 50-row read below is capped.
+  const headerCounts = useDriverHeaderCounts(driverId)
 
   const walletId = rowDataWallet?.id
   const transactionFilters = { wallet_id: walletId }
@@ -181,9 +186,6 @@ export function DriverViewPage() {
     undefined,
     activeTab === 'rides' && !!driverId
   )
-  const [documentsPending, setDocumentsPending] = useState<
-    DocumentInterface[] | null
-  >(null)
 
   const [isUpdatingStatus, setUpdatingStatus] = useState<boolean>(false)
   const [isUpdatingServices, setUpdatingServices] = useState<boolean>(false)
@@ -622,7 +624,7 @@ export function DriverViewPage() {
         const [dataDriver, dataWallet, dataVehicles, dataDocuments] =
           await Promise.all([
             fetchDriverById(driverId),
-            fetchOneWalletByField('user.id' as any, driverId),
+            fetchOneWalletByField('user.id', driverId),
             fetchAllVehiclesByField('user_id', driverId, DRIVER_FULL_READ_LIMIT),
             fetchAllDocumentsByField('user.id', driverId, DRIVER_FULL_READ_LIMIT)
           ])
@@ -663,13 +665,6 @@ export function DriverViewPage() {
 
   useEffect(() => {
     if (rowsDataDocuments) {
-      const documentsPending = filterDocsBy(
-        rowsDataDocuments,
-        'status',
-        'pending'
-      )
-      setDocumentsPending(documentsPending)
-
       // driver_license
       const driverLicenseFiltered = filterDocsBy(
         rowsDataDocuments,
@@ -1104,12 +1099,20 @@ export function DriverViewPage() {
         <Card
           title="Veículos"
           icon={<Car />}
-          value={`${rowsDataVehicles?.length} disponiveis`}
+          value={
+            headerCounts.vehicles.data === undefined
+              ? '—'
+              : `${headerCounts.vehicles.data} disponíveis`
+          }
         />
         <Card
           title="Documentos"
           icon={<FileText />}
-          value={`${documentsPending?.length} Pendentes`}
+          value={
+            headerCounts.pendingDocuments.data === undefined
+              ? '—'
+              : `${headerCounts.pendingDocuments.data} Pendentes`
+          }
         />
         <Card title="Ganhos" icon={<Wallet2 />} value={totals.data ? formatKwanza(totals.data.driver) : '…'} />
       </div>

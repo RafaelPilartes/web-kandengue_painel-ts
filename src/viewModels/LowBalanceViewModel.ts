@@ -32,7 +32,16 @@ export function useLowBalanceViewModel() {
     queryKey: [firebaseCollections.wallets.root, 'todas'],
     // Not a `where('balance', '<', min)`: see the note above. One page of up to
     // 500 wallets, filtered below, so wallets without `balance` still show up.
-    queryFn: () => walletUseCase.executeGetPage({ limit: LOW_BALANCE_SCAN_LIMIT }),
+    // Ordered by document id, not the default `created_at`: Firestore's
+    // `orderBy` drops documents WITHOUT the field, which is the same trap as
+    // `balance` above — a wallet with no `created_at` would vanish from the
+    // very list that exists to find broken wallets. The id always exists.
+    queryFn: () =>
+      walletUseCase.executeGetPage({
+        limit: LOW_BALANCE_SCAN_LIMIT,
+        orderBy: '__name__',
+        orderDirection: 'asc'
+      }),
     staleTime: 1000 * 30
   })
 

@@ -51,12 +51,15 @@ export function StepCount({ task }: { task: WorkTask }) {
 export function TaskBoard({
   columns: states,
   counts,
+  countsError = false,
   onOpen,
   onMove
 }: {
   columns: Record<WorkTaskStatus, WorkTasksState>
   /** `undefined` while loading; `null` when the API has no counts yet. */
   counts: WorkTaskCounts | null | undefined
+  /** The totals failed to load: the header says "—" and explains on hover. */
+  countsError?: boolean
   onOpen: (task: WorkTask) => void
   onMove: (
     taskId: string,
@@ -107,10 +110,15 @@ export function TaskBoard({
             <h2 className="text-sm font-semibold text-dark dark:text-light">
               {WORK_TASK_STATUS_LABELS[col.status]}
             </h2>
-            <span className="text-xs tabular-nums text-gray-500 dark:text-gray-400">
+            <span
+              title={
+                countsError ? 'Não foi possível ler o total desta coluna.' : undefined
+              }
+              className="text-xs tabular-nums text-gray-500 dark:text-gray-400"
+            >
               {/* ⚠️ TEMPORARY fallback: with no counts endpoint (old API) the loaded cards are all there is. */}
               {counts === undefined
-                ? '…'
+                ? '—'
                 : counts
                   ? counts.by_status[col.status]
                   : col.tasks.length}

@@ -4,6 +4,7 @@ import { useCursorList } from '@/hooks/useCursorList'
 import { SEARCH_MIN_LENGTH } from '@rafaelpilartes/kandengue-shared/functions'
 import { walletUseCase } from '@/domain/usecases/walletUseCase'
 import { WalletEntity } from '@/core/entities/Wallet'
+import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
 
 /**
@@ -60,7 +61,7 @@ export function useWalletsActions() {
 
   /** Buscar wallet por field */
   const fetchOneWalletByField = async (
-    field: keyof WalletEntity,
+    field: FieldPath<WalletEntity>,
     value: string
   ) => {
     try {

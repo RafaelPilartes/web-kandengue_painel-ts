@@ -79,12 +79,12 @@ export function MyWorkPanel() {
   // The tiles are server counts. Three calls give the exact union of "assigned
   // to me" and "created by me" (see `mineTotals`).
   const enabled = !!meId
-  const assignedCounts = useWorkTaskCounts({ assignee_id: meId }, enabled)
-  const createdCounts = useWorkTaskCounts({ created_by: meId }, enabled)
+  const assignedCounts = useWorkTaskCounts({ assignee_id: meId }, enabled).counts
+  const createdCounts = useWorkTaskCounts({ created_by: meId }, enabled).counts
   const bothCounts = useWorkTaskCounts(
     { assignee_id: meId, created_by: meId },
     enabled
-  )
+  ).counts
   const counts = [assignedCounts, createdCounts, bothCounts]
   const totals =
     assignedCounts && createdCounts && bothCounts
@@ -128,13 +128,13 @@ export function MyWorkPanel() {
         <CountTile
           icon={<CheckCircle2 size={18} />}
           label="Tarefas abertas"
-          value={totals ? totals.open : '…'}
+          value={totals ? totals.open : '—'}
           to={routsNameMain.work.tasks}
         />
         <CountTile
           icon={<Timer size={18} />}
           label="Atrasadas"
-          value={totals ? totals.overdue : '…'}
+          value={totals ? totals.overdue : '—'}
           tone={totals && totals.overdue > 0 ? 'danger' : 'neutral'}
           to={routsNameMain.work.tasks}
         />

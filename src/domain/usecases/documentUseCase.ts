@@ -3,7 +3,10 @@ import { BaseUseCase } from './BaseUseCase'
 import type { DocumentEntity } from '@/core/entities/Document'
 import { isFromDeletedAccount } from '@/core/entities/Document'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
-import type { FieldPath } from '@/core/interfaces/IBaseRepository'
+import type {
+  AggregateQuery,
+  FieldPath
+} from '@/core/interfaces/IBaseRepository'
 import type { DocumentDecisionResult } from '@/core/interfaces/IAdminDriverRepository'
 
 /**
@@ -35,6 +38,11 @@ export class DocumentUseCase extends BaseUseCase {
 
   private get repository() {
     return ApiRepository.documents
+  }
+
+  /** Server count; unlike the page reads it does not hide deleted accounts. */
+  executeCount(q?: AggregateQuery<DocumentEntity>): Promise<number> {
+    return this.run('count', () => this.repository.count(q))
   }
 
   executeGetById(id: string): Promise<DocumentEntity | null> {

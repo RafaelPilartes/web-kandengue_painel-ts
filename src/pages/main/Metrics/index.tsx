@@ -36,12 +36,15 @@ import { RIDE_STATUSES } from "@/constants/rideStatus";
 import {
   byMonth,
   latestComputedAt,
-  luandaClock,
+  summaryGapWarning,
+  summaryGaps,
+  updatedAtLabel,
   sumDays,
   sumMap,
   topDrivers as rankTopDrivers,
 } from "@/utils/dailyMetrics";
 import { monthSeries } from "@/utils/dailyCharts";
+import { SummaryStatus } from "@/components/ui/summary-state";
 import { getRideStatusLabel, getRideTypeLabel } from "@/utils/gettersLabels";
 import { MapContainer, Marker, Popup, TileLayer } from "react-leaflet";
 import { customPickupIcon } from "@/data/customPickupIcon";
@@ -101,10 +104,12 @@ export function MetricsPage() {
     };
   }, [selectedDateStart, selectedDateEnd, today]);
 
-  const { docs, isLoading: isLoadingSummaries } = useDailyMetrics(
-    fromDay,
-    toDay,
-  );
+  const summaries = useDailyMetrics(fromDay, toDay);
+  const { docs, isLoading: isLoadingSummaries } = summaries;
+  // Until the summaries are real, every figure derived from them is a dash:
+  // a total that failed or is still loading must not read as 0.
+  const notReady = isLoadingSummaries || summaries.isError;
+  const dash = <T,>(value: T): T | string => (notReady ? "—" : value);
   const computedAt = latestComputedAt(docs);
 
   // The pickup map reads rides, capped; everything else is a summary.
@@ -203,7 +208,7 @@ export function MetricsPage() {
         labels: revenueSeries.labels,
         datasets: [
           {
-            label: "Receita (Kz)",
+            label: "Total pago pelos clientes (Kz)",
             data: revenueSeries.values,
             backgroundColor: "rgba(37,99,235,0.6)",
             borderWidth: 1,
@@ -301,37 +306,41 @@ export function MetricsPage() {
       </div>
 
       <div className="-mt-3 flex flex-col gap-1 text-xs text-gray-500 dark:text-gray-400">
-        <p>
-          {isLoadingSummaries
-            ? "A carregar resumos…"
-            : computedAt
-              ? `Dados actualizados às ${luandaClock(computedAt)}`
-              : "Resumos ainda por calcular neste intervalo."}
-        </p>
+        <SummaryStatus
+          isLoading={isLoadingSummaries}
+          isError={summaries.isError}
+          onRetry={() => void summaries.refetch()}
+          updated={
+            computedAt
+              ? updatedAtLabel(computedAt)
+              : "Resumos ainda por calcular neste intervalo."
+          }
+          gapWarning={summaryGapWarning(summaryGaps(docs, fromDay, toDay))}
+        />
         {clamped && <p>O intervalo foi reduzido aos últimos 400 dias.</p>}
         {(status !== "all" || type !== "all") && (
           <p>
             O estado escolhe a série de corridas; o tipo escolhe as corridas
-            concluídas e a receita. Tarifas e repasses são sempre do total.
+            concluídas e o total pago pelos clientes. Tarifas e repasses são sempre do total.
           </p>
         )}
       </div>
 
       {/* Principais Métricas - Soft Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <StatCard label="Total Corridas" value={metrics.totalRides} />
+        <StatCard label="Total Corridas" value={dash(metrics.totalRides)} />
         <StatCard
-          label="Receita Total"
-          value={formatKwanza(metrics.totalRevenue)}
+          label="Total pago pelos clientes"
+          value={dash(formatKwanza(metrics.totalRevenue))}
           highlight
         />
         <StatCard
           label="Ticket Médio"
-          value={formatKwanza(metrics.avgTicket)}
+          value={dash(formatKwanza(metrics.avgTicket))}
         />
         <StatCard
           label="Distância Média"
-          value={`${metrics.avgDistance.toFixed(2)} km`}
+          value={dash(`${metrics.avgDistance.toFixed(2)} km`)}
         />
       </div>
 
@@ -351,31 +360,31 @@ export function MetricsPage() {
             <li className="flex justify-between items-center">
               <span>Base</span>
               <span className="font-semibold text-gray-900 dark:text-gray-100">
-                {formatMoney(metrics.breakdownTotals.base)}
+                {dash(formatMoney(metrics.breakdownTotals.base))}
               </span>
             </li>
             <li className="flex justify-between items-center">
               <span>Distância</span>
               <span className="font-semibold text-gray-900 dark:text-gray-100">
-                {formatMoney(metrics.breakdownTotals.distance)}
+                {dash(formatMoney(metrics.breakdownTotals.distance))}
               </span>
             </li>
             <li className="flex justify-between items-center">
               <span>Espera</span>
               <span className="font-semibold text-gray-900 dark:text-gray-100">
-                {formatMoney(metrics.breakdownTotals.wait)}
+                {dash(formatMoney(metrics.breakdownTotals.wait))}
               </span>
             </li>
             <li className="flex justify-between items-center">
               <span>Seguro</span>
               <span className="font-semibold text-gray-900 dark:text-gray-100">
-                {formatMoney(metrics.breakdownTotals.insurance)}
+                {dash(formatMoney(metrics.breakdownTotals.insurance))}
               </span>
             </li>
             <li className="flex justify-between items-center pt-2 border-t border-gray-100 dark:border-gray-700">
               <span className="text-red-500 font-medium">Descontos</span>
               <span className="font-bold text-red-500">
-                - {formatMoney(metrics.breakdownTotals.discount)}
+                {notReady ? "—" : `- ${formatMoney(metrics.breakdownTotals.discount)}`}
               </span>
             </li>
           </ul>
@@ -395,19 +404,19 @@ export function MetricsPage() {
             <li className="flex justify-between items-center">
               <span>Motoristas</span>
               <span className="font-semibold text-gray-900 dark:text-gray-100">
-                {formatMoney(metrics.payoutsTotals.driver)}
+                {dash(formatMoney(metrics.payoutsTotals.driver))}
               </span>
             </li>
             <li className="flex justify-between items-center">
               <span>Empresa</span>
               <span className="font-semibold text-gray-900 dark:text-gray-100">
-                {formatMoney(metrics.payoutsTotals.company)}
+                {dash(formatMoney(metrics.payoutsTotals.company))}
               </span>
             </li>
             <li className="flex justify-between items-center">
               <span>Fundo Pensão</span>
               <span className="font-semibold text-gray-900 dark:text-gray-100">
-                {formatMoney(metrics.payoutsTotals.pension)}
+                {dash(formatMoney(metrics.payoutsTotals.pension))}
               </span>
             </li>
           </ul>
@@ -432,7 +441,7 @@ export function MetricsPage() {
                 </span>
               </div>
               <span className="text-lg font-bold text-green-900 dark:text-green-100">
-                {metrics.completed}
+                {dash(metrics.completed)}
               </span>
             </li>
             <li className="flex items-center justify-between p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-800/30">
@@ -443,14 +452,15 @@ export function MetricsPage() {
                 </span>
               </div>
               <span className="text-lg font-bold text-red-900 dark:text-red-100">
-                {metrics.canceled}
+                {dash(metrics.canceled)}
               </span>
             </li>
           </ul>
         </div>
       </div>
 
-      {/* Charts part 1 */}
+      {/* Charts part 1 — drawn from the summaries, so not while they are missing */}
+      {!summaries.isError && (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* rides By Month Data */}
         <div className="p-6 rounded-2xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shadow-sm">
@@ -469,7 +479,7 @@ export function MetricsPage() {
         {/* revenue By Month Data */}
         <div className="p-6 rounded-2xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shadow-sm">
           <h4 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-6">
-            Receita por Mês
+            Total pago pelos clientes por mês
           </h4>
           <Bar
             data={revenueByMonthData}
@@ -481,7 +491,10 @@ export function MetricsPage() {
         </div>
       </div>
 
+      )}
+
       {/* Charts part 2 */}
+      {!summaries.isError && (
       <div className="w-full grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* rides By Status */}
         <div className="col-span-1 p-6 rounded-2xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shadow-sm">
@@ -538,6 +551,8 @@ export function MetricsPage() {
         </div>
       </div>
 
+      )}
+
       {/* Top Drivers & Map */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Top Drivers */}
@@ -546,9 +561,13 @@ export function MetricsPage() {
             <Crown size={18} className="text-yellow-500" /> Top Motoristas
           </h4>
           <p className="-mt-4 mb-4 text-xs text-gray-500 dark:text-gray-400">
-            Por receita, só dias já fechados.
+            Pelo total pago pelos clientes, só dias já fechados.
           </p>
-          {topDrivers.length === 0 ? (
+          {summaries.isError ? (
+            <div className="text-sm text-gray-500">
+              Não foi possível ler os resumos.
+            </div>
+          ) : topDrivers.length === 0 ? (
             <div className="text-sm text-gray-500">Sem dados</div>
           ) : (
             <div className="flex flex-col gap-2">

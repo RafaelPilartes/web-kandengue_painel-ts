@@ -24,7 +24,7 @@ import {
 } from '@/viewModels/FinanceViewModel'
 import { formatAmount, formatKwanza } from '@/utils/number'
 import { formatDateTimeFromFirestore } from '@/utils/date'
-import { luandaClock } from '@/utils/dailyMetrics'
+import { updatedAtLabel } from '@/utils/dailyMetrics'
 import { EXPORT_ROW_CAP } from '@/utils/rangeExport'
 import {
   getWalletTopupMethodTypeLabel,
@@ -148,6 +148,12 @@ export function FinancePage() {
               Os passageiros não têm carregamentos.
             </p>
           )}
+          {tab === 'topups' && (
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Lista os pedidos pela data do pedido; o cartão soma o valor creditado pela data
+              do crédito.
+            </p>
+          )}
         </div>
 
         {!valid ? (
@@ -257,11 +263,16 @@ function Cards({
           }
         />
       </div>
+      {query.gapWarning && (
+        <p role="status" className="text-xs font-medium text-amber-700 dark:text-amber-400">
+          {query.gapWarning}
+        </p>
+      )}
       <p className="text-xs text-gray-500 dark:text-gray-400">
         {person
           ? 'Totais calculados agora, directamente das corridas desta pessoa.'
           : query.computedAt
-            ? `Dados actualizados às ${luandaClock(query.computedAt)}`
+            ? updatedAtLabel(query.computedAt)
             : 'Ainda não há resumos calculados para este intervalo.'}
       </p>
     </div>
