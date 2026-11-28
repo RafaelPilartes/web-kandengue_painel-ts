@@ -8,22 +8,27 @@ import { Spinner } from 'phosphor-react'
 import TableRow from '@/components/table/TableRowAdmin'
 import { Breadcrumbs } from '@/components/Breadcrumbs'
 import ExportToExcel from '@/components/ExportToExcel'
-import { Pagination } from '@/components/Pagination'
+import { ListFooter } from '@/components/ListFooter'
 import { InputWithButton } from '@/components/input/InputWithButton'
-import { SelectCustom } from '@/components/selects/SelectCustom'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
 import { ModalCreateAdmin } from './components/ModalCreate'
 import { ModalEditAdmin } from './components/ModalEdit'
 
 // Data
 import { routsNameMain } from '@/constants/routsName'
-import { rowPerPageOptions } from '@/data/selectOption'
 
 // Interfaces
 import type { AdminInterface } from '@/interfaces/IAdmin'
 
 // ViewModel
-import { useAdminsViewModel } from '@/viewModels/AdminViewModel'
+import {
+  useAdminsActions,
+  useAdminsList,
+  useAdminCount,
+  useAdminSearch
+} from '@/viewModels/AdminViewModel'
+import { useSearchTerm } from '@/hooks/useSearchTerm'
+import { toAdminExportRows } from '@/utils/exportRows'
 import type { AdminEntity } from '@/core/entities/Admin'
 import {
   useAdminDirectory,
@@ -34,21 +39,18 @@ export function AdminPage() {
   const navigate = useNavigate()
 
   // Filtros
-  const [termForSearch, setTermForSearch] = useState<string>('')
+  const search = useSearchTerm()
   // filters?: Partial<AdminEntity>
   const [filters, setFilters] = useState<Partial<AdminEntity>>()
 
-  // Paginação
-  const [currentPage, setCurrentPage] = useState(0) // página atual (0-based)
-  const [docsPerPage, setDocsPerPage] = useState(8) // limite por página
+  const { deleteAdmin } = useAdminsActions()
+  const list = useAdminsList({ filters, searchTerm: search.debounced })
+  const { data: count } = useAdminCount(filters)
+  const found = useAdminSearch(search.active ? search.debounced : '', filters)
 
-  const { admins, pagination, isLoadingAdmins, deleteAdmin, dataToExport } =
-    useAdminsViewModel(
-      docsPerPage,
-      currentPage * docsPerPage,
-      termForSearch,
-      filters
-    )
+  const admins = search.active ? (found.data ?? []) : list.items
+  const isLoadingAdmins = search.active ? found.isLoading : list.isLoading
+  const dataToExport = useMemo(() => toAdminExportRows(admins), [admins])
 
   // Department and level live outside the lib 3.1 entity; read them from the API.
   const { byId: accessById } = useAdminDirectory()
@@ -91,13 +93,6 @@ export function AdminPage() {
         role: valueSelected as AdminEntity['role']
       }))
     }
-    setCurrentPage(0) // sempre resetar para página inicial ao filtrar
-  }
-
-  // Change rows per page
-  const handleSelectChange = (value: number) => {
-    const rowsPerPage = value === -1 ? 8 : value
-    setDocsPerPage(rowsPerPage)
   }
 
   // Abrir modal de edição
@@ -194,10 +189,11 @@ export function AdminPage() {
 
         <div className="w-full max-w-sm">
           <InputWithButton
-            onChange={e => setTermForSearch(e.target.value)}
-            placeholder="Pesquisar email..."
+            onChange={e => search.setTerm(e.target.value)}
+            // Prefix search: matches the start of the name, phone, email or the exact ID.
+            placeholder="Pesquisar por nome, telefone, email ou ID"
             icon={<IoSearchSharp size={20} />}
-            onButtonClick={() => setCurrentPage(0)} // resetar página ao buscar
+            onButtonClick={() => undefined} // the search runs as you type
           />
         </div>
       </div>
@@ -245,42 +241,14 @@ export function AdminPage() {
             </tbody>
           </table>
 
-          {/* Footer da tabela */}
-          <div className="pt-4 flex flex-row max-w-s-960:flex-col justify-between items-center max-w-s-960:items-start gap-1 max-w-s-960:gap-3">
-            <p className="text-xs flex flex-row gap-1 whitespace-nowrap">
-              Mostrando
-              <strong>
-                {admins?.length ? currentPage * docsPerPage + 1 : 0}
-              </strong>
-              a
-              <strong>
-                {currentPage * docsPerPage + (admins?.length ?? 0)}
-              </strong>
-              de
-              <strong>{pagination?.count ?? 0}</strong> {namePageLowercase}
-            </p>
-
-            <div className="flex flex-row justify-center items-center gap-4 mb-3 max-w-s-640:flex-wrap">
-              <div className="flex flex-row max-w-s-640:w-full max-w-s-640:flex-col justify-center items-center gap-4 mb-3 max-w-s-640:flex-wrap">
-                <span className="">Registos por página: </span>
-
-                <span className="max-w-24">
-                  <SelectCustom
-                    options={rowPerPageOptions}
-                    selectedValue={docsPerPage}
-                    onChange={value => handleSelectChange(Number(value))}
-                    padding="2"
-                  />
-                </span>
-              </div>
-              <Pagination
-                currentPage={currentPage}
-                totalDocs={pagination?.count ?? 0}
-                docsPerPage={docsPerPage}
-                onPageChange={setCurrentPage}
-              />
-            </div>
-          </div>
+          <ListFooter
+            count={count}
+            searching={search.active}
+            searchResults={admins.length}
+            hasMore={!!list.hasNextPage}
+            loadingMore={list.isFetchingNextPage}
+            onLoadMore={() => list.fetchNextPage()}
+          />
         </div>
       </div>
 

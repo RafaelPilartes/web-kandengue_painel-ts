@@ -3,7 +3,11 @@ import { BaseUseCase } from './BaseUseCase'
 import { AppError } from '@/domain/errors/AppError'
 import type { DriverEntity } from '@/core/entities/Driver'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
-import type { FieldPath } from '@/core/interfaces/IBaseRepository'
+import type {
+  AggregateQuery,
+  FieldPath,
+  QueryOptions
+} from '@/core/interfaces/IBaseRepository'
 import type { ServiceResult,
   DriverStatusResult,
   SettableDriverStatus
@@ -35,6 +39,24 @@ export class DriverUseCase extends BaseUseCase {
         after
       })
     })
+  }
+
+  /** One cursor page, straight from the repository (no offset shim). */
+  executeGetPage(
+    options: QueryOptions<DriverEntity>
+  ): Promise<ListResponseType<DriverEntity[]>> {
+    return this.run('getPage', () => this.repository.getAll(options))
+  }
+
+  executeCount(q?: AggregateQuery<DriverEntity>): Promise<number> {
+    return this.run('count', () => this.repository.count(q))
+  }
+
+  executeSearch(
+    term: string,
+    opts?: { filters?: Partial<DriverEntity>; limit?: number }
+  ): Promise<DriverEntity[]> {
+    return this.run('search', () => this.repository.search(term, opts))
   }
 
   executeGetById(id: string): Promise<DriverEntity | null> {

@@ -1,5 +1,7 @@
 // viewModels/UserViewModel.ts
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useCursorList } from '@/hooks/useCursorList'
+import { SEARCH_MIN_LENGTH } from '@rafaelpilartes/kandengue-shared/functions'
 import { userUseCase } from '@/domain/usecases/userUseCase'
 import { UserEntity } from '@/core/entities/User'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
@@ -212,4 +214,59 @@ export function useUsersViewModel(
     refresh: refetch,
     dataToExport
   }
+}
+
+const USERS_PAGE_SIZE = 20
+
+/**
+ * Cursor-paginated list of users, newest first. `searchTerm` is the debounced
+ * term: while a search is active the list is not read (the search hook is).
+ */
+export function useUsersList({
+  filters,
+  searchTerm = '',
+  orderBy = 'created_at',
+  enabled = true
+}: {
+  filters?: Partial<UserEntity>
+  searchTerm?: string
+  orderBy?: keyof UserEntity
+  enabled?: boolean
+} = {}) {
+  const searching = searchTerm.trim().length >= SEARCH_MIN_LENGTH
+  return useCursorList<UserEntity>({
+    queryKey: [firebaseCollections.users.root, 'list', filters, orderBy],
+    fetchPage: after =>
+      userUseCase.executeGetPage({
+        filters,
+        orderBy,
+        orderDirection: 'desc',
+        limit: USERS_PAGE_SIZE,
+        after
+      }),
+    enabled: enabled && !searching
+  })
+}
+
+/** Total of users matching the equality filters (one aggregate read). */
+export function useUserCount(filters?: Partial<UserEntity>) {
+  return useQuery({
+    queryKey: [firebaseCollections.users.root, 'count', filters],
+    queryFn: () => userUseCase.executeCount({ filters }),
+    staleTime: 1000 * 60
+  })
+}
+
+/**
+ * Top 10 matches by exact id or prefix of name/phone/email. The caller passes
+ * the debounced term. Limitation: matching is by prefix, so a term that is the
+ * start of the first name (or of the phone/email) finds it, a later word does not.
+ */
+export function useUserSearch(term: string, filters?: Partial<UserEntity>) {
+  return useQuery({
+    queryKey: [firebaseCollections.users.root, 'search', term, filters],
+    queryFn: () => userUseCase.executeSearch(term, { filters, limit: 10 }),
+    enabled: term.trim().length >= SEARCH_MIN_LENGTH,
+    staleTime: 30_000
+  })
 }

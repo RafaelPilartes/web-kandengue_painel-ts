@@ -3,7 +3,11 @@ import { BaseUseCase } from './BaseUseCase'
 import { AppError } from '@/domain/errors/AppError'
 import type { ApplicationEntity } from '@/core/entities/Application'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
-import type { FieldPath } from '@/core/interfaces/IBaseRepository'
+import type {
+  AggregateQuery,
+  FieldPath,
+  QueryOptions
+} from '@/core/interfaces/IBaseRepository'
 
 // Defaults do DAO antigo — preservados aqui para o motor novo (que usa 50).
 const LEGACY_PAGE_SIZE = 500
@@ -30,6 +34,24 @@ export class ApplicationUseCase extends BaseUseCase {
         after
       })
     })
+  }
+
+  /** One cursor page, straight from the repository (no offset shim). */
+  executeGetPage(
+    options: QueryOptions<ApplicationEntity>
+  ): Promise<ListResponseType<ApplicationEntity[]>> {
+    return this.run('getPage', () => this.repository.getAll(options))
+  }
+
+  executeCount(q?: AggregateQuery<ApplicationEntity>): Promise<number> {
+    return this.run('count', () => this.repository.count(q))
+  }
+
+  executeSearch(
+    term: string,
+    opts?: { filters?: Partial<ApplicationEntity>; limit?: number }
+  ): Promise<ApplicationEntity[]> {
+    return this.run('search', () => this.repository.search(term, opts))
   }
 
   executeGetById(id: string): Promise<ApplicationEntity | null> {
