@@ -78,6 +78,18 @@ describe('BaseFirebaseDAO — leitura', () => {
     expect(res.data.map(v => v.id)).toEqual(['veh-b', 'veh-c', 'veh-a'])
   })
 
+  it('getAll ordered by __name__ keeps documents that have no created_at', async () => {
+    await seed('veh-a', { plate: 'AAA', created_at: ts('2026-01-01') })
+    await seed('veh-b', { plate: 'BBB' }) // no created_at: the default order hides it
+    await seed('veh-c', { plate: 'CCC', created_at: ts('2026-03-01') })
+
+    const byDefault = await dao.getAll()
+    expect(byDefault.data.map(v => v.id)).not.toContain('veh-b')
+
+    const byId = await dao.getAll({ orderBy: '__name__', orderDirection: 'asc' })
+    expect(byId.data.map(v => v.id)).toEqual(['veh-a', 'veh-b', 'veh-c'])
+  })
+
   it('getAll respeita orderBy e orderDirection', async () => {
     await seed('veh-a', { plate: 'AAA', created_at: ts('2026-01-01') })
     await seed('veh-b', { plate: 'BBB', created_at: ts('2026-06-01') })

@@ -40,8 +40,12 @@ export interface QueryOptions<T> {
   limit?: number
   /** Cursor: ID do último documento da página anterior. */
   after?: string | null
-  /** Campo de ordenação. Omisso: `created_at`. */
-  orderBy?: keyof T
+  /**
+   * Campo de ordenação. Omisso: `created_at`. `'__name__'` ordena pelo ID do
+   * documento, que existe sempre: nenhum documento fica de fora por lhe faltar
+   * um campo.
+   */
+  orderBy?: keyof T | '__name__'
   /** Ignorado quando `searchTerm` está presente: o range de prefixo obriga o
    *  primeiro `orderBy` a ser no `searchField`, em ascendente. */
   orderDirection?: 'asc' | 'desc'
