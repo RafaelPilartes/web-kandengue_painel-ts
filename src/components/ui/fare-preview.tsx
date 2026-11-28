@@ -142,6 +142,7 @@ export function FarePreview({
   onBandChange,
   result,
   previousTotal,
+  previousInactive = false,
   hasErrors,
   inactive,
   surchargeCapPercent,
@@ -157,6 +158,8 @@ export function FarePreview({
   result: SimulationResult
   /** The saved profile's total for the same ride; `null` for a new profile. */
   previousTotal: number | null
+  /** The saved profile is off: there was no price to compare with. */
+  previousInactive?: boolean
   /** The form has validation errors, so there is no figure to show. */
   hasErrors: boolean
   /** The profile is off: the figure is what it WOULD cost. */
@@ -238,6 +241,13 @@ export function FarePreview({
             </div>
           </>
         )
+      )}
+
+      {previousInactive && (
+        <p className="text-sm text-gray-600 dark:text-gray-300">
+          Antes desta edição:{' '}
+          <strong className="text-dark dark:text-light">Sem serviço</strong>
+        </p>
       )}
 
       {previousTotal !== null && (

@@ -20,7 +20,7 @@ export function ReferralSettings() {
   const handleSave = async () => {
     const parsed = Number(value)
     if (value.trim() === '' || Number.isNaN(parsed) || parsed < 0) {
-      showToast('error', 'Indique um valor igual ou superior a 0 Kz.')
+      showToast('error', 'Indique o valor mínimo para o saque, em Kz (0 ou mais). Um campo vazio não se grava.')
       return
     }
     try {
@@ -49,7 +49,7 @@ export function ReferralSettings() {
             hint="Abaixo deste valor o pedido de saque é recusado."
           />
         </div>
-        <LastChange at={settings?.updated_at} />
+        <LastChange at={settings?.updated_at} by={settings?.updated_by} />
         <div className="flex justify-end">
           <Button
             icon={<Save size={16} aria-hidden="true" />}

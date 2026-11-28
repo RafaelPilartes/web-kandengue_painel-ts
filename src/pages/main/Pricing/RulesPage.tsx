@@ -163,13 +163,14 @@ export function PricingRulesPage() {
                   <Link
                     to={`${routsNameMain.pricing.ruleEditStr}${rule.id}`}
                     aria-label={`Editar ${rule.name}`}
-                    className="rounded p-2 text-gray-500 hover:text-primary-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-200"
+                    className="rounded p-2 text-gray-500 hover:text-primary-300 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-200"
                   >
                     <Pencil size={16} aria-hidden="true" />
                   </Link>
                   <button
                     type="button"
                     aria-label={`Apagar ${rule.name}`}
+                    disabled={deleteRule.isPending}
                     onClick={() => void handleDelete(rule)}
                     className="rounded p-2 text-gray-500 hover:text-primary-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-200"
                   >

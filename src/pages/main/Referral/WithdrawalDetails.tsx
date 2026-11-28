@@ -10,7 +10,7 @@ import { formatDateTimePtAo } from '@/utils/formatDateTime'
 import { showToast } from '@/utils/toasts'
 import { useConfirm } from '@/hooks/useConfirm'
 import { CopyIdButton } from '@/components/CopyIdButton'
-import { UserOrDriverName } from '@/components/UserOrDriverName'
+import { PersonName } from '@/components/ui/entity-name'
 import { DetailPage } from '@/components/ui/detail-page'
 import { Section } from '@/components/ui/panel'
 import { Button } from '@/components/ui/button'
@@ -193,7 +193,7 @@ export function WithdrawalDetailsPage() {
                   {withdrawal.payment_details.account_holder}
                 </Item>
                 <Item label="Utilizador">
-                  <UserOrDriverName id={withdrawal.user_id} />
+                  <PersonName collections={['users', 'drivers']} id={withdrawal.user_id} showId />
                 </Item>
               </dl>
             </Section>

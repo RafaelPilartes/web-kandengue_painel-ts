@@ -1,5 +1,7 @@
-/** "Última alteração a 12/03/2026, 14:05" — the author is an id, so it is not shown. */
-export function LastChange({ at }: { at?: unknown }) {
+import { PersonName } from '@/components/ui/entity-name'
+
+/** "Última alteração a 12/03/2026, 14:05 por Ana" — the author is resolved to a name (admins), never shown as an id. */
+export function LastChange({ at, by }: { at?: unknown; by?: string | null }) {
   if (!at) return null
   const date =
     typeof (at as { toDate?: unknown }).toDate === 'function'
@@ -10,6 +12,15 @@ export function LastChange({ at }: { at?: unknown }) {
     <p className="text-xs text-gray-500 dark:text-gray-400">
       Última alteração a{' '}
       {date.toLocaleString('pt-AO', { dateStyle: 'short', timeStyle: 'short' })}
+      {by &&
+        (by === 'system' ? (
+          ' pelo sistema'
+        ) : (
+          <>
+            {' '}
+            por <PersonName collection="admins" id={by} />
+          </>
+        ))}
     </p>
   )
 }

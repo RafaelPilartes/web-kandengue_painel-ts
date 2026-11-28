@@ -85,7 +85,8 @@ const ENUMS: Partial<Record<StatusDomain, Record<string, true>>> = {
     applications: true, rides: true, realtime: true, wallet: true,
     topup_requests: true, missions: true, notifications: true, metrics: true,
     settings: true, documents: true, vehicles: true, transactions: true,
-    promotions: true, withdrawals: true, pricing: true, system: true
+    promotions: true, withdrawals: true, pricing: true, departments: true, work: true,
+    system: true
   } satisfies Record<AuditModule, true>,
   auditSeverity: { info: true, warning: true, critical: true } satisfies Record<
     AuditSeverity,

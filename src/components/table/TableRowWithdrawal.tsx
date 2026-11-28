@@ -2,7 +2,7 @@ import { Eye } from 'lucide-react'
 import type { WithdrawalRequestEntity } from '@/core/entities/Promotion'
 import { ActionsMenu } from '@/components/ActionsMenu'
 import { StatusBadge } from '@/components/ui/status-badge'
-import { UserOrDriverName } from '@/components/UserOrDriverName'
+import { PersonName } from '@/components/ui/entity-name'
 import { formatKwanza } from '@/utils/number'
 import { formatDateTimePtAo } from '@/utils/formatDateTime'
 
@@ -15,7 +15,7 @@ export function TableRowWithdrawal({ rowItem, onView }: TableRowWithdrawalProps)
   return (
     <tr className="transition-colors">
       <td className="px-3 py-3 font-semibold text-dark dark:text-light">
-        <UserOrDriverName id={rowItem.user_id} />
+        <PersonName collections={['users', 'drivers']} id={rowItem.user_id} />
       </td>
       <td className="px-3 py-3 whitespace-nowrap font-semibold">
         {formatKwanza(rowItem.total_amount)}

@@ -64,6 +64,11 @@ const ALLOW = {
       // failure is already reported once, with its URL, under `request`.
       match: /^Failed to load resource/,
       reason: 'duplicate of the `request` failure (the browser console only prints the status)'
+    },
+    {
+      // The panel's client-side audit writes (AuditService) hit `auditLogs`, which only the API may write.
+      match: /\[AuditService\] Failed to write audit log/,
+      reason: 'pre-existing: firestore.rules only lets the API write auditLogs (since 2026-09-17); the panel\'s client-side audit writes are denied — reported to Rafael, not changed in the UI phase'
     }
   ],
   request: [
@@ -553,6 +558,11 @@ const steps = {
     if (await btn.isDisabled().catch(() => false)) return
     await btn.click({ timeout: 5000 })
     await page.waitForTimeout(700)
+    // The browser's own bubble is a refusal too: a form that is still invalid
+    // after the click, with no navigation, was blocked before any request.
+    const nativeRefused = await page.evaluate(() =>
+      [...document.querySelectorAll('form')].some(f => !f.noValidate && !f.checkValidity()))
+    if (nativeRefused && page.url() === url && (!wasOpen || (await dialogOpen(page)))) return
     const toast = await toastState(page)
     if (toast.ok.length) throw new Error(`invalid submit WENT THROUGH (success toast "${toast.ok[0].slice(0, 80)}")`)
     const after = await errorEvidence(page)
@@ -572,6 +582,12 @@ const steps = {
     const btn = await find(scope, s.submit, ['button', 'link', 'text'])
     acceptNativeDialogs = true
     await btn.click({ timeout: 5000 })
+    if (s.confirm) {
+      // A ConfirmModal asks first; confirm it with the button it names.
+      await page.locator('[role=dialog]').first().waitFor({ timeout: 6000 })
+      const ok = await find(dialogLoc(page), s.confirm, ['button'])
+      await ok.click({ timeout: 5000 })
+    }
     const deadline = Date.now() + 15000
     for (;;) {
       await page.waitForTimeout(400)

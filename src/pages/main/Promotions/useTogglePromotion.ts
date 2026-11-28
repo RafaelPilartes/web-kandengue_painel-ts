@@ -11,9 +11,9 @@ export function useTogglePromotion() {
   const confirm = useConfirm()
   const { toggleActive } = usePromotionsActions()
 
-  return async function togglePromotion(
-    p: Pick<PromotionEntity, 'code' | 'active'>
-  ) {
+  async function togglePromotion(p: Pick<PromotionEntity, 'code' | 'active'>) {
+    // A second confirmation while the first call runs would double the toast.
+    if (toggleActive.isPending) return
     const deactivating = p.active
     const confirmed = await confirm(
       deactivating
@@ -49,4 +49,8 @@ export function useTogglePromotion() {
       )
     }
   }
+
+  return Object.assign(togglePromotion, {
+    isPending: toggleActive.isPending
+  })
 }

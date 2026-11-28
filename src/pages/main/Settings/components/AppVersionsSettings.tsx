@@ -210,7 +210,7 @@ export function AppVersionsSettings() {
 
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <LastChange at={appVersions?.updated_at} />
+          <LastChange at={appVersions?.updated_at} by={appVersions?.updated_by} />
           {alterado && erros.length === 0 && (
             <span className="text-xs text-gray-500 dark:text-gray-400">
               {minimosQueSobem.length > 0

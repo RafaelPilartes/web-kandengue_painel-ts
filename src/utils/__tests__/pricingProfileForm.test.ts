@@ -166,6 +166,12 @@ describe('buildRideEffects', () => {
     expect(effects.every(e => e.before === null && e.after !== null)).toBe(true)
   })
 
+  it('has no "before" when the saved profile is inactive (nobody could buy it)', () => {
+    const effects = buildRideEffects({ ...saved, active: false }, saved)
+    expect(effects.every(e => e.before === null && e.after !== null)).toBe(true)
+    expect(effects.every(e => e.percent === null && !e.big)).toBe(true)
+  })
+
   it('puts the night ride in the second band', () => {
     const [short, , long] = buildRideEffects(saved, saved)
     // 2 km by day: 750 + 400 = 1 150, + 5 % insurance; 10 km by night: 1 000 + 2 500.

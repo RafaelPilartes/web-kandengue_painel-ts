@@ -247,6 +247,8 @@ export const STATUS: Record<StatusDomain, StatusMap> = {
     promotions: { label: 'Promoções', tone: 'neutral' },
     withdrawals: { label: 'Saques', tone: 'neutral' },
     pricing: { label: 'Preços', tone: 'neutral' },
+    departments: { label: 'Departamentos', tone: 'neutral' },
+    work: { label: 'Trabalho', tone: 'neutral' },
     system: { label: 'Sistema', tone: 'neutral' }
   } satisfies Record<AuditModule, StatusEntry>),
 

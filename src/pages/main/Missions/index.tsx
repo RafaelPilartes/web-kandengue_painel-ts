@@ -19,6 +19,7 @@ import { MissionCard } from '@/components/missions/MissionCard'
 import { Plus } from 'lucide-react'
 import { Spinner } from 'phosphor-react'
 import { MissionEntity } from '@/core/entities/Mission'
+import { useToggleMission } from './useToggleMission'
 import { showToast } from '@/utils/toasts'
 import { deleteField } from 'firebase/firestore'
 import type { RideType } from '@rafaelpilartes/kandengue-shared/enums'
@@ -32,6 +33,7 @@ export function MissionsPage() {
   const { createMission, updateMission, deleteMission } =
     useMissionsActions()
   const confirm = useConfirm()
+  const { toggleMission, togglingId } = useToggleMission()
   const list = useMissionsList()
   const { data: count } = useMissionsCount()
   const missions = list.items
@@ -139,18 +141,6 @@ export function MissionsPage() {
     }
   }
 
-  const handleToggleStatus = async (mission: MissionEntity) => {
-    try {
-      await updateMission.mutateAsync({ 
-        id: mission.id, 
-        mission: { is_active: !mission.is_active } 
-      })
-      showToast('success', mission.is_active ? 'Missão desactivada.' : 'Missão activada.')
-    } catch (error) {
-      showToast('error', 'Não foi possível alterar o estado da missão. Tente de novo.')
-    }
-  }
-
   const handleDelete = async (id: string) => {
     const mission = missions.find(m => m.id === id)
     const confirmed = await confirm({
@@ -223,7 +213,8 @@ export function MissionsPage() {
               mission={mission}
               isAdmin={true}
               onEdit={handleOpenModal}
-              onToggle={handleToggleStatus}
+              onToggle={toggleMission}
+              toggling={togglingId === mission.id}
               onDelete={handleDelete}
             />
           ))}

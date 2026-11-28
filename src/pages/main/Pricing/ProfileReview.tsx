@@ -29,7 +29,8 @@ export function ProfileReview({
   rows,
   effects,
   bigChange,
-  needsReviewActivation
+  needsReviewActivation,
+  needsReview = false
 }: {
   serviceName: string
   isNew: boolean
@@ -39,6 +40,8 @@ export function ProfileReview({
   bigChange: boolean
   /** The profile carries unreviewed prices and is being turned on. */
   needsReviewActivation: boolean
+  /** The saved profile carries the "prices to review" mark. */
+  needsReview?: boolean
 }) {
   return (
     <div className="flex flex-col gap-5 text-sm text-gray-700 dark:text-gray-200">
@@ -103,6 +106,11 @@ export function ProfileReview({
             ))}
           </ul>
         </div>
+      ) : needsReview ? (
+        <p>
+          Sem alterações de preço: grava a confirmação e tira a marca «Preços
+          por rever».
+        </p>
       ) : null}
 
       <div className="flex flex-col gap-2">
@@ -128,7 +136,7 @@ export function ProfileReview({
                   <td className="px-3 py-2">{effect.label}</td>
                   {!isNew && (
                     <td className="px-3 py-2 text-right tabular-nums text-gray-500 dark:text-gray-400">
-                      {effect.before === null ? '—' : formatKwanza(effect.before)}
+                      {effect.before === null ? 'Sem serviço' : formatKwanza(effect.before)}
                     </td>
                   )}
                   <td className="px-3 py-2 text-right tabular-nums">

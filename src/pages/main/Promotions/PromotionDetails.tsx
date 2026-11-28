@@ -15,7 +15,6 @@ import { formatKwanza, formatAmount } from '@/utils/number'
 import { formatDateTimePtAo } from '@/utils/formatDateTime'
 import { LoadMore } from '@/components/LoadMore'
 import { CopyIdButton } from '@/components/CopyIdButton'
-import { UserOrDriverName } from '@/components/UserOrDriverName'
 import { DetailPage } from '@/components/ui/detail-page'
 import { Section } from '@/components/ui/panel'
 import { StatCard } from '@/components/ui/stat-card'
@@ -109,6 +108,8 @@ export function PromotionDetailsPage() {
               variant={promotion.active ? 'danger' : 'secondary'}
               icon={<Power size={16} aria-hidden="true" />}
               onClick={() => void togglePromotion(promotion)}
+              loading={togglePromotion.isPending}
+              disabled={togglePromotion.isPending}
             >
               {promotion.active ? 'Desactivar promoção' : 'Activar promoção'}
             </Button>
@@ -206,7 +207,8 @@ export function PromotionDetailsPage() {
                         Dono da referência
                       </dt>
                       <dd className="font-semibold text-dark dark:text-light">
-                        <UserOrDriverName
+                        <PersonName
+                          collections={['users', 'drivers']}
                           id={promotion.referral.owner_user_id}
                         />
                       </dd>
@@ -248,7 +250,7 @@ export function PromotionDetailsPage() {
                   <ul className="flex flex-col gap-1 text-sm text-gray-700 dark:text-gray-200">
                     {allowedList.items.map(u => (
                       <li key={u.id}>
-                        <PersonName collection="users" id={u.user_id} />
+                        <PersonName collections={['users', 'drivers']} id={u.user_id} />
                       </li>
                     ))}
                   </ul>
@@ -286,7 +288,7 @@ export function PromotionDetailsPage() {
               {usages.map(u => (
                 <tr key={u.id} className="transition-colors">
                   <td className="px-3 py-3 font-semibold text-dark dark:text-light">
-                    <PersonName collection="users" id={u.user_id} />
+                    <PersonName collections={['users', 'drivers']} id={u.user_id} />
                   </td>
                   <td className="px-3 py-3">
                     <CopyIdButton value={u.ride_id} label="ID da corrida" />

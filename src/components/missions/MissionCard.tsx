@@ -17,6 +17,8 @@ interface MissionCardProps {
   typePaid?: 'cash' | 'wallet'
   onEdit?: (mission: MissionEntity) => void
   onToggle?: (mission: MissionEntity) => void
+  /** The activate / deactivate call is running. */
+  toggling?: boolean
   onDelete?: (id: string) => void
   onPay?: (type: 'cash' | 'wallet') => void
 }
@@ -31,6 +33,7 @@ export const MissionCard: React.FC<MissionCardProps> = ({
   typePaid,
   onEdit,
   onToggle,
+  toggling = false,
   onDelete,
   onPay
 }) => {
@@ -147,6 +150,8 @@ export const MissionCard: React.FC<MissionCardProps> = ({
               variant="secondary"
               size="sm"
               onClick={() => onToggle?.(mission)}
+              loading={toggling}
+              disabled={toggling}
             >
               {mission.is_active ? 'Desactivar' : 'Activar'}
             </Button>
