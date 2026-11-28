@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { SelectField, TextAreaField } from '@/components/ui/field'
 import type { WorkTask } from '@/modules/Api/rest/work.dao'
 import { routsNameMain } from '@/constants/routsName'
+import { useConfirm } from '@/hooks/useConfirm'
 import { showToast } from '@/utils/toasts'
 import {
   useTaskComments,
@@ -41,6 +42,7 @@ export function TaskDrawer({
   onClose: () => void
 }) {
   const ctx = useWorkContext()
+  const confirm = useConfirm()
   const { projects } = useWorkProjects()
   const { move, archive } = useTaskMutations()
   const { comments, add, hasMore, loadingMore, loadMore } = useTaskComments(
@@ -64,12 +66,14 @@ export function TaskDrawer({
   }
 
   async function doArchive() {
-    if (
-      !window.confirm(
-        'Arquivar esta tarefa? Deixa de aparecer no quadro e nas listas.'
-      )
-    )
-      return
+    const ok = await confirm({
+      title: `Arquivar a tarefa «${task.title}»?`,
+      description:
+        'Deixa de aparecer no quadro e nas listas.',
+      confirmLabel: 'Arquivar tarefa',
+      tone: 'danger'
+    })
+    if (!ok) return
     try {
       await archive.mutateAsync(task.id)
       showToast('success', 'Tarefa arquivada.')

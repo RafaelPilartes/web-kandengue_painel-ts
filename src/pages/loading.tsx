@@ -1,7 +1,7 @@
 function Loading() {
   return (
     <>
-      <div id="load">
+      <div id="load" role="status" aria-label="A carregar">
         <div>K</div>
         <div>a</div>
         <div>n</div>
