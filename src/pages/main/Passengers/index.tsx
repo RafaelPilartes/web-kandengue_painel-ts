@@ -1,16 +1,18 @@
 import { useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import swal from 'sweetalert'
-import { IoSearchSharp } from 'react-icons/io5'
-import { Spinner } from 'phosphor-react'
+import { Plus } from 'lucide-react'
 
 // Components
 import TableRow from '@/components/table/TableRowUser'
-import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { ExportListButton } from '@/components/ExportListButton'
 import { ListFooter } from '@/components/ListFooter'
-import { InputWithButton } from '@/components/input/InputWithButton'
+import { ListPage } from '@/components/list/ListPage'
+import { DataTable, type DataTableColumn } from '@/components/list/DataTable'
+import { Button } from '@/components/ui/button'
+import { SearchField } from '@/components/ui/search-field'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
+import { useConfirm } from '@/hooks/useConfirm'
+import { showToast } from '@/utils/toasts'
 import { ModalCreateUser } from './components/ModalCreate'
 import { ModalEditUser } from './components/ModalEdit'
 
@@ -32,6 +34,7 @@ import {
 import { useSearchTerm } from '@/hooks/useSearchTerm'
 import { toUserExportRows } from '@/utils/exportRows'
 import type { UserEntity } from '@/core/entities/User'
+import { mapFirebaseError } from '@/helpers/mapFirebaseError'
 
 export function UserPage() {
   const navigate = useNavigate()
@@ -43,32 +46,33 @@ export function UserPage() {
 
   const { softDeleteUser } = useUsersActions()
   const list = useUsersList({ filters, searchTerm: search.debounced })
-  const { data: count } = useUserCount(filters)
+  const { data: count, isError: countError, refetch: refetchCount } =
+    useUserCount(filters)
   const found = useUserSearch(search.active ? search.debounced : '', filters)
 
   const users = search.active ? (found.data ?? []) : list.items
   const isLoadingUsers = search.active ? found.isLoading : list.isLoading
+  const isErrorUsers = search.active ? found.isError : !!list.error
+  const retryUsers = search.active ? found.refetch : list.refetch
+  const confirm = useConfirm()
 
   // Estados para modais
   const [rowSelect, setRowSelect] = useState<UserInterface | null>(null)
   const [modalCreateRowIsOpen, setModalCreateRowIsOpen] = useState(false)
   const [modalEditRowIsOpen, setModalEditRowIsOpen] = useState(false)
 
-  // Consts
-  const namePageUppercase = 'Usuários'
-  const namePageLowercase = 'usuários'
-  const namePageSingular = 'usuário'
-
-  const itemsBreadcrumbs = [
-    { label: 'Início', to: routsNameMain.home },
-    { label: namePageUppercase, to: routsNameMain.users.passengers.index },
-    { label: 'Listagem' }
+  const breadcrumbs = [
+    { label: 'Utilizadores' },
+    { label: 'Passageiros' }
   ]
 
-  // Navegação
-  const handleNavigation = (page: string) => {
-    navigate(page)
-  }
+  const columns: DataTableColumn[] = [
+    { key: 'passenger', header: 'Passageiro', width: 'min-w-[16rem]' },
+    { key: 'contact', header: 'Contacto', width: 'min-w-[8rem]' },
+    { key: 'status', header: 'Estado da conta', width: 'min-w-[8rem]' },
+    { key: 'registeredAt', header: 'Registado em', width: 'min-w-[8rem]' },
+    { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[4rem]' }
+  ]
 
   // Handle Select
   const handleUserStatusChange = (valueSelected: string) => {
@@ -82,6 +86,10 @@ export function UserPage() {
     }
   }
 
+  // Abrir modal de criação
+  function openModalCreateRow() {
+    setModalCreateRowIsOpen(true)
+  }
 
   // Abrir modal de edição
   function openModalEditRow(item: UserInterface) {
@@ -91,27 +99,33 @@ export function UserPage() {
 
   // Abrir página de detalhe
   const openPageViewRow = (id: string) => {
-    handleNavigation(`${routsNameMain.users.passengers.viewStr}${id}`)
+    navigate(`${routsNameMain.users.passengers.viewStr}${id}`)
   }
 
   // Exclusão com confirmação
-  function handleDeleteRow(item: UserInterface) {
-    swal({
-      title: 'Tem certeza?',
-      text: 'Uma vez excluído, você não poderá recuperar!',
-      buttons: ['Cancelar', 'Confirmar'],
-      icon: 'warning',
-      dangerMode: true
-    }).then(async willDelete => {
-      if (willDelete) {
-        softDeleteUser.mutate({
-          id: item.id as string,
-          firebaseUid: item.firebase_uid
-        })
-      } else {
-        swal('O registro está seguro!', { icon: 'error' })
-      }
+  async function handleDeleteRow(item: UserInterface) {
+    const confirmed = await confirm({
+      title: `Eliminar o passageiro ${item.name}?`,
+      description:
+        'O passageiro deixa de aparecer na lista e já não consegue entrar na aplicação. Esta acção não se pode desfazer.',
+      confirmLabel: 'Eliminar passageiro',
+      tone: 'danger'
     })
+    if (!confirmed) return
+
+    try {
+      await softDeleteUser.mutateAsync({
+        id: item.id as string,
+        firebaseUid: item.firebase_uid
+      })
+      showToast('success', `Passageiro ${item.name} eliminado.`)
+    } catch (error) {
+      const message = mapFirebaseError(error)
+      showToast(
+        'error',
+        `Não foi possível eliminar o passageiro. ${String(message)}`
+      )
+    }
   }
 
   // Tabela
@@ -129,99 +143,53 @@ export function UserPage() {
     [users]
   )
 
+  const isFiltered = search.active || filters?.status !== undefined
+
   return (
-    <div className="w-full h-full flex flex-col gap-6">
-      {/* Header */}
-      <div className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-6">
-        <div className="w-full flex flex-row justify-between items-center max-w-s-960:flex-col max-w-s-960:items-start gap-2">
-          <h1 className="text-2xl font-bold text-dark dark:text-light">
-            {namePageUppercase}
-          </h1>
-          <Breadcrumbs items={itemsBreadcrumbs} />
-        </div>
-      </div>
-
-      {/* Ações */}
-      <div className="w-full grid gap-6 md:grid-cols-5">
-        {/* Filtro por status */}
-        <SelectSearchableCustom
-          name="status"
-          label="Status"
-          options={userStatusOptions}
-          onOptionChange={e => handleUserStatusChange(e as string)}
-        />
-      </div>
-      <div className="w-full flex flex-row justify-between items-end max-w-s-960:flex-col max-w-s-960:items-start gap-2">
-        <div className="flex flex-row gap-4 items-center max-w-s-640:flex-col max-w-s-640:items-start">
-          <button
-            onClick={() => setModalCreateRowIsOpen(true)}
-            className="py-2 px-4 rounded-lg bg-primary-200 text-white hover:bg-primary-500 active:bg-primary-700 flex items-center gap-4 transition-all"
-          >
-            Cadastrar {namePageSingular}
-          </button>
-
+    <>
+      <ListPage
+        header={{
+          title: 'Passageiros',
+          description:
+            'Consulte, crie e edite as contas dos passageiros.',
+          breadcrumbs
+        }}
+        filters={
+          <div className="w-full min-w-[12rem] max-w-[16rem]">
+            <SelectSearchableCustom
+              name="status"
+              label="Estado da conta"
+              options={userStatusOptions}
+              onOptionChange={e => handleUserStatusChange(e as string)}
+            />
+          </div>
+        }
+        search={
+          <SearchField
+            label="Pesquisar passageiros"
+            // Prefix search: matches the start of the name, phone, email or the exact ID.
+            placeholder="Pesquisar por nome, telefone, email ou ID"
+            onChange={e => search.setTerm(e.target.value)}
+          />
+        }
+        exportButton={
           <ExportListButton
             count={count}
+            countError={countError}
+            onRetryCount={() => void refetchCount()}
             fetchPage={(after, limit) => fetchUsersPage({ filters, limit, after })}
             toRows={toUserExportRows}
             filename="passengers"
             title="Passageiros"
             searchRows={search.active ? users : null}
           />
-        </div>
-
-        <div className="w-full max-w-sm">
-          <InputWithButton
-            onChange={e => search.setTerm(e.target.value)}
-            // Prefix search: matches the start of the name, phone, email or the exact ID.
-            placeholder="Pesquisar por nome, telefone, email ou ID"
-            icon={<IoSearchSharp size={20} />}
-            onButtonClick={() => undefined} // the search runs as you type
-          />
-        </div>
-      </div>
-
-      {/* Tabela */}
-      <div className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-6">
-        <h1 className="text-xl font-bold text-dark dark:text-light">
-          Listagem de {namePageLowercase}
-        </h1>
-
-        <div className="relative w-full overflow-x-auto">
-          <table className="w-full text-sm text-left text-gray-500 dark:text-gray-400">
-            <thead className="text-sm font-thin bg-gray-300/40 dark:bg-gray-500/40">
-              <tr className="border-b dark:border-gray-700">
-                <th className="px-3 py-3 w-[0rem]">Id</th>
-                <th className="px-3 py-3 min-w-[18rem]">Usuário</th>
-                <th className="px-3 py-3 min-w-[8rem]">Telefone</th>
-                <th className="px-3 py-3 min-w-[8rem]">Status</th>
-                <th className="px-3 py-3 min-w-[12rem]">Data de Cadastro</th>
-                <th className="px-3 py-3 min-w-[8rem]">Ação</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {isLoadingUsers ? (
-                <tr>
-                  <td colSpan={7} className="text-center py-6">
-                    <Spinner
-                      size={28}
-                      className="text-primary-200 animate-spin"
-                    />
-                  </td>
-                </tr>
-              ) : users?.length ? (
-                rowsTable
-              ) : (
-                <tr>
-                  <td colSpan={7} className="text-center py-6">
-                    Nenhum registro encontrado.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-
+        }
+        primaryAction={
+          <Button icon={<Plus size={16} aria-hidden="true" />} onClick={openModalCreateRow}>
+            Criar passageiro
+          </Button>
+        }
+        footer={
           <ListFooter
             count={count}
             searching={search.active}
@@ -230,8 +198,38 @@ export function UserPage() {
             loadingMore={list.isFetchingNextPage}
             onLoadMore={() => list.fetchNextPage()}
           />
-        </div>
-      </div>
+        }
+      >
+        <DataTable
+          columns={columns}
+          caption="Lista de passageiros"
+          state={{
+            isLoading: isLoadingUsers,
+            isError: isErrorUsers,
+            onRetry: () => void retryUsers(),
+            isEmpty: users.length === 0
+          }}
+          empty={
+            isFiltered
+              ? {
+                  title: 'Nenhum passageiro corresponde à pesquisa',
+                  description: 'Experimente outro termo ou retire os filtros.',
+                  filtered: true
+                }
+              : {
+                  title: 'Ainda não há passageiros',
+                  description: 'Os passageiros criados aparecem aqui.',
+                  action: (
+                    <Button icon={<Plus size={16} aria-hidden="true" />} onClick={openModalCreateRow}>
+                      Criar passageiro
+                    </Button>
+                  )
+                }
+          }
+        >
+          {rowsTable}
+        </DataTable>
+      </ListPage>
 
       {modalCreateRowIsOpen && (
         <ModalCreateUser
@@ -246,6 +244,6 @@ export function UserPage() {
           baseInfo={rowSelect}
         />
       )}
-    </div>
+    </>
   )
 }

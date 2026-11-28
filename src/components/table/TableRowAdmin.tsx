@@ -1,25 +1,18 @@
 import React from 'react'
-import { motion } from 'framer-motion'
-import { FiEdit } from 'react-icons/fi'
-import { AiFillDelete } from 'react-icons/ai'
-import { BadgeSimple } from '../badge/BadgeSimple'
+import { Pencil, Trash2 } from 'lucide-react'
 import type { AdminInterface } from '../../interfaces/IAdmin'
-import {
-  getAdminRoleLabel,
-  getUserStatusLabel
-} from '../../utils/gettersLabels'
+import { getAdminRoleLabel } from '../../utils/gettersLabels'
 import { ActionsMenu } from '../ActionsMenu'
-import { Eye } from 'lucide-react'
-import { formatDateTimeFromFirestore } from '@/utils/date'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/ui/status-badge'
+import { formatRegisteredAt } from '@/utils/registeredAt'
 import type { AdminRow } from '@/modules/Api/rest/adminAccess.dao'
 
 interface TableRowProps {
   rowItem: AdminInterface
-  openPageViewRow?: (id: string) => void
-  handleDeleteRow: (action: string) => void
-  openModalEditRow: (action: any) => void
+  handleDeleteRow: (item: AdminInterface) => void
+  openModalEditRow: (item: AdminInterface) => void
   /** Department and level come from the API directory, not the Firestore entity. */
   access?: AdminRow
   departmentName?: string
@@ -27,9 +20,12 @@ interface TableRowProps {
   profileName?: string
 }
 
+/*
+ * There is no "Ver detalhes" entry on purpose: `/users/admins/view/:id` has no
+ * route and led to the 404. It comes back when the admin detail screen exists.
+ */
 const TableRow: React.FC<TableRowProps> = ({
   rowItem,
-  openPageViewRow,
   openModalEditRow,
   handleDeleteRow,
   access,
@@ -37,34 +33,25 @@ const TableRow: React.FC<TableRowProps> = ({
   profileName
 }) => {
   return (
-    <motion.tr
-      initial={{ opacity: 0, x: -50 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: -50 }}
-      className="border-b dark:border-gray-700 hover:bg-gray-100/40 dark:hover:bg-gray-700/40 transition-all duration-300 cursor-pointer"
-    >
-      <td className="px-3 py-3 min-w-[6rem]">
-        <p>#{rowItem.id}</p>
-      </td>
-      <td className="px-3 py-3 min-w-[6rem]">
-        <div className="flex flex-row justify-start items-center gap-2">
-          <Avatar src={rowItem.photo} alt={rowItem.name} size="base" />
-          <div className="flex flex-col justify-center items-start">
-            <span className="text-dark dark:text-light font-semibold text-sm">
+    <tr className="transition-colors">
+      <td className="px-3 py-3">
+        <div className="flex flex-row items-center justify-start gap-3">
+          <Avatar src={rowItem.photo} alt={rowItem.name} size="sm" />
+          <div className="flex min-w-0 flex-col items-start" title={`Código: ${rowItem.id}`}>
+            <span className="text-sm font-semibold text-dark dark:text-light">
               {rowItem.name}
             </span>
-            <span className="text-xs">{rowItem.email}</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              {rowItem.email}
+            </span>
           </div>
         </div>
       </td>
-      <td className="px-3 py-3 min-w-[6rem]">
-        <p>{rowItem.phone}</p>
+      <td className="px-3 py-3">{rowItem.phone || '—'}</td>
+      <td className="px-3 py-3">
+        {departmentName ?? getAdminRoleLabel(rowItem.role)}
       </td>
-
-      <td className="px-3 py-3 min-w-[6rem]">
-        <p>{departmentName ?? getAdminRoleLabel(rowItem.role)}</p>
-      </td>
-      <td className="px-3 py-3 min-w-[6rem]">
+      <td className="px-3 py-3">
         {access?.is_direction ? (
           <Badge tone="brand">Direcção</Badge>
         ) : profileName ? (
@@ -73,47 +60,29 @@ const TableRow: React.FC<TableRowProps> = ({
           <Badge tone="warning">Sem perfil</Badge>
         )}
       </td>
-      <td className="px-3 py-3 min-w-[6rem]">
-        <BadgeSimple
-          color={
-            rowItem.status == 'active'
-              ? 'blue'
-              : rowItem.status == 'inactive'
-                ? 'yellow'
-                : 'red'
-          }
-          label={getUserStatusLabel(rowItem.status)}
+      <td className="px-3 py-3">
+        <StatusBadge domain="account" value={rowItem.status} />
+      </td>
+      <td className="px-3 py-3">{formatRegisteredAt(rowItem.created_at)}</td>
+      <td className="px-3 py-3">
+        <ActionsMenu
+          actions={[
+            {
+              icon: <Pencil size={16} />,
+              label: 'Editar',
+              onClick: () => openModalEditRow(rowItem)
+            },
+            {
+              icon: <Trash2 size={16} />,
+              label: 'Eliminar',
+              onClick: () => handleDeleteRow(rowItem),
+              className:
+                'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900'
+            }
+          ]}
         />
       </td>
-      <td className="px-3 py-3 min-w-[6rem]">
-        <p>{formatDateTimeFromFirestore(rowItem.created_at as any).date}</p>
-      </td>
-      <td className="px-3 py-3 min-w-[6rem]">
-        <div className="flex flex-row justify-start items-center gap-4">
-          <ActionsMenu
-            actions={[
-              {
-                icon: <Eye size={16} />,
-                label: 'Ver detalhes',
-                onClick: () => openPageViewRow?.(rowItem.id as string)
-              },
-              {
-                icon: <FiEdit size={16} />,
-                label: 'Editar',
-                onClick: () => openModalEditRow(rowItem)
-              },
-              {
-                icon: <AiFillDelete size={16} />,
-                label: 'Excluir',
-                onClick: () => handleDeleteRow(rowItem.id as string),
-                className:
-                  'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900'
-              }
-            ]}
-          />
-        </div>
-      </td>
-    </motion.tr>
+    </tr>
   )
 }
 
