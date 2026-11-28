@@ -13,6 +13,7 @@ export function DetailPage({
   notFound,
   notFoundTitle,
   loading,
+  loadingLabel = 'A carregar…',
   children,
   ...header
 }: Omit<ComponentProps<typeof PageHeader>, 'title'> & {
@@ -24,6 +25,8 @@ export function DetailPage({
   /** e.g. "Motorista não encontrado". */
   notFoundTitle: string
   loading?: boolean
+  /** What the loading line says, e.g. "A carregar os dados do passageiro…". */
+  loadingLabel?: string
   children: ReactNode
 }) {
   if (error) {
@@ -68,7 +71,7 @@ export function DetailPage({
       <PageHeader {...header} backTo={backTo} backLabel={backLabel} />
       {loading ? (
         <p role="status" className="px-6 text-sm text-gray-500 dark:text-gray-400">
-          A carregar…
+          {loadingLabel}
         </p>
       ) : (
         children
