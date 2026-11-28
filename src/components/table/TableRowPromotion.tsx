@@ -1,6 +1,7 @@
-import { Eye, Pencil, Power } from 'lucide-react'
+import { Eye, Power } from 'lucide-react'
 import type { PromotionEntity } from '@/core/entities/Promotion'
 import { ActionsMenu } from '@/components/ActionsMenu'
+import { DataRow } from '@/components/list/DataTable'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { formatDatePtAo } from '@/utils/formatDateTime'
 import {
@@ -11,14 +12,12 @@ import {
 interface TableRowPromotionProps {
   rowItem: PromotionEntity
   onView: (code: string) => void
-  onEdit: (code: string) => void
   onToggle: (item: PromotionEntity) => void
 }
 
 export function TableRowPromotion({
   rowItem,
   onView,
-  onEdit,
   onToggle
 }: TableRowPromotionProps) {
   const usage =
@@ -27,15 +26,17 @@ export function TableRowPromotion({
       : `${rowItem.used_count_approx}`
 
   return (
-    <tr className="transition-colors">
+    <DataRow onOpen={() => onView(rowItem.code)} label={`Abrir a promoção ${rowItem.code}`}>
       <td className="px-3 py-3 font-mono font-semibold text-dark dark:text-light">
         {rowItem.code}
       </td>
-      <td className="px-3 py-3">
-        <StatusBadge domain="promotionType" value={rowItem.type} />
-      </td>
       <td className="px-3 py-3 whitespace-nowrap">
-        {formatPromotionValue(rowItem)}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-medium text-dark dark:text-light">
+            {formatPromotionValue(rowItem)}
+          </span>
+          <StatusBadge domain="promotionType" value={rowItem.type} />
+        </div>
       </td>
       <td className="px-3 py-3 whitespace-nowrap">{usage}</td>
       <td className="px-3 py-3 whitespace-nowrap text-xs">
@@ -53,11 +54,6 @@ export function TableRowPromotion({
               onClick: () => onView(rowItem.code)
             },
             {
-              icon: <Pencil size={16} />,
-              label: 'Editar',
-              onClick: () => onEdit(rowItem.code)
-            },
-            {
               icon: <Power size={16} />,
               label: rowItem.active ? 'Desactivar' : 'Activar',
               onClick: () => onToggle(rowItem),
@@ -68,6 +64,6 @@ export function TableRowPromotion({
           ]}
         />
       </td>
-    </tr>
+    </DataRow>
   )
 }

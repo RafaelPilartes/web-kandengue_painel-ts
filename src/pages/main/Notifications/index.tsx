@@ -9,6 +9,7 @@ import { DataTable, type DataTableColumn } from '@/components/list/DataTable'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/hooks/useConfirm'
 import { showToast } from '@/utils/toasts'
+import { NotificationDetailDrawer } from './components/NotificationDetailDrawer'
 import { ModalSendNotification } from './components/ModalSendNotification'
 
 // ViewModel
@@ -39,6 +40,8 @@ export function NotificationsPage() {
   const { data: count } = useNotificationsCount(filters)
   const notifications = list.items
   const isLoadingNotifications = list.isLoading
+
+  const [openItem, setOpenItem] = useState<NotificationInterface | null>(null)
 
   // Modal de Envio de Notificação
   const [modalSendNotificationIsOpen, setModalSendNotificationIsOpen] =
@@ -75,18 +78,19 @@ export function NotificationsPage() {
           key={item.id}
           rowItem={item}
           handleDeleteRow={handleDeleteNotification}
+          onOpen={setOpenItem}
         />
       )),
     [notifications]
   )
 
   const columns: DataTableColumn[] = [
-    { key: 'title', header: 'Título', width: 'min-w-[12rem]' },
-    { key: 'message', header: 'Mensagem', width: 'min-w-[16rem]' },
-    { key: 'type', header: 'Tipo', width: 'min-w-[7rem]' },
-    { key: 'category', header: 'Destinatários', width: 'min-w-[8rem]' },
-    { key: 'sentAt', header: 'Enviada em', width: 'min-w-[8rem]' },
-    { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[4rem]' }
+    { key: 'title', header: 'Título', width: 'min-w-[12rem]', mobile: 'title' },
+    { key: 'message', header: 'Mensagem', width: 'min-w-[16rem]', mobile: 'hide' },
+    { key: 'type', header: 'Tipo', width: 'min-w-[7rem]', mobile: 'meta' },
+    { key: 'category', header: 'Destinatários', width: 'min-w-[8rem]', mobile: 'meta' },
+    { key: 'sentAt', header: 'Enviada em', width: 'min-w-[8rem]', mobile: 'meta' },
+    { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[4rem]', mobile: 'actions' }
   ]
 
   const isFiltered = !!(filters?.type || filters?.category)
@@ -181,6 +185,16 @@ export function NotificationsPage() {
           {rowsTable}
         </DataTable>
       </ListPage>
+
+      {openItem && (
+        <NotificationDetailDrawer
+          item={openItem}
+          onClose={() => setOpenItem(null)}
+          onDelete={async item => {
+            await handleDeleteNotification(item)
+          }}
+        />
+      )}
 
       {/* Modal de Envio de Notificação */}
       {modalSendNotificationIsOpen && (

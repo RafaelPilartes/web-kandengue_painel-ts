@@ -1,19 +1,21 @@
 import React from 'react'
-import { Trash2 } from 'lucide-react'
+import { Eye, Trash2 } from 'lucide-react'
 import { StatusBadge } from '@/components/ui/status-badge'
 import type { NotificationInterface } from '../../interfaces/INotification'
 import { ActionsMenu } from '../ActionsMenu'
+import { DataRow } from '@/components/list/DataTable'
 import { formatDateTimeFromFirestore } from '@/utils/date'
 
 interface TableRowProps {
   rowItem: NotificationInterface
   handleDeleteRow: (item: NotificationInterface) => void
+  onOpen: (item: NotificationInterface) => void
 }
 
-const TableRow: React.FC<TableRowProps> = ({ rowItem, handleDeleteRow }) => {
+const TableRow: React.FC<TableRowProps> = ({ rowItem, handleDeleteRow, onOpen }) => {
   const sentAt = formatDateTimeFromFirestore(rowItem.created_at as any)
   return (
-    <tr className="transition-colors">
+    <DataRow onOpen={() => onOpen(rowItem)} label={`Abrir a notificação ${rowItem.title}`}>
       <td className="px-3 py-3 font-semibold text-dark dark:text-light">
         {rowItem.title}
       </td>
@@ -34,6 +36,11 @@ const TableRow: React.FC<TableRowProps> = ({ rowItem, handleDeleteRow }) => {
         <ActionsMenu
           actions={[
             {
+              icon: <Eye size={16} />,
+              label: 'Ver detalhes',
+              onClick: () => onOpen(rowItem)
+            },
+            {
               icon: <Trash2 size={16} />,
               label: 'Eliminar',
               onClick: () => handleDeleteRow(rowItem),
@@ -43,7 +50,7 @@ const TableRow: React.FC<TableRowProps> = ({ rowItem, handleDeleteRow }) => {
           ]}
         />
       </td>
-    </tr>
+    </DataRow>
   )
 }
 
