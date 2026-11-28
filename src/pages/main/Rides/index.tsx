@@ -8,43 +8,46 @@ import { Spinner } from 'phosphor-react'
 import TableRow from '@/components/table/TableRowRide'
 import { Breadcrumbs } from '@/components/Breadcrumbs'
 import ExportToExcel from '@/components/ExportToExcel'
-import { Pagination } from '@/components/Pagination'
+import { ListFooter } from '@/components/ListFooter'
 import { InputWithButton } from '@/components/input/InputWithButton'
-import { SelectCustom } from '@/components/selects/SelectCustom'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
 // import { ModalCreateRide } from './components/modal/ModalCreate'
 // import { ModalEditRide } from './components/modal/ModalEdit'
 
 // Data
 import { routsNameMain } from '@/constants/routsName'
-import { rowPerPageOptions, rideStatusOptions } from '@/data/selectOption'
+import { rideStatusOptions } from '@/data/selectOption'
 
 // Interfaces
 import type { RideInterface } from '@/interfaces/IRide'
 
 // ViewModel
-import { useRidesViewModel } from '@/viewModels/RideViewModel'
+import {
+  useRidesActions,
+  useRidesList,
+  useRidesCount,
+  useRideIdSearch
+} from '@/viewModels/RideViewModel'
+import { useSearchTerm } from '@/hooks/useSearchTerm'
+import { toRideExportRows } from '@/utils/exportRows'
 import type { RideEntity } from '@/core/entities/Ride'
 
 export function RidesPage() {
   const navigate = useNavigate()
 
   // Filtros
-  const [termForSearch, setTermForSearch] = useState<string>('')
+  const search = useSearchTerm()
 
   const [filters, setFilters] = useState<Partial<RideEntity>>()
 
-  // Paginação
-  const [currentPage, setCurrentPage] = useState(0) // página atual (0-based)
-  const [docsPerPage, setDocsPerPage] = useState(8) // limite por página
+  const { deleteRide } = useRidesActions()
+  const list = useRidesList({ filters, enabled: !search.active })
+  const { data: count } = useRidesCount(filters)
+  const found = useRideIdSearch(search.active ? search.debounced : '')
 
-  const { rides, pagination, isLoadingRides, deleteRide, dataToExport } =
-    useRidesViewModel(
-      docsPerPage,
-      currentPage * docsPerPage,
-      termForSearch,
-      filters
-    )
+  const rides = search.active ? (found.data ?? []) : list.items
+  const isLoadingRides = search.active ? found.isLoading : list.isLoading
+  const dataToExport = useMemo(() => toRideExportRows(rides), [rides])
 
   // Estados para modais
   // const [rowSelect, setRowSelect] = useState<RideInterface | null>(null)
@@ -77,13 +80,6 @@ export function RidesPage() {
         status: valueSelected as RideEntity['status']
       }))
     }
-    setCurrentPage(0) // sempre resetar para página inicial ao filtrar
-  }
-
-  // Change rows per page
-  const handleSelectChange = (value: number) => {
-    const rowsPerPage = value === -1 ? 8 : value
-    setDocsPerPage(rowsPerPage)
   }
 
   // // Abrir modal de edição
@@ -168,10 +164,11 @@ export function RidesPage() {
 
         <div className="w-full max-w-sm">
           <InputWithButton
-            onChange={e => setTermForSearch(e.target.value)}
-            placeholder="Pesquisar..."
+            onChange={e => search.setTerm(e.target.value)}
+            // Exact ride id only. The filter by person is added by the EntitySearchSelect task.
+            placeholder="Pesquisar pelo ID da corrida"
             icon={<IoSearchSharp size={20} />}
-            onButtonClick={() => setCurrentPage(0)} // resetar página ao buscar
+            onButtonClick={() => undefined} // the search runs as you type
           />
         </div>
       </div>
@@ -221,42 +218,14 @@ export function RidesPage() {
             </tbody>
           </table>
 
-          {/* Footer da tabela */}
-          <div className="pt-4 flex flex-row max-w-s-960:flex-col justify-between items-center max-w-s-960:items-start gap-1 max-w-s-960:gap-3">
-            <p className="text-xs flex flex-row gap-1 whitespace-nowrap">
-              Mostrando
-              <strong>
-                {rides?.length ? currentPage * docsPerPage + 1 : 0}
-              </strong>
-              a
-              <strong>
-                {currentPage * docsPerPage + (rides?.length ?? 0)}
-              </strong>
-              de
-              <strong>{pagination?.count ?? 0}</strong> {namePageLowercase}
-            </p>
-
-            <div className="flex flex-row justify-center items-center gap-4 mb-3 max-w-s-640:flex-wrap">
-              <div className="flex flex-row max-w-s-640:w-full max-w-s-640:flex-col justify-center items-center gap-4 mb-3 max-w-s-640:flex-wrap">
-                <span className="">Registos por página: </span>
-
-                <span className="max-w-24">
-                  <SelectCustom
-                    options={rowPerPageOptions}
-                    selectedValue={docsPerPage}
-                    onChange={value => handleSelectChange(Number(value))}
-                    padding="2"
-                  />
-                </span>
-              </div>
-              <Pagination
-                currentPage={currentPage}
-                totalDocs={pagination?.count ?? 0}
-                docsPerPage={docsPerPage}
-                onPageChange={setCurrentPage}
-              />
-            </div>
-          </div>
+          <ListFooter
+            count={count}
+            searching={search.active}
+            searchResults={rides.length}
+            hasMore={!!list.hasNextPage}
+            loadingMore={list.isFetchingNextPage}
+            onLoadMore={() => list.fetchNextPage()}
+          />
         </div>
       </div>
 

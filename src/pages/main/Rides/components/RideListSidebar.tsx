@@ -1,12 +1,13 @@
 import { InputWithButton } from '@/components/input/InputWithButton'
-import { SelectCustom } from '@/components/selects/SelectCustom'
+import { LoadMore } from '@/components/LoadMore'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
-import { rideStatusOptions, rowPerPageOptions } from '@/data/selectOption'
+import { rideStatusOptions } from '@/data/selectOption'
 import type { RideInterface } from '@/interfaces/IRide'
 import { colorRideStatus } from '@/utils/colorBy'
 import { formatDateTimeFromFirestore } from '@/utils/date'
 import { getRideStatusLabel } from '@/utils/gettersLabels'
-import { Package, User, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Package, User } from 'lucide-react'
+import { formatAmount } from '@/utils/number'
 import { IoSearchSharp } from 'react-icons/io5'
 import { RideSkeleton } from '../components/RideSkeleton'
 
@@ -17,12 +18,14 @@ interface RideListSidebarProps {
   onSelectRide: (ride: RideInterface) => void
   termForSearch: string
   setTermForSearch: (value: string) => void
-  docsPerPage: number
-  setDocsPerPage: (value: number) => void
   onFilterStatusChange: (status: string) => void
-  currentPage: number
-  setCurrentPage: (page: number) => void
-  totalCount: number
+  /** Total matching the status filter; undefined while it is being counted. */
+  totalCount: number | undefined
+  /** An id search is active: one result at most, no next page. */
+  searching: boolean
+  hasMore: boolean
+  loadingMore: boolean
+  onLoadMore: () => void
 }
 
 export function RideListSidebar({
@@ -32,35 +35,13 @@ export function RideListSidebar({
   onSelectRide,
   termForSearch,
   setTermForSearch,
-  docsPerPage,
-  setDocsPerPage,
   onFilterStatusChange,
-  currentPage,
-  setCurrentPage,
-  totalCount
+  totalCount,
+  searching,
+  hasMore,
+  loadingMore,
+  onLoadMore
 }: RideListSidebarProps) {
-  const handleSelectChange = (value: number) => {
-    const rowsPerPage = value === -1 ? 8 : value
-    setDocsPerPage(rowsPerPage)
-  }
-
-  // Cálculos de paginação do servidor
-  const totalPages = Math.ceil(totalCount / docsPerPage)
-  const startIndex = currentPage * docsPerPage
-  const endIndex = Math.min(startIndex + rides.length, totalCount)
-
-  const handlePreviousPage = () => {
-    if (currentPage > 0) {
-      setCurrentPage(currentPage - 1)
-    }
-  }
-
-  const handleNextPage = () => {
-    if (currentPage < totalPages - 1) {
-      setCurrentPage(currentPage + 1)
-    }
-  }
-
   return (
     <div className="w-full lg:w-96 p-4 flex flex-col gap-3 overflow-y-auto bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 h-full">
       <h2 className="font-semibold text-lg mb-2 text-gray-800 dark:text-gray-100">
@@ -69,7 +50,7 @@ export function RideListSidebar({
       <div className="w-full">
         <InputWithButton
           onChange={e => setTermForSearch(e.target.value)}
-          placeholder="Pesquisar..."
+          placeholder="Pesquisar pelo ID da corrida"
           icon={<IoSearchSharp size={20} />}
           onButtonClick={() => null}
         />
@@ -195,59 +176,21 @@ export function RideListSidebar({
           </div>
         ))}
 
-        <div className="pt-2 pb-4 flex flex-col justify-center items-center gap-3">
-          {/* Informação de exibição */}
-          {totalCount > 0 && (
-            <div className="text-xs text-gray-500 dark:text-gray-400 text-center">
-              Mostrando {startIndex + 1}-{endIndex} de {totalCount}
-            </div>
-          )}
-
-          {/* Controles de paginação */}
-          {totalPages > 1 && (
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handlePreviousPage}
-                disabled={currentPage === 0}
-                className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                title="Página anterior"
-              >
-                <ChevronLeft
-                  size={16}
-                  className="text-gray-600 dark:text-gray-300"
-                />
-              </button>
-
-              <span className="text-xs font-medium text-gray-700 dark:text-gray-300 min-w-[60px] text-center">
-                {currentPage + 1} / {totalPages}
-              </span>
-
-              <button
-                onClick={handleNextPage}
-                disabled={currentPage === totalPages - 1}
-                className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                title="Próxima página"
-              >
-                <ChevronRight
-                  size={16}
-                  className="text-gray-600 dark:text-gray-300"
-                />
-              </button>
-            </div>
-          )}
-
-          {/* Registros por página */}
-          <div className="w-full flex flex-row justify-between items-center gap-2">
-            <span className="text-xs text-gray-500">Registos por página: </span>
-            <span className="w-20">
-              <SelectCustom
-                options={rowPerPageOptions}
-                selectedValue={docsPerPage}
-                onChange={value => handleSelectChange(Number(value))}
-                padding="1"
-              />
-            </span>
+        <div className="pt-2 pb-4 flex flex-col justify-center items-center gap-1">
+          <div className="text-xs text-gray-500 dark:text-gray-400 text-center">
+            {searching
+              ? `${rides.length} resultados da pesquisa`
+              : totalCount === undefined
+                ? 'A contar…'
+                : `${formatAmount(totalCount, { decimals: 0 })} resultados`}
           </div>
+          {!searching && (
+            <LoadMore
+              hasMore={hasMore}
+              loading={loadingMore}
+              onClick={onLoadMore}
+            />
+          )}
         </div>
       </div>
     </div>
