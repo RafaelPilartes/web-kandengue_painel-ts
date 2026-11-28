@@ -4,6 +4,8 @@ import * as React from 'react'
 
 interface TabsProps {
   defaultValue: string
+  /** Called on every tab change, so a page can load a tab's data lazily. */
+  onValueChange?: (value: string) => void
   children: React.ReactNode
 }
 
@@ -14,8 +16,15 @@ interface TabsContextType {
 
 const TabsContext = React.createContext<TabsContextType | null>(null)
 
-export function Tabs({ defaultValue, children }: TabsProps) {
-  const [value, setValue] = React.useState(defaultValue)
+export function Tabs({ defaultValue, onValueChange, children }: TabsProps) {
+  const [value, setValueState] = React.useState(defaultValue)
+  const setValue = React.useCallback(
+    (next: string) => {
+      setValueState(next)
+      onValueChange?.(next)
+    },
+    [onValueChange]
+  )
 
   return (
     <TabsContext.Provider value={{ value, setValue }}>

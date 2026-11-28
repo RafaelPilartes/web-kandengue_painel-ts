@@ -8,6 +8,8 @@ import {
 import { firebaseCollections } from '@/constants/firebaseCollections'
 import { BaseFirebaseDAO } from './BaseFirebaseDAO'
 
+const DRIVER_PROGRESS_LIMIT = 100
+
 /**
  * **Só leitura.** O `updateProgress` saiu daqui para a API — ver
  * `IMissionProgressRepository` para o porquê.
@@ -65,7 +67,13 @@ export class FirebaseMissionProgressDAO
   ): Promise<MissionProgressEntity[]> {
     try {
       const snap = await getDocs(
-        query(this.ref, where('driver_id', '==', driverId))
+        query(
+          this.ref,
+          where('driver_id', '==', driverId),
+          // One row per mission the driver has touched; the active missions
+          // read is capped at 100 too.
+          fbLimit(DRIVER_PROGRESS_LIMIT)
+        )
       )
       return snap.docs.map(d => this.toEntity(d))
     } catch (err) {
