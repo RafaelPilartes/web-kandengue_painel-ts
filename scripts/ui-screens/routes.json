@@ -25,7 +25,10 @@
           "actions": [
             {
               "type": "click",
-              "text": "Criar motorista"
+              "text": [
+                "Criar motorista",
+                "Cadastrar motorista"
+              ]
             }
           ]
         },
@@ -61,9 +64,65 @@
             },
             {
               "type": "click",
-              "text": "Eliminar",
+              "text": [
+                "Eliminar",
+                "Excluir"
+              ],
               "exact": true
             }
+          ]
+        }
+      ],
+      "list": true,
+      "search": "Domingos",
+      "smoke": [
+        {
+          "action": "click",
+          "selector": ".react-select__control",
+          "then": "escape"
+        },
+        {
+          "action": "modal",
+          "open": [
+            "Criar motorista",
+            "Cadastrar motorista"
+          ],
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ],
+          "steps": [
+            {
+              "action": "formInvalid",
+              "submit": [
+                "Guardar",
+                "Criar motorista",
+                "Criar passageiro",
+                "Criar administrador"
+              ]
+            }
+          ]
+        },
+        {
+          "action": "modal",
+          "pre": "rowMenu",
+          "open": "Editar",
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ]
+        },
+        {
+          "action": "modal",
+          "pre": "rowMenu",
+          "open": [
+            "Eliminar",
+            "Excluir",
+            "Apagar"
+          ],
+          "close": [
+            "Cancelar",
+            "Fechar"
           ]
         }
       ]
@@ -78,7 +137,10 @@
           "actions": [
             {
               "type": "click",
-              "text": "Cadastrar"
+              "text": [
+                "Criar passageiro",
+                "Cadastrar"
+              ]
             }
           ]
         },
@@ -114,9 +176,62 @@
             },
             {
               "type": "click",
-              "text": "Excluir",
+              "text": [
+                "Eliminar",
+                "Excluir"
+              ],
               "exact": true
             }
+          ]
+        }
+      ],
+      "list": true,
+      "search": "Ana",
+      "smoke": [
+        {
+          "action": "modal",
+          "open": [
+            "Criar passageiro",
+            "Criar utilizador",
+            "Cadastrar usuário",
+            "Cadastrar"
+          ],
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ],
+          "steps": [
+            {
+              "action": "formInvalid",
+              "submit": [
+                "Guardar",
+                "Criar motorista",
+                "Criar passageiro",
+                "Criar administrador"
+              ]
+            }
+          ]
+        },
+        {
+          "action": "modal",
+          "pre": "rowMenu",
+          "open": "Editar",
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ]
+        },
+        {
+          "action": "modal",
+          "pre": "rowMenu",
+          "open": [
+            "Eliminar",
+            "Excluir",
+            "Apagar"
+          ],
+          "close": [
+            "Cancelar",
+            "Fechar"
           ]
         }
       ]
@@ -131,7 +246,10 @@
           "actions": [
             {
               "type": "click",
-              "text": "Cadastrar"
+              "text": [
+                "Criar administrador",
+                "Cadastrar"
+              ]
             }
           ]
         },
@@ -156,6 +274,41 @@
               "text": "Editar",
               "exact": true
             }
+          ]
+        }
+      ],
+      "list": true,
+      "search": "Demo",
+      "smoke": [
+        {
+          "action": "modal",
+          "open": [
+            "Criar administrador",
+            "Cadastrar administrador"
+          ],
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ],
+          "steps": [
+            {
+              "action": "formInvalid",
+              "submit": [
+                "Guardar",
+                "Criar motorista",
+                "Criar passageiro",
+                "Criar administrador"
+              ]
+            }
+          ]
+        },
+        {
+          "action": "modal",
+          "pre": "rowMenu",
+          "open": "Editar",
+          "close": [
+            "Cancelar",
+            "Fechar"
           ]
         }
       ]
@@ -174,12 +327,21 @@
             }
           ]
         }
+      ],
+      "list": true,
+      "search": "Abel",
+      "smoke": [
+        {
+          "action": "rowMenu"
+        }
       ]
     },
     {
       "id": "finance-users",
       "path": "/finance",
-      "group": "g3-lists"
+      "group": "g3-lists",
+      "list": true,
+      "search": "Ana"
     },
     {
       "id": "wallets-list",
@@ -195,7 +357,35 @@
             }
           ]
         }
-      ]
+      ],
+      "list": true,
+      "search": "dri-demo-01",
+      "smoke": [
+        {
+          "action": "modal",
+          "open": [
+            "Adicionar carteira",
+            "Criar carteira"
+          ],
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ],
+          "steps": [
+            {
+              "action": "formInvalid",
+              "submit": [
+                "Criar carteira",
+                "Guardar"
+              ]
+            }
+          ]
+        },
+        {
+          "action": "rowMenu"
+        }
+      ],
+      "searchExpect": false
     },
     {
       "id": "topup-requests-list",
@@ -225,12 +415,28 @@
             }
           ]
         }
+      ],
+      "list": true,
+      "smoke": [
+        {
+          "action": "modal",
+          "pre": "rowMenu",
+          "open": [
+            "Ver detalhes",
+            "Ver"
+          ],
+          "close": [
+            "Fechar",
+            "Cancelar"
+          ]
+        }
       ]
     },
     {
       "id": "balances-list",
       "path": "/finance/balances",
-      "group": "g3-lists"
+      "group": "g3-lists",
+      "minRows": 1
     },
     {
       "id": "rides-list",
@@ -246,7 +452,15 @@
             }
           ]
         }
-      ]
+      ],
+      "list": true,
+      "search": "rid-demo-01",
+      "smoke": [
+        {
+          "action": "rowMenu"
+        }
+      ],
+      "searchExpect": false
     },
     {
       "id": "rides-realtime",
@@ -263,7 +477,10 @@
             }
           ]
         }
-      ]
+      ],
+      "list": true,
+      "rows": "text:resultados",
+      "minRows": 1
     },
     {
       "id": "rides-fare-review",
@@ -288,6 +505,32 @@
               "text": "Marcadas pelo servidor",
               "nth": 0
             }
+          ]
+        }
+      ],
+      "smoke": [
+        {
+          "action": "click",
+          "name": [
+            "Desvio de distância"
+          ]
+        },
+        {
+          "action": "click",
+          "name": [
+            "Reservas falhadas"
+          ]
+        },
+        {
+          "action": "click",
+          "name": [
+            "Marcadas pelo servidor"
+          ]
+        },
+        {
+          "action": "click",
+          "name": [
+            "Todos os motivos"
           ]
         }
       ]
@@ -352,6 +595,34 @@
             }
           ]
         }
+      ],
+      "smoke": [
+        {
+          "action": "tab",
+          "name": "Carteira",
+          "last": true
+        },
+        {
+          "action": "tab",
+          "name": "Carregamentos"
+        },
+        {
+          "action": "tab",
+          "name": "Corridas",
+          "last": true
+        },
+        {
+          "action": "tab",
+          "name": "Veículos"
+        },
+        {
+          "action": "tab",
+          "name": "Documentos"
+        },
+        {
+          "action": "tab",
+          "name": "Missões"
+        }
       ]
     },
     {
@@ -368,38 +639,125 @@
             }
           ]
         }
+      ],
+      "smoke": [
+        {
+          "action": "click",
+          "selector": "tbody tr:first-child"
+        },
+        {
+          "action": "wait",
+          "ms": 300
+        }
       ]
     },
     {
       "id": "application-detail",
       "path": "/applications/view/{application}",
-      "group": "g4-details"
+      "group": "g4-details",
+      "smoke": [
+        {
+          "action": "tab",
+          "name": "Documentação"
+        },
+        {
+          "action": "tab",
+          "name": "Veículo"
+        },
+        {
+          "action": "tab",
+          "name": "Áreas de Atuação"
+        },
+        {
+          "action": "tab",
+          "name": "Informações Pessoais"
+        }
+      ]
     },
     {
       "id": "promotions-list",
       "path": "/promotions",
       "group": "g5-promos-misc",
-      "states": []
+      "states": [],
+      "list": true,
+      "search": "NATAL25",
+      "rows": "tbody tr"
     },
     {
       "id": "promotion-create",
       "path": "/promotions/create",
-      "group": "g5-promos-misc"
+      "group": "g5-promos-misc",
+      "smoke": [
+        {
+          "action": "formInvalid",
+          "submit": [
+            "Criar Promoção",
+            "Criar promoção"
+          ]
+        },
+        {
+          "action": "formValid",
+          "fill": {
+            "css=input[placeholder=\"EX: BEMVINDO2024\"]": "SMOKE{{rand}}",
+            "css=input[type=date] >> nth=0": "2026-12-01",
+            "css=input[type=date] >> nth=1": "2026-12-31"
+          },
+          "submit": [
+            "Criar Promoção",
+            "Criar promoção"
+          ]
+        }
+      ]
     },
     {
       "id": "promotion-view",
       "path": "/promotions/view/{promotion}",
-      "group": "g5-promos-misc"
+      "group": "g5-promos-misc",
+      "smoke": []
     },
     {
       "id": "promotion-edit",
       "path": "/promotions/edit/{promotion}",
-      "group": "g5-promos-misc"
+      "group": "g5-promos-misc",
+      "smoke": [
+        {
+          "action": "formInvalid",
+          "fill": {
+            "css=input[type=date] >> nth=0": ""
+          },
+          "submit": [
+            "Atualizar Promoção",
+            "Guardar"
+          ]
+        }
+      ]
     },
     {
       "id": "withdrawals-list",
       "path": "/referral/withdrawals",
-      "group": "g5-promos-misc"
+      "group": "g5-promos-misc",
+      "smoke": [
+        {
+          "action": "click",
+          "name": "Pendente"
+        },
+        {
+          "action": "click",
+          "name": "Aprovado"
+        },
+        {
+          "action": "click",
+          "name": "Rejeitado"
+        },
+        {
+          "action": "click",
+          "name": "Pago"
+        },
+        {
+          "action": "click",
+          "name": "Todos"
+        }
+      ]
     },
     {
       "id": "withdrawal-view",
@@ -416,12 +774,55 @@
             }
           ]
         }
+      ],
+      "smoke": [
+        {
+          "action": "modal",
+          "open": "Rejeitar",
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ],
+          "steps": [
+            {
+              "action": "formInvalid",
+              "submit": [
+                "Rejeitar saque",
+                "Rejeitar",
+                "Confirmar"
+              ]
+            }
+          ]
+        }
       ]
     },
     {
       "id": "vehicles-queue",
       "path": "/vehicles",
-      "group": "g5-promos-misc"
+      "group": "g5-promos-misc",
+      "smoke": [
+        {
+          "action": "modal",
+          "open": [
+            "Recusar viatura",
+            "Recusar"
+          ],
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ],
+          "steps": [
+            {
+              "action": "formInvalid",
+              "submit": [
+                "Recusar viatura",
+                "Recusar",
+                "Confirmar"
+              ]
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "missions-list",
@@ -433,8 +834,41 @@
           "actions": [
             {
               "type": "click",
-              "text": "Nova Missão"
+              "text": [
+                "Criar missão",
+                "Nova Missão"
+              ]
             }
+          ]
+        }
+      ],
+      "smoke": [
+        {
+          "action": "modal",
+          "open": [
+            "Criar missão",
+            "Nova Missão"
+          ],
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ],
+          "steps": [
+            {
+              "action": "formInvalid",
+              "submit": [
+                "Criar missão",
+                "Guardar"
+              ]
+            }
+          ]
+        },
+        {
+          "action": "modal",
+          "open": "Editar",
+          "close": [
+            "Cancelar",
+            "Fechar"
           ]
         }
       ]
@@ -449,7 +883,10 @@
           "actions": [
             {
               "type": "click",
-              "text": "Enviar Notificação"
+              "text": [
+                "Enviar notificação",
+                "Enviar Notificação"
+              ]
             }
           ]
         },
@@ -461,6 +898,29 @@
               "selector": "tbody tr:first-child td:last-child button"
             }
           ]
+        }
+      ],
+      "list": true,
+      "smoke": [
+        {
+          "action": "modal",
+          "open": [
+            "Enviar notificação",
+            "Enviar Notificação"
+          ],
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ],
+          "steps": [
+            {
+              "action": "formInvalid",
+              "submit": "Enviar"
+            }
+          ]
+        },
+        {
+          "action": "rowMenu"
         }
       ]
     },
@@ -477,6 +937,17 @@
               "selector": "tbody tr:first-child"
             }
           ]
+        }
+      ],
+      "list": true,
+      "smoke": [
+        {
+          "action": "click",
+          "selector": "tbody tr:first-child"
+        },
+        {
+          "action": "click",
+          "name": "Limpar filtros"
         }
       ]
     },
@@ -508,11 +979,26 @@
           "actions": [
             {
               "type": "click",
-              "text": "Usuários",
+              "text": [
+                "Passageiros",
+                "Usuários"
+              ],
               "exact": true,
               "nth": 0
             }
           ]
+        }
+      ],
+      "smoke": [
+        {
+          "action": "click",
+          "selector": "#dropdownInformationButton",
+          "then": "escape"
+        },
+        {
+          "action": "click",
+          "selector": "button[aria-label^='Notifica']",
+          "then": "escape"
         }
       ]
     },
@@ -524,20 +1010,37 @@
     {
       "id": "finance-reports",
       "path": "/finance/reports",
-      "group": "g6-dash-frame"
+      "group": "g6-dash-frame",
+      "list": true,
+      "minRows": 1
     },
     {
       "id": "login",
       "path": "/login",
       "group": "g6-dash-frame",
-      "public": true
+      "public": true,
+      "smoke": [
+        {
+          "action": "formInvalid",
+          "expectErrors": true,
+          "fill": {
+            "css=#emailId": "nao-existe@kandengue.test",
+            "css=#passId": "errada123"
+          },
+          "submit": [
+            "Entrar",
+            "Efetuar login"
+          ]
+        }
+      ]
     },
     {
       "id": "not-found",
       "path": "/esta-pagina-nao-existe",
       "group": "g6-dash-frame",
       "public": true,
-      "expect404": true
+      "expect404": true,
+      "expectText": "Algo está faltando"
     },
     {
       "id": "work-tasks",
@@ -563,22 +1066,103 @@
             }
           ]
         }
+      ],
+      "smoke": [
+        {
+          "action": "click",
+          "name": "Lista"
+        },
+        {
+          "action": "click",
+          "name": "Quadro"
+        },
+        {
+          "action": "modal",
+          "open": "Nova tarefa",
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ],
+          "steps": [
+            {
+              "action": "formInvalid",
+              "submit": "Criar tarefa"
+            },
+            {
+              "action": "formValid",
+              "fill": {
+                "Título": "Tarefa de teste {{rand}}"
+              },
+              "submit": "Criar tarefa"
+            }
+          ]
+        }
       ]
     },
     {
       "id": "work-projects",
       "path": "/work/projects",
-      "group": "g6-dash-frame"
+      "group": "g6-dash-frame",
+      "smoke": [
+        {
+          "action": "modal",
+          "open": [
+            "Novo projecto",
+            "Novo projeto"
+          ],
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ],
+          "steps": [
+            {
+              "action": "formInvalid",
+              "submit": [
+                "Criar projecto",
+                "Criar projeto"
+              ]
+            }
+          ]
+        },
+        {
+          "action": "click",
+          "name": "Concluídos"
+        },
+        {
+          "action": "click",
+          "name": "Arquivados"
+        },
+        {
+          "action": "click",
+          "name": "Activos"
+        }
+      ]
     },
     {
       "id": "work-project",
       "path": "/work/projects/{workProject}",
-      "group": "g6-dash-frame"
+      "group": "g6-dash-frame",
+      "smoke": [
+        {
+          "action": "click",
+          "name": "Lista"
+        },
+        {
+          "action": "click",
+          "name": "Quadro"
+        }
+      ]
     },
     {
       "id": "work-calendar",
       "path": "/work/calendar",
-      "group": "g6-dash-frame"
+      "group": "g6-dash-frame",
+      "smoke": [
+        {
+          "action": "click",
+          "name": "Hoje"
+        }
+      ]
     },
     {
       "id": "work-reports",
@@ -610,6 +1194,37 @@
             }
           ]
         }
+      ],
+      "smoke": [
+        {
+          "action": "modal",
+          "open": "Novo departamento",
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ],
+          "steps": [
+            {
+              "action": "formInvalid",
+              "submit": "Criar departamento"
+            },
+            {
+              "action": "formValid",
+              "fill": {
+                "Nome": "Departamento de Teste {{rand}}"
+              },
+              "submit": "Criar departamento"
+            }
+          ]
+        },
+        {
+          "action": "modal",
+          "open": "Ver perfis",
+          "close": [
+            "Fechar",
+            "Cancelar"
+          ]
+        }
       ]
     },
     {
@@ -620,12 +1235,31 @@
     {
       "id": "pricing-profile-new",
       "path": "/pricing/profiles/new",
-      "group": "g7-pricing-settings"
+      "group": "g7-pricing-settings",
+      "smoke": [
+        {
+          "action": "formInvalid",
+          "submit": "Gravar perfil"
+        }
+      ]
     },
     {
       "id": "pricing-profile-edit",
       "path": "/pricing/profiles/edit/{profileEdit}",
-      "group": "g7-pricing-settings"
+      "group": "g7-pricing-settings",
+      "smoke": [
+        {
+          "action": "click",
+          "name": "Acrescentar faixa"
+        },
+        {
+          "action": "formInvalid",
+          "fill": {
+            "css=input[type=number] >> nth=0": "-5"
+          },
+          "submit": "Gravar perfil"
+        }
+      ]
     },
     {
       "id": "pricing-rules",
@@ -635,12 +1269,24 @@
     {
       "id": "pricing-rule-new",
       "path": "/pricing/rules/new",
-      "group": "g7-pricing-settings"
+      "group": "g7-pricing-settings",
+      "smoke": [
+        {
+          "action": "formInvalid",
+          "submit": "Gravar regra"
+        }
+      ]
     },
     {
       "id": "pricing-rule-edit",
       "path": "/pricing/rules/edit/{ruleEdit}",
-      "group": "g7-pricing-settings"
+      "group": "g7-pricing-settings",
+      "smoke": [
+        {
+          "action": "click",
+          "name": "Acrescentar janela"
+        }
+      ]
     },
     {
       "id": "pricing-weather",
@@ -656,12 +1302,40 @@
             }
           ]
         }
+      ],
+      "smoke": [
+        {
+          "action": "click",
+          "name": "Chuva forte"
+        },
+        {
+          "action": "click",
+          "name": "Sem chuva"
+        },
+        {
+          "action": "click",
+          "name": "Chuva fraca"
+        },
+        {
+          "action": "formValid",
+          "submit": "/Activar chuva fraca/"
+        }
       ]
     },
     {
       "id": "pricing-simulator",
       "path": "/pricing/simulator",
-      "group": "g7-pricing-settings"
+      "group": "g7-pricing-settings",
+      "smoke": [
+        {
+          "action": "click",
+          "name": "Chuva forte"
+        },
+        {
+          "action": "click",
+          "name": "Sem chuva"
+        }
+      ]
     },
     {
       "id": "settings",
@@ -673,7 +1347,10 @@
           "actions": [
             {
               "type": "click",
-              "text": "Referência",
+              "text": [
+                "Indicações",
+                "Referência"
+              ],
               "exact": true
             }
           ]
@@ -707,6 +1384,27 @@
               "exact": true
             }
           ]
+        }
+      ],
+      "smoke": [
+        {
+          "action": "tab",
+          "name": [
+            "Indicações",
+            "Referência"
+          ]
+        },
+        {
+          "action": "tab",
+          "name": "Versões das apps"
+        },
+        {
+          "action": "tab",
+          "name": "Dados bancários"
+        },
+        {
+          "action": "tab",
+          "name": "Regiões"
         }
       ]
     }

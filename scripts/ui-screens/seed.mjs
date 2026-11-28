@@ -1044,7 +1044,8 @@ function seedMisc() {
       phone: phoneOf(400 + k),
       province,
       gender,
-      type_candidacy: 'driver',
+      // The website writes these two values (becomeDriver.tsx, workWithUs.tsx).
+      type_candidacy: k % 4 === 3 ? 'Serviços Geral' : 'Motorista',
       identity_card: placeholder('Bilhete de identidade', 640, 420, 200),
       identities_card: [placeholder('Bilhete (frente)', 640, 420, 200), placeholder('Bilhete (verso)', 640, 420, 200)],
       curriculum: placeholder('Currículo', 480, 640, 280),

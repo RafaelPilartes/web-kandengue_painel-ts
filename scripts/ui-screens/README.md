@@ -15,14 +15,15 @@ Names are invented, phones are `+244 900 000 xxx`, emails end in `.test`.
 | `stack.sh` | starts the emulators, seeds, starts the API and the panel; `stop` kills only what it started |
 | `seed.mjs` | the synthetic data (also writes `ids.json`, the ids `routes.json` uses) |
 | `capture.mjs` | Playwright: logs in through the real login screen and captures `routes.json` |
+| `smoke.mjs` | Playwright smoke test: runs the `smoke` steps of `routes.json` and fails on console errors, failed requests, bad text, money without Kz, clipped or overlapping elements |
+| `lib.mjs` | what `capture.mjs` and `smoke.mjs` share: arguments, ids, `settle`, `login`, themed context |
 | `routes.json` | every route, its group, and extra states (tabs, modals) |
 
 ## One-time setup
 
 ```bash
 cd web-kandengue_painel-ts
-npm install                      # playwright is a devDependency
-npx playwright install chromium
+npm install                      # playwright is a devDependency (the installed Google Chrome is used; no browser download)
 ```
 
 Needs Java (for the Firestore emulator), `firebase-tools`, and the API repo
@@ -80,3 +81,68 @@ overlay does not span a full-page capture); tab and expanded states are full pag
 
 `/tmp/ui-stack-emulators.log`, `/tmp/ui-stack-seed.log`, `/tmp/ui-stack-api.log`,
 `/tmp/ui-stack-panel.log`; PIDs in `/tmp/ui-stack.pids`.
+
+## Smoke test (`smoke.mjs`)
+
+Required by the root `CLAUDE.md` ("Verificação de um grupo ou fase"): a real-browser pass over
+every route of a group. It needs the stack (`stack.sh start`) and uses the same login as the capture.
+
+```bash
+node scripts/ui-screens/smoke.mjs --group g3-lists            # one group
+node scripts/ui-screens/smoke.mjs --group all --out /tmp/ui-smoke
+node scripts/ui-screens/smoke.mjs --only drivers-list --theme dark
+SMOKE_VERBOSE=1 node scripts/ui-screens/smoke.mjs --group all # prints each step
+```
+
+Report: `<out>/<group>.md` and `.json` (default `/tmp/ui-smoke`), plus a screenshot
+(`<out>/<group>/<route>--N.png`) for each step that produced a failure. Exit code 1 when
+anything failed; every route runs to the end and all failures are listed. A full `--group all`
+run takes roughly 40 minutes.
+
+### What fails a route
+
+| kind | meaning |
+| --- | --- |
+| `console` | `console.error` or an uncaught page error |
+| `request` | failed request, or HTTP >= 400 from the local API / emulators |
+| `text` | `undefined`, `NaN`, `[object Object]` or `Invalid Date` on screen or in a field |
+| `money` | a money value without `Kz`: cells under a Valor / Saldo / Total / Ganho / Preço / Tarifa / Montante / Empresa / Fundo / Falta / Extracto header, label + value pairs with those labels, or a bare `1 234,00` number. Columns that are counts (corridas, usos, ...) are excluded. A header saying "Kz" does NOT excuse the cells |
+| `layout` | text sticking out of an `overflow: hidden` box without ellipsis; interactive elements overlapping (only those actually on top at their centre); page frozen (`body` overflow hidden) with no dialog open |
+| `page` | 404 page, error boundary, no-access page, redirect to login |
+| `step` | a declared step did not behave: no list growth, search without results, dialog that does not close with Esc or its button, invalid submit without any error, valid submit without success feedback |
+
+### Allowlist
+
+In `smoke.mjs`, object `ALLOW`, one `reason` per entry. Keep it minimal: an entry hides a problem.
+Today: the console line "Failed to load resource" (the same failure is reported under `request`
+with its URL), Firestore listen channels aborted on navigation, and image loads cancelled by a navigation.
+
+### `smoke` steps in `routes.json`
+
+Route flags: `list: true` (click "Carregar mais" and check the rows grew or "Não há mais resultados"
+shows; at least one row), `search: "<term in the seed>"` (type it, results must appear, clear it),
+`rows` (row selector, default `tbody tr`), `minRows`, `expectText`, `smoke: false` (skip).
+`smoke: [...]` is a list of steps. Names are strings (case-insensitive substring), `/regex/`, or an
+array of alternatives, so a label renamed by the UI phase only needs a second entry:
+
+| step | fields |
+| --- | --- |
+| `loadMore` / `search` | normally implied by `list` / `search`; `search` also takes `placeholder`, `expect` (`false` skips the "term is visible" check) |
+| `tab` | `name`, `in` (css scope, e.g. `main`), `selector`, `expect` |
+| `click` | `name` or `selector`, `in`, `expect`, `then: "escape"` |
+| `rowMenu` | opens the actions menu of the first row and closes it |
+| `modal` | `open`, `close` (default Cancelar / Fechar), `pre: "rowMenu"`, `steps: [...]`. Opens, checks Esc closes, reopens, checks the close button closes, then runs the inner steps |
+| `formInvalid` | `submit`, optional `fill`, `expectError`: submit; an error message / invalid field / error toast must appear, and nothing may navigate away or close the dialog |
+| `formValid` | `fill`, `submit`, optional `expect`: submit; a success toast, the expected text, a navigation or a closed dialog must follow. **Writes to the emulator** |
+
+`fill` keys are a label, a placeholder, `a|b` alternatives, or `css=<selector>`; values are text (with
+`{{rand}}` letters and `{{num}}` digits so reruns do not collide), `{select: "text"}` or `{check: true}`.
+Native `confirm()` dialogs are accepted only during a `formValid`, dismissed otherwise.
+
+### Valid submits write data
+
+`formValid` steps create documents in the emulator (a department, a task, a promotion ...). Reset
+with `stack.sh stop && stack.sh start` (the emulators start empty and are reseeded). Reruns without a
+reset still work because the values are randomised. Driver / passenger creation has no `formValid` on
+purpose: the panel creates the account with the client SDK and that signs the admin in as the new
+user, which ends the harness session.
