@@ -17,8 +17,17 @@ import { routsNameMain } from '@/constants/routsName'
  * perguntando-lhe.
  */
 export function BalancesPage() {
-  const { emFalta, negativas, somaEmFalta, total, minimo, isLoading, refetch } =
-    useLowBalanceViewModel()
+  const {
+    emFalta,
+    negativas,
+    somaEmFalta,
+    total,
+    incomplete,
+    scanLimit,
+    minimo,
+    isLoading,
+    refetch
+  } = useLowBalanceViewModel()
 
   const itemsBreadcrumbs = [
     { label: 'Início', to: '/' },
@@ -47,6 +56,16 @@ export function BalancesPage() {
         </div>
       ) : (
         <>
+          {incomplete && (
+            <p
+              role="status"
+              className="flex items-center gap-2 rounded-md border border-yellow-300 bg-yellow-50 px-4 py-3 text-sm text-yellow-800 dark:border-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-200"
+            >
+              <AlertTriangle size={16} className="shrink-0" />
+              Só os primeiros {scanLimit} saldos são analisados — de {total}{' '}
+              carteiras. A lista pode estar incompleta.
+            </p>
+          )}
           <div className="grid gap-4 sm:grid-cols-3">
             <Resumo
               label="Abaixo do mínimo"

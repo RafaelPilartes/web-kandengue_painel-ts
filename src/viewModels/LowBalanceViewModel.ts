@@ -24,12 +24,22 @@ export type SaldoEmFalta = {
  * São dezenas de carteiras, não milhares: trazer todas e filtrar aqui custa
  * uma leitura por carteira e não esconde nada.
  */
+/** How many wallets are read and analysed in memory. */
+export const LOW_BALANCE_SCAN_LIMIT = 500
+
 export function useLowBalanceViewModel() {
   const { data, isLoading, refetch } = useQuery({
     queryKey: [firebaseCollections.wallets.root, 'todas'],
     // Not a `where('balance', '<', min)`: see the note above. One page of up to
     // 500 wallets, filtered below, so wallets without `balance` still show up.
-    queryFn: () => walletUseCase.executeGetPage({ limit: 500 }),
+    queryFn: () => walletUseCase.executeGetPage({ limit: LOW_BALANCE_SCAN_LIMIT }),
+    staleTime: 1000 * 30
+  })
+
+  // True total from the server: the page above stops at the scan limit.
+  const { data: walletCount } = useQuery({
+    queryKey: [firebaseCollections.wallets.root, 'count'],
+    queryFn: () => walletUseCase.executeCount(),
     staleTime: 1000 * 30
   })
 
@@ -53,14 +63,20 @@ export function useLowBalanceViewModel() {
 
     return {
       emFalta,
-      total: todas.length,
+      loaded: todas.length,
       negativas: emFalta.filter(i => i.negativo).length,
       somaEmFalta: emFalta.reduce((acc, i) => acc + i.falta, 0)
     }
   }, [data])
 
+  const total = walletCount ?? resultado.loaded
+
   return {
     ...resultado,
+    total,
+    /** True when there are wallets beyond the ones that were analysed. */
+    incomplete: total > resultado.loaded,
+    scanLimit: LOW_BALANCE_SCAN_LIMIT,
     minimo: DRIVER_MIN_WALLET_BALANCE,
     isLoading,
     refetch
