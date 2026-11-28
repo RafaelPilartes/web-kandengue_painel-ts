@@ -42,12 +42,12 @@ describe('FirebaseMissionProgressDAO', () => {
       last_updated: ts('2026-01-01')
     })
 
-    const found = await dao.getProgress('drv-1', 'miss-1')
+    const [found] = await dao.getAllProgressByDriver('drv-1')
     expect(found?.current_count).toBe(2)
   })
 
-  it('getProgress devolve null quando não existe', async () => {
-    expect(await dao.getProgress('drv-x', 'miss-x')).toBeNull()
+  it('getAllProgressByDriver returns an empty list when there is none', async () => {
+    expect(await dao.getAllProgressByDriver('drv-x')).toEqual([])
   })
 
   it('CORRIGIDO: last_updated volta como Date, não como Timestamp', async () => {
@@ -62,7 +62,7 @@ describe('FirebaseMissionProgressDAO', () => {
       completed_at: ts('2026-01-02')
     })
 
-    const found = await dao.getProgress('drv-1', 'miss-1')
+    const [found] = await dao.getAllProgressByDriver('drv-1')
     expect(found?.last_updated).toBeInstanceOf(Date)
     expect(found?.last_updated).not.toBeInstanceOf(Timestamp)
     expect(found?.completed_at).toBeInstanceOf(Date)

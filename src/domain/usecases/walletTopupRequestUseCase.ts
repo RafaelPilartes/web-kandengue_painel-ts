@@ -44,23 +44,6 @@ export class WalletTopupRequestUseCase extends BaseUseCase {
     )
   }
 
-  executeGetAllByField(
-    field: FieldPath<WalletTopupRequestEntity>,
-    value: unknown,
-    limit?: number
-  ): Promise<ListResponseType<WalletTopupRequestEntity[]>> {
-    return this.run('getAllByField', async () => {
-      const filters = { [field]: value } as Partial<WalletTopupRequestEntity>
-
-      const { data, pagination } = await this.repository.getAll({
-        filters,
-        limit
-      })
-
-      return { data, pagination }
-    })
-  }
-
   executeCreate(
     walletTopupRequest: Omit<WalletTopupRequestEntity, 'id'>
   ): Promise<WalletTopupRequestEntity> {

@@ -44,23 +44,6 @@ export class NotificationUseCase extends BaseUseCase {
     )
   }
 
-  executeGetAllByField(
-    field: FieldPath<NotificationEntity>,
-    value: unknown,
-    limit?: number
-  ): Promise<ListResponseType<NotificationEntity[]>> {
-    return this.run('getAllByField', async () => {
-      const filters = { [field]: value } as Partial<NotificationEntity>
-
-      const { data, pagination } = await this.repository.getAll({
-        filters,
-        limit
-      })
-
-      return { data, pagination }
-    })
-  }
-
   executeCreate(
     notification: Omit<NotificationEntity, 'id'>
   ): Promise<NotificationEntity> {

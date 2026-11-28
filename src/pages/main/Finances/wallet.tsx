@@ -8,7 +8,7 @@ import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { InputWithButton } from '@/components/input/InputWithButton'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
 import { EntitySearchSelect } from '@/components/selects/EntitySearchSelect'
-import ExportToExcel from '@/components/ExportToExcel'
+import { ExportListButton } from '@/components/ExportListButton'
 import { ListFooter } from '@/components/ListFooter'
 
 // Interfaces
@@ -20,7 +20,8 @@ import {
   useWalletsActions,
   useWalletsList,
   useWalletsCount,
-  useWalletIdSearch
+  useWalletIdSearch,
+  fetchWalletsPage
 } from '@/viewModels/WalletViewModel'
 import { useSearchTerm } from '@/hooks/useSearchTerm'
 import { toWalletExportRows } from '@/utils/exportRows'
@@ -56,7 +57,6 @@ export function WalletsPage() {
 
   const wallets = search.active ? (found.data ?? []) : list.items
   const isLoadingWallets = search.active ? found.isLoading : list.isLoading
-  const dataToExport = useMemo(() => toWalletExportRows(wallets), [wallets])
 
   // Estados para modais
   const [rowSelect, setRowSelect] = useState<WalletInterface | null>(null)
@@ -198,14 +198,13 @@ export function WalletsPage() {
             Adicionar {namePageSingular}
           </button>
 
-          <ExportToExcel
-            data={dataToExport}
+          <ExportListButton
+            count={count}
+            fetchPage={(after, limit) => fetchWalletsPage({ filters, limit, after })}
+            toRows={toWalletExportRows}
             filename="wallets"
-            sheetName="Carteiras"
-            titlePage="Lista de Carteiras e Transações"
-            imageSrc="/logo/logo.png"
-            orientation="landscape"
-            scale={0.8}
+            title="Carteiras"
+            searchRows={search.active ? wallets : null}
           />
         </div>
 

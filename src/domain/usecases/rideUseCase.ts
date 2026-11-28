@@ -7,7 +7,6 @@ import type {
   AggregateQuery,
   AggregateSpec,
   FieldPath,
-  ListenOptions,
   QueryOptions
 } from '@/core/interfaces/IBaseRepository'
 
@@ -47,23 +46,6 @@ export class RideUseCase extends BaseUseCase {
     return this.run('getOneByField', () =>
       this.repository.getOneByField(field, value)
     )
-  }
-
-  executeGetAllByField(
-    field: FieldPath<RideEntity>,
-    value: unknown,
-    limit?: number
-  ): Promise<ListResponseType<RideEntity[]>> {
-    return this.run('getAllByField', async () => {
-      const filters = { [field]: value } as Partial<RideEntity>
-
-      const { data, pagination } = await this.repository.getAll({
-        filters,
-        limit
-      })
-
-      return { data, pagination }
-    })
   }
 
   executeCreate(ride: Omit<RideEntity, 'id'>): Promise<RideEntity> {
@@ -132,51 +114,6 @@ export class RideUseCase extends BaseUseCase {
     }, onError)
   }
 
-  /**
-   * Antes era um método próprio do DAO, escutando só a alteração `added`.
-   * Traduzido para `listenAllByField`, que o `BaseFirebaseDAO` já tem —
-   * `limit: 1` preserva "só o primeiro resultado".
-   */
-  executeListenByField(
-    field: FieldPath<RideEntity>,
-    value: string,
-    onUpdate: (ride: RideEntity) => void,
-    onError?: (err: Error) => void
-  ): () => void {
-    return this.repository.listenAllByField(
-      field,
-      value,
-      rides => {
-        if (rides.length) onUpdate(rides[0])
-      },
-      onError,
-      { limit: 1 }
-    )
-  }
-
-  executeListenAllByField(
-    field: FieldPath<RideEntity>,
-    value: unknown,
-    onUpdate: (rides: RideEntity[]) => void,
-    onError?: (err: Error) => void,
-    options: Omit<ListenOptions<RideEntity>, 'filters'> = {}
-  ): () => void {
-    return this.repository.listenAllByField(
-      field,
-      value,
-      onUpdate,
-      onError,
-      options
-    )
-  }
-
-  executeListenAll(
-    onUpdate: (rides: RideEntity[]) => void,
-    onError?: (err: Error) => void,
-    options: ListenOptions<RideEntity> = {}
-  ): () => void {
-    return this.repository.listenAll(onUpdate, onError, options)
-  }
 }
 
 export const rideUseCase = new RideUseCase()

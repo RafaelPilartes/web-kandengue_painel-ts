@@ -34,7 +34,7 @@ type loginUserType = z.infer<typeof loginUserSchema>
 export function Login() {
   const { addAdmin } = useAdminStore()
 
-  const { fetchAllAdminsByField, updateAdmin } = useAdminsActions()
+  const { fetchAdminByEmail, updateAdmin } = useAdminsActions()
   const { login, isLoggingIn, loginError } = useAuthViewModel()
 
   const {
@@ -85,12 +85,11 @@ export function Login() {
           )
         }
 
-        const response = await fetchAllAdminsByField(
-          'email',
-          authRes.user.email
+        // permission-denied is thrown (caught below, shown by
+        // mapFirebaseError); null means the admin document does not exist.
+        const adminData: AdminEntity | null = await fetchAdminByEmail(
+          authRes.user.email ?? dataForm.email
         )
-
-        const adminData: AdminEntity | null = response?.data[0] ?? null
 
         if (adminData) {
           // Actualiza o firebase_uid se não existir

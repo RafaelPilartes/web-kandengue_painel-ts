@@ -1,21 +1,5 @@
-export interface ApiResponse<T> {
-  error: boolean
-  msg: string
-  data?: T
-  chats?: T
-  id?: number
-  url?: T
-  count?: number
-  pagination?: {
-    limit: number | null
-    offset: number
-    count: number
-  }
-}
-
 export type paginationType = {
   limit: number | null
-  offset?: any | null
   /** Nº de itens NESTA página — não o total da colecção (para isso, `count()`). */
   count: number
   /** ID do último documento devolvido — passar em `after` para a página seguinte. */

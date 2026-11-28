@@ -7,7 +7,7 @@ import { Spinner } from 'phosphor-react'
 // Components
 import TableRow from '@/components/table/TableRowUser'
 import { Breadcrumbs } from '@/components/Breadcrumbs'
-import ExportToExcel from '@/components/ExportToExcel'
+import { ExportListButton } from '@/components/ExportListButton'
 import { ListFooter } from '@/components/ListFooter'
 import { InputWithButton } from '@/components/input/InputWithButton'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
@@ -26,7 +26,8 @@ import {
   useUsersActions,
   useUsersList,
   useUserCount,
-  useUserSearch
+  useUserSearch,
+  fetchUsersPage
 } from '@/viewModels/UserViewModel'
 import { useSearchTerm } from '@/hooks/useSearchTerm'
 import { toUserExportRows } from '@/utils/exportRows'
@@ -47,7 +48,6 @@ export function UserPage() {
 
   const users = search.active ? (found.data ?? []) : list.items
   const isLoadingUsers = search.active ? found.isLoading : list.isLoading
-  const dataToExport = useMemo(() => toUserExportRows(users), [users])
 
   // Estados para modais
   const [rowSelect, setRowSelect] = useState<UserInterface | null>(null)
@@ -160,14 +160,13 @@ export function UserPage() {
             Cadastrar {namePageSingular}
           </button>
 
-          <ExportToExcel
-            data={dataToExport}
-            filename="users"
-            sheetName="Useristradores"
-            titlePage="Lista de Useristradores"
-            imageSrc="/logo/logo.png"
-            orientation="landscape"
-            scale={0.8}
+          <ExportListButton
+            count={count}
+            fetchPage={(after, limit) => fetchUsersPage({ filters, limit, after })}
+            toRows={toUserExportRows}
+            filename="passengers"
+            title="Passageiros"
+            searchRows={search.active ? users : null}
           />
         </div>
 

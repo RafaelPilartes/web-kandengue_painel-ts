@@ -48,23 +48,6 @@ export class TransactionUseCase extends BaseUseCase {
     )
   }
 
-  executeGetAllByField(
-    field: FieldPath<TransactionEntity>,
-    value: unknown,
-    limit?: number
-  ): Promise<ListResponseType<TransactionEntity[]>> {
-    return this.run('getAllByField', async () => {
-      const filters = { [field]: value } as Partial<TransactionEntity>
-
-      const { data, pagination } = await this.repository.getAll({
-        filters,
-        limit
-      })
-
-      return { data, pagination }
-    })
-  }
-
   executeCreate(
     transaction: Omit<TransactionEntity, 'id'>
   ): Promise<TransactionEntity> {

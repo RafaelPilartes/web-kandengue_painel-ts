@@ -51,23 +51,6 @@ export class UserUseCase extends BaseUseCase {
     )
   }
 
-  executeGetAllByField(
-    field: FieldPath<UserEntity>,
-    value: unknown,
-    limit?: number
-  ): Promise<ListResponseType<UserEntity[]>> {
-    return this.run('getAllByField', async () => {
-      const filters = { [field]: value } as Partial<UserEntity>
-
-      const { data, pagination } = await this.repository.getAll({
-        filters,
-        limit
-      })
-
-      return { data, pagination }
-    })
-  }
-
   executeCreate(user: Omit<UserEntity, 'id'>): Promise<UserEntity> {
     return this.run('create', () => {
       if (!user.name || !user.email) {

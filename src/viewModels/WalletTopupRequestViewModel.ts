@@ -157,6 +157,36 @@ export function useWalletTopupRequestsActions() {
 const TOPUPS_PAGE_SIZE = 20
 const TOPUP_SEARCH_LIMIT = 10
 
+/**
+ * One cursor page of top-up requests, newest first. The list and the xlsx
+ * export share it, so the exported file follows exactly the screen's filters.
+ */
+export function fetchWalletTopupRequestsPage({
+  filters,
+  anyOf,
+  range,
+  orderBy = 'created_at',
+  limit = TOPUPS_PAGE_SIZE,
+  after
+}: {
+  filters?: Partial<WalletTopupRequestEntity>
+  anyOf?: AnyOfClause
+  range?: DateRange
+  orderBy?: keyof WalletTopupRequestEntity
+  limit?: number
+  after?: string
+}) {
+  return walletTopupRequestUseCase.executeGetPage({
+    filters,
+    anyOf,
+    range,
+    orderBy,
+    orderDirection: 'desc',
+    limit,
+    after
+  })
+}
+
 /** Cursor-paginated list of top-up requests, newest first, by equality filters. */
 export function useWalletTopupRequestsList({
   filters,
@@ -181,15 +211,7 @@ export function useWalletTopupRequestsList({
       rangeKey(range)
     ],
     fetchPage: after =>
-      walletTopupRequestUseCase.executeGetPage({
-        filters,
-        anyOf,
-        range,
-        orderBy,
-        orderDirection: 'desc',
-        limit: TOPUPS_PAGE_SIZE,
-        after
-      }),
+      fetchWalletTopupRequestsPage({ filters, anyOf, range, orderBy, after }),
     enabled
   })
 }

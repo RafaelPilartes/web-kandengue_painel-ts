@@ -29,7 +29,10 @@ export function Private({ children }: Props) {
     // Verificação de admin em tempo real
     async function checkAdmin() {
       if (currentAdminData) {
-        const adminFound = await fetchAdminByEmail(currentAdminData.email)
+        // A refused read counts as "not available" here, as before.
+        const adminFound = await fetchAdminByEmail(
+          currentAdminData.email
+        ).catch(() => null)
 
         if (!adminFound) {
           showToast(

@@ -124,66 +124,8 @@ export function useRidesActions() {
 
   /** 🔹 Escutar corrida pelo campo em tempo real */
   const fieldListenerRef = useRef<null | (() => void)>(null)
-  const listenByField = (
-    field: FieldPath<RideEntity>,
-    value: string,
-    onUpdate: (d: RideEntity) => void
-  ) => {
-    if (fieldListenerRef.current) {
-      fieldListenerRef.current() // remove anterior
-    }
-    const unsubscribe = rideUseCase.executeListenByField(field, value, onUpdate, err =>
-      console.error('Erro listener corrida:', err)
-    )
-    fieldListenerRef.current = unsubscribe
-  }
-
   // 🔹 Escutar corridas em tempo real
   const allListenerRef = useRef<null | (() => void)>(null)
-  const listenAllByField = (
-    field: FieldPath<RideEntity>,
-    value: any,
-    onUpdate: (rides: RideEntity[]) => void,
-    options?: {
-      limit?: number
-      orderBy?: keyof RideEntity
-      orderDirection?: 'asc' | 'desc'
-    }
-  ) => {
-    if (allListenerRef.current) {
-      allListenerRef.current() // remove anterior
-    }
-    const unsubscribe = rideUseCase.executeListenAllByField(
-      field,
-      value,
-      onUpdate,
-      err => console.error('Erro listener motorista:', err),
-      options
-    )
-    allListenerRef.current = unsubscribe
-  }
-
-  // 🔹 Escutar corridas em tempo real
-  const listenAll = (
-    onUpdate: (rides: RideEntity[]) => void,
-    options?: {
-      filters?: Partial<RideEntity>
-      limit?: number
-      orderBy?: keyof RideEntity
-      orderDirection?: 'asc' | 'desc'
-    }
-  ) => {
-    if (allListenerRef.current) {
-      allListenerRef.current() // remove anterior
-    }
-    const unsubscribe = rideUseCase.executeListenAll(
-      onUpdate,
-      err => console.error('Erro listener motorista:', err),
-      options
-    )
-    allListenerRef.current = unsubscribe
-  }
-
   useEffect(() => {
     return () => {
       if (rideListenerRef.current) rideListenerRef.current()
@@ -217,14 +159,38 @@ export function useRidesActions() {
     fetchRideById,
 
     // REALTIME
-    listenRideRealtime,
-    listenByField,
-    listenAllByField,
-    listenAll
+    listenRideRealtime
   }
 }
 
 const RIDES_PAGE_SIZE = 20
+
+/**
+ * One cursor page of rides, newest first. The list and the xlsx export share
+ * it, so the exported file follows exactly the filters the screen shows.
+ */
+export function fetchRidesPage({
+  filters,
+  range,
+  orderBy = 'created_at',
+  limit = RIDES_PAGE_SIZE,
+  after
+}: {
+  filters?: Partial<RideEntity>
+  range?: DateRange
+  orderBy?: keyof RideEntity
+  limit?: number
+  after?: string
+}) {
+  return rideUseCase.executeGetPage({
+    filters,
+    range,
+    orderBy,
+    orderDirection: 'desc',
+    limit,
+    after
+  })
+}
 
 /** Cursor-paginated list of rides, newest first, by equality filters and range. */
 export function useRidesList({
@@ -246,15 +212,7 @@ export function useRidesList({
       orderBy,
       rangeKey(range)
     ],
-    fetchPage: after =>
-      rideUseCase.executeGetPage({
-        filters,
-        range,
-        orderBy,
-        orderDirection: 'desc',
-        limit: RIDES_PAGE_SIZE,
-        after
-      }),
+    fetchPage: after => fetchRidesPage({ filters, range, orderBy, after }),
     enabled
   })
 }

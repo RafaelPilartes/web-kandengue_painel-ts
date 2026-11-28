@@ -6,6 +6,7 @@ import {
   query,
   where,
   orderBy,
+  limit,
   onSnapshot
 } from 'firebase/firestore'
 import { deleteUser } from 'firebase/auth'
@@ -14,6 +15,9 @@ import { DriverEntity, driverConverter } from '@/core/entities/Driver'
 import { firebaseCollections } from '@/constants/firebaseCollections'
 import { auth } from '@/config/firebase.config'
 import { BaseFirebaseDAO } from './BaseFirebaseDAO'
+
+/** Most online drivers the fleet map listens to. */
+export const ONLINE_DRIVERS_CAP = 300
 
 export class FirebaseDriverDAO
   extends BaseFirebaseDAO<DriverEntity>
@@ -48,7 +52,11 @@ export class FirebaseDriverDAO
     }
   }
 
-  /** Escuta em tempo real os motoristas online — usado no mapa do painel. */
+  /**
+   * Live feed of the online drivers for the fleet map, capped at
+   * ONLINE_DRIVERS_CAP (the most recently updated). The map shows the true
+   * total next to the cap.
+   */
   listenOnlineDrivers(
     onUpdate: (drivers: DriverEntity[]) => void,
     onError?: (err: Error) => void
@@ -56,7 +64,8 @@ export class FirebaseDriverDAO
     const q = query(
       this.ref,
       where('is_online', '==', true),
-      orderBy('updated_at', 'desc')
+      orderBy('updated_at', 'desc'),
+      limit(ONLINE_DRIVERS_CAP)
     )
 
     return onSnapshot(

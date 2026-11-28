@@ -1,10 +1,10 @@
-import { useState, useMemo } from 'react'
+import { useState } from 'react'
 import { IoSearchSharp } from 'react-icons/io5'
 import { Spinner } from 'phosphor-react'
 
 // Components
 import { Breadcrumbs } from '@/components/Breadcrumbs'
-import ExportToExcel from '@/components/ExportToExcel'
+import { ExportListButton } from '@/components/ExportListButton'
 import { ListFooter } from '@/components/ListFooter'
 import { InputWithButton } from '@/components/input/InputWithButton'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
@@ -17,7 +17,8 @@ import { userStatusOptions } from '@/data/selectOption'
 import {
   useUsersList,
   useUserCount,
-  useUserSearch
+  useUserSearch,
+  fetchUsersPage
 } from '@/viewModels/UserViewModel'
 import { useSearchTerm } from '@/hooks/useSearchTerm'
 import { toUserExportRows } from '@/utils/exportRows'
@@ -35,7 +36,6 @@ export function FinancesPage() {
 
   const users = search.active ? (found.data ?? []) : list.items
   const isLoadingUsers = search.active ? found.isLoading : list.isLoading
-  const dataToExport = useMemo(() => toUserExportRows(users), [users])
 
   // Consts
   const namePageUppercase = 'Usuários'
@@ -92,14 +92,13 @@ export function FinancesPage() {
             Cadastrar {namePageSingular}
           </button>
 
-          <ExportToExcel
-            data={dataToExport}
+          <ExportListButton
+            count={count}
+            fetchPage={(after, limit) => fetchUsersPage({ filters, limit, after })}
+            toRows={toUserExportRows}
             filename="users"
-            sheetName="Useristradores"
-            titlePage="Lista de Useristradores"
-            imageSrc="/logo/logo.png"
-            orientation="landscape"
-            scale={0.8}
+            title="Utilizadores"
+            searchRows={search.active ? users : null}
           />
         </div>
 

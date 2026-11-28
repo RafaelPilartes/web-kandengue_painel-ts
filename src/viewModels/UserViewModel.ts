@@ -15,20 +15,6 @@ import { withAudit } from '@/observability/audit'
 export function useUsersActions() {
   const queryClient = useQueryClient()
 
-  /** Buscar lista de usuários por field */
-  const fetchAllUsersByField = async (
-    field: FieldPath<UserEntity>,
-    value: any,
-    limit?: number
-  ) => {
-    try {
-      return await userUseCase.executeGetAllByField(field, value, limit)
-    } catch (err) {
-      console.error('Erro ao buscar usuários por campo:', err)
-      return null
-    }
-  }
-
   /** Criar usuário */
   const createUser = useMutation({
     mutationFn: (user: Omit<UserEntity, 'id'>) =>
@@ -157,7 +143,6 @@ export function useUsersActions() {
 
   return {
 
-    fetchAllUsersByField,
     fetchOneUserByField,
     fetchUserByEmail,
 
@@ -170,6 +155,30 @@ export function useUsersActions() {
 }
 
 const USERS_PAGE_SIZE = 20
+
+/**
+ * One cursor page of users, newest first. The list and the xlsx export share it,
+ * so the exported file follows exactly the filters the screen shows.
+ */
+export function fetchUsersPage({
+  filters,
+  orderBy = 'created_at',
+  limit = USERS_PAGE_SIZE,
+  after
+}: {
+  filters?: Partial<UserEntity>
+  orderBy?: keyof UserEntity
+  limit?: number
+  after?: string
+}) {
+  return userUseCase.executeGetPage({
+    filters,
+    orderBy,
+    orderDirection: 'desc',
+    limit,
+    after
+  })
+}
 
 /**
  * Cursor-paginated list of users, newest first. `searchTerm` is the debounced
@@ -189,14 +198,7 @@ export function useUsersList({
   const searching = searchTerm.trim().length >= SEARCH_MIN_LENGTH
   return useCursorList<UserEntity>({
     queryKey: [firebaseCollections.users.root, 'list', filters, orderBy],
-    fetchPage: after =>
-      userUseCase.executeGetPage({
-        filters,
-        orderBy,
-        orderDirection: 'desc',
-        limit: USERS_PAGE_SIZE,
-        after
-      }),
+    fetchPage: after => fetchUsersPage({ filters, orderBy, after }),
     enabled: enabled && !searching
   })
 }

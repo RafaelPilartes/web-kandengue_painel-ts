@@ -18,20 +18,6 @@ import type { RideType } from '@/types/enum'
 export function useDriversActions() {
   const queryClient = useQueryClient()
 
-  /** Buscar lista de motoristas por field */
-  const fetchAllDriversByField = async (
-    field: FieldPath<DriverEntity>,
-    value: any,
-    limit?: number
-  ) => {
-    try {
-      return await driverUseCase.executeGetAllByField(field, value, limit)
-    } catch (err) {
-      console.error('Erro ao buscar motoristas por campo:', err)
-      return null
-    }
-  }
-
   /** Criar motorista */
   const createDriver = useMutation({
     mutationFn: (driver: Omit<DriverEntity, 'id'>) =>
@@ -214,7 +200,6 @@ export function useDriversActions() {
 
   return {
 
-    fetchAllDriversByField,
     fetchOneDriverByField,
 
     createDriver,
@@ -226,6 +211,19 @@ export function useDriversActions() {
     softDeleteDriver,
     fetchDriverById
   }
+}
+
+/**
+ * True number of online drivers, for the "showing X of Y" caption of the
+ * fleet map (the live listener is capped). Refreshed every 60 s.
+ */
+export function useOnlineDriverCount() {
+  return useQuery({
+    queryKey: [firebaseCollections.drivers.root, 'count', 'online'],
+    queryFn: () => driverUseCase.executeCount({ filters: { is_online: true } }),
+    staleTime: 30_000,
+    refetchInterval: 60_000
+  })
 }
 
 export function useDriversOnlineRealtime() {
@@ -254,6 +252,30 @@ export function useDriversOnlineRealtime() {
 const DRIVERS_PAGE_SIZE = 20
 
 /**
+ * One cursor page of drivers, newest first. The list and the xlsx export share it,
+ * so the exported file follows exactly the filters the screen shows.
+ */
+export function fetchDriversPage({
+  filters,
+  orderBy = 'created_at',
+  limit = DRIVERS_PAGE_SIZE,
+  after
+}: {
+  filters?: Partial<DriverEntity>
+  orderBy?: keyof DriverEntity
+  limit?: number
+  after?: string
+}) {
+  return driverUseCase.executeGetPage({
+    filters,
+    orderBy,
+    orderDirection: 'desc',
+    limit,
+    after
+  })
+}
+
+/**
  * Cursor-paginated list of drivers, newest first. `searchTerm` is the debounced
  * term: while a search is active the list is not read (the search hook is).
  */
@@ -271,14 +293,7 @@ export function useDriversList({
   const searching = searchTerm.trim().length >= SEARCH_MIN_LENGTH
   return useCursorList<DriverEntity>({
     queryKey: [firebaseCollections.drivers.root, 'list', filters, orderBy],
-    fetchPage: after =>
-      driverUseCase.executeGetPage({
-        filters,
-        orderBy,
-        orderDirection: 'desc',
-        limit: DRIVERS_PAGE_SIZE,
-        after
-      }),
+    fetchPage: after => fetchDriversPage({ filters, orderBy, after }),
     enabled: enabled && !searching
   })
 }

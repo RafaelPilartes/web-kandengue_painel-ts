@@ -19,7 +19,10 @@ import {
 import { useSearchTerm } from '@/hooks/useSearchTerm'
 import type { PickedEntity } from '@/components/selects/EntitySearchSelect'
 import { ridePersonFilter } from '@/utils/personFilter'
-import { useDriversOnlineRealtime } from '@/viewModels/DriverViewModel'
+import {
+  useDriversOnlineRealtime,
+  useOnlineDriverCount
+} from '@/viewModels/DriverViewModel'
 import { useRideMapRoutes } from '@/hook/useRideMapRoutes'
 import type { RideInterface } from '@/interfaces/IRide'
 
@@ -61,6 +64,7 @@ export function RealtimePage() {
 
   // Drivers online (fleet view)
   const { drivers: onlineDrivers } = useDriversOnlineRealtime()
+  const { data: onlineCount } = useOnlineDriverCount()
 
   const [mapCenter, setMapCenter] = useState<{
     latitude: number
@@ -277,6 +281,16 @@ export function RealtimePage() {
             </>
           )}
         </MapContainer>
+
+        {/* Fleet cap caption: the live listener is capped */}
+        {!selectedRide &&
+          onlineCount !== undefined &&
+          onlineCount > onlineDrivers.length && (
+            <p className="absolute top-3 right-3 z-[400] rounded-lg bg-white/90 dark:bg-gray-900/90 px-3 py-1.5 text-xs text-gray-600 dark:text-gray-300 shadow border border-gray-200 dark:border-gray-700">
+              A mostrar {onlineDrivers.length} de {onlineCount} motoristas
+              online.
+            </p>
+          )}
 
         {/* Overlay de Detalhes */}
         {selectedRide && (

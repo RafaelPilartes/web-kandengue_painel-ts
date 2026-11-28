@@ -29,27 +29,6 @@ export function useAdminsActions() {
     }
   }
 
-  /** Buscar lista de administradores por field */
-  const fetchAllAdminsByField = async (
-    field: FieldPath<AdminEntity>,
-    value: any,
-    limit?: number
-  ) => {
-    try {
-      return await adminUseCase.executeGetAllByField(field, value, limit)
-    } catch (err) {
-      // Engolir o erro e devolver `null` faz o chamador concluir "não
-      // existe" — e foi isso que o ecrã de login mostrou quando as regras
-      // recusaram a leitura por falta de claim no token. Uma recusa não é
-      // uma ausência: essa distingue-se, e sobe.
-      if (err instanceof AppError && err.code === 'permission-denied') {
-        throw err
-      }
-      console.error('Erro ao buscar administradores por campo:', err)
-      return null
-    }
-  }
-
   /** Criar administrador */
   const createAdmin = useMutation({
     mutationFn: (admin: Omit<AdminEntity, 'id'>) =>
@@ -126,11 +105,19 @@ export function useAdminsActions() {
     }
   }
 
-  /** Buscar administrador único (on-demand) */
+  /**
+   * Looks one admin up by e-mail (one document read, `limit 1`).
+   * `null` means "not found". A permission-denied is NOT a "not found": the
+   * rules refused the read (e.g. no role claim in the token), so it is
+   * thrown and the caller tells the two apart.
+   */
   const fetchAdminByEmail = async (email: string) => {
     try {
       return await adminUseCase.executeGetByEmail(email)
     } catch (err) {
+      if (err instanceof AppError && err.code === 'permission-denied') {
+        throw err
+      }
       console.error('Erro ao buscar administrador:', err)
       return null
     }
@@ -138,7 +125,6 @@ export function useAdminsActions() {
 
   return {
 
-    fetchAllAdminsByField,
     fetchOneAdminByField,
     fetchAdminByEmail,
 
@@ -150,6 +136,30 @@ export function useAdminsActions() {
 }
 
 const ADMINS_PAGE_SIZE = 20
+
+/**
+ * One cursor page of admins, newest first. The list and the xlsx export share it,
+ * so the exported file follows exactly the filters the screen shows.
+ */
+export function fetchAdminsPage({
+  filters,
+  orderBy = 'created_at',
+  limit = ADMINS_PAGE_SIZE,
+  after
+}: {
+  filters?: Partial<AdminEntity>
+  orderBy?: keyof AdminEntity
+  limit?: number
+  after?: string
+}) {
+  return adminUseCase.executeGetPage({
+    filters,
+    orderBy,
+    orderDirection: 'desc',
+    limit,
+    after
+  })
+}
 
 /**
  * Cursor-paginated list of admins, newest first. `searchTerm` is the debounced
@@ -169,14 +179,7 @@ export function useAdminsList({
   const searching = searchTerm.trim().length >= SEARCH_MIN_LENGTH
   return useCursorList<AdminEntity>({
     queryKey: [firebaseCollections.admins.root, 'list', filters, orderBy],
-    fetchPage: after =>
-      adminUseCase.executeGetPage({
-        filters,
-        orderBy,
-        orderDirection: 'desc',
-        limit: ADMINS_PAGE_SIZE,
-        after
-      }),
+    fetchPage: after => fetchAdminsPage({ filters, orderBy, after }),
     enabled: enabled && !searching
   })
 }

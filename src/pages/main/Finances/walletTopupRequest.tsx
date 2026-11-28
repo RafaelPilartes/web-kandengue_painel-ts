@@ -8,7 +8,7 @@ import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { InputWithButton } from '@/components/input/InputWithButton'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
 import { EntitySearchSelect } from '@/components/selects/EntitySearchSelect'
-import ExportToExcel from '@/components/ExportToExcel'
+import { ExportListButton } from '@/components/ExportListButton'
 import { ListFooter } from '@/components/ListFooter'
 
 // Interfaces
@@ -19,7 +19,8 @@ import {
   useWalletTopupRequestsActions,
   useWalletTopupRequestsList,
   useWalletTopupRequestsCount,
-  useWalletTopupRequestsSearch
+  useWalletTopupRequestsSearch,
+  fetchWalletTopupRequestsPage
 } from '@/viewModels/WalletTopupRequestViewModel'
 import { useSearchTerm } from '@/hooks/useSearchTerm'
 import { toWalletTopupRequestExportRows } from '@/utils/exportRows'
@@ -63,10 +64,6 @@ export function WalletTopupRequestsPage() {
   const isLoadingWalletTopupRequests = search.active
     ? found.isLoading
     : list.isLoading
-  const dataToExport = useMemo(
-    () => toWalletTopupRequestExportRows(walletTopupRequests),
-    [walletTopupRequests]
-  )
 
   // Nome e telefone do motorista de cada linha. A lista só guarda o
   // `user_id`, e era por isso que a fila mostrava o id da carteira.
@@ -246,15 +243,14 @@ export function WalletTopupRequestsPage() {
 
       {/* Ações */}
       <div className="w-full flex flex-row justify-between items-end">
-        <ExportToExcel
-          data={dataToExport}
-          filename="walletTopupRequests"
-          sheetName="Carteiras"
-          titlePage="Lista de Carteiras e Transações"
-          imageSrc="/logo/logo.png"
-          orientation="landscape"
-          scale={0.8}
-        />
+        <ExportListButton
+            count={count}
+            fetchPage={(after, limit) => fetchWalletTopupRequestsPage({ filters, limit, after })}
+            toRows={toWalletTopupRequestExportRows}
+            filename="walletTopupRequests"
+            title="Carregamentos"
+            searchRows={search.active ? walletTopupRequests : null}
+          />
 
         <div className="w-full max-w-sm">
           <InputWithButton

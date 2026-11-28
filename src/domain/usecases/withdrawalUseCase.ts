@@ -9,7 +9,6 @@ import type {
   AggregateQuery,
   QueryOptions
 } from '@/core/interfaces/IBaseRepository'
-import type { WithdrawalStatus } from '@rafaelpilartes/kandengue-shared/types'
 
 
 /**
@@ -38,21 +37,6 @@ export class WithdrawalUseCase extends BaseUseCase {
 
   executeGetById(id: string): Promise<WithdrawalRequestEntity | null> {
     return this.run('getById', () => this.repository.getById(id))
-  }
-
-  /** Delega no `count` do motor. */
-  /**
-   * Devolve 0 se a contagem falhar, em vez de propagar — comportamento que o
-   * service tinha de propósito. É um número decorativo no cabeçalho; deixá-lo
-   * rebentar tiraria a página inteira por causa de um contador.
-   */
-  async executeCountByStatus(status: WithdrawalStatus): Promise<number> {
-    try {
-      return await this.repository.countByStatus(status)
-    } catch (err) {
-      console.warn('Falha ao contar saques:', err)
-      return 0
-    }
   }
 
   /**

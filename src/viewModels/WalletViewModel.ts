@@ -4,7 +4,6 @@ import { useCursorList } from '@/hooks/useCursorList'
 import { SEARCH_MIN_LENGTH } from '@rafaelpilartes/kandengue-shared/functions'
 import { walletUseCase } from '@/domain/usecases/walletUseCase'
 import { WalletEntity } from '@/core/entities/Wallet'
-import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
 
 /**
@@ -13,20 +12,6 @@ import { firebaseCollections } from '@/constants/firebaseCollections'
  */
 export function useWalletsActions() {
   const queryClient = useQueryClient()
-
-  /** Buscar lista de Carteiras por field */
-  const fetchAllWalletsByField = async (
-    field: FieldPath<WalletEntity>,
-    value: any,
-    limit?: number
-  ) => {
-    try {
-      return await walletUseCase.executeGetAllByField(field, value, limit)
-    } catch (err) {
-      console.error('Erro ao buscar carteiras por campo:', err)
-      return null
-    }
-  }
 
   /** Criar carteira — no servidor, com auditoria dentro da transacção */
   const createWallet = useMutation({
@@ -88,7 +73,6 @@ export function useWalletsActions() {
 
   return {
 
-    fetchAllWalletsByField,
     fetchOneWalletByField,
 
     createWallet,
@@ -98,6 +82,30 @@ export function useWalletsActions() {
 }
 
 const WALLETS_PAGE_SIZE = 20
+
+/**
+ * One cursor page of wallets, newest first. The list and the xlsx export share it,
+ * so the exported file follows exactly the filters the screen shows.
+ */
+export function fetchWalletsPage({
+  filters,
+  orderBy = 'created_at',
+  limit = WALLETS_PAGE_SIZE,
+  after
+}: {
+  filters?: Partial<WalletEntity>
+  orderBy?: keyof WalletEntity
+  limit?: number
+  after?: string
+}) {
+  return walletUseCase.executeGetPage({
+    filters,
+    orderBy,
+    orderDirection: 'desc',
+    limit,
+    after
+  })
+}
 
 /** Cursor-paginated list of wallets, newest first, by equality filters. */
 export function useWalletsList({
@@ -111,14 +119,7 @@ export function useWalletsList({
 } = {}) {
   return useCursorList<WalletEntity>({
     queryKey: [firebaseCollections.wallets.root, 'list', filters, orderBy],
-    fetchPage: after =>
-      walletUseCase.executeGetPage({
-        filters,
-        orderBy,
-        orderDirection: 'desc',
-        limit: WALLETS_PAGE_SIZE,
-        after
-      }),
+    fetchPage: after => fetchWalletsPage({ filters, orderBy, after }),
     enabled
   })
 }
