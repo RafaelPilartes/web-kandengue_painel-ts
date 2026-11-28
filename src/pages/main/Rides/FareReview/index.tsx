@@ -7,7 +7,8 @@ import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { BadgeSimple } from '@/components/badge/BadgeSimple'
 import { FareReviewMap } from './FareReviewMap'
 
-import { useRidesViewModel } from '@/viewModels/RideViewModel'
+import { useRidesActions, useRidesList } from '@/viewModels/RideViewModel'
+import { LoadMore } from '@/components/LoadMore'
 import type { RideEntity } from '@/core/entities/Ride'
 import {
   compareQuotedToCharged,
@@ -71,23 +72,24 @@ export function FareReviewPage() {
   const [reason, setReason] = useState<ReviewReasonFilter>('all')
 
   /*
-   * Uma query só, e os dois motivos peneirados em memória.
+   * One cursor list of completed rides, newest completion first, and the
+   * review flags sifted in memory over the LOADED pages.
    *
-   * Nem `fare.distance.review_required` nem `review_flags` estão indexados, e
-   * **nenhum precisa de estar**: a query é a mesma de sempre
-   * (`status == 'completed'` ordenado por `created_at`, índice que já existe)
-   * e os dois filtros correm sobre as 500 corridas que ela traz. São dezenas,
-   * não milhares — é o mesmo que o `expireStalePresence` faz pela mesma razão.
-   *
-   * Acrescentar o filtro das reservas falhadas **não acrescentou índice
-   * nenhum**, e é por isto.
+   * Neither `fare.distance.review_required` nor `review_flags` is indexed, so
+   * they cannot be a `where`: the query is `status == 'completed'` ordered by
+   * `completed_at desc` (index (status, completed_at desc) exists). The flags
+   * are filtered over what is loaded — most completed rides carry none, so
+   * the admin may have to load more pages to reach older flagged rides, and
+   * the screen says so (see the caption under the list). This replaces the
+   * old 500-ride read, whose silent cut-off hid flagged rides past the 500th.
    */
-  const { rides, isLoadingRides, markFareReviewed } = useRidesViewModel(
-    500,
-    0,
-    undefined,
-    { status: 'completed' } as Partial<RideEntity>
-  )
+  const { markFareReviewed } = useRidesActions()
+  const list = useRidesList({
+    filters: { status: 'completed' } as Partial<RideEntity>,
+    orderBy: 'completed_at'
+  })
+  const rides = list.items
+  const isLoadingRides = list.isLoading
 
   const flagged = useMemo(() => {
     const withReview = rides.filter(ride => {
@@ -540,6 +542,20 @@ export function FareReviewPage() {
               </div>
             )
           })}
+        </div>
+      )}
+
+      {!isLoadingRides && (
+        <div className="w-full flex flex-col items-center gap-1">
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            Filtra as corridas carregadas — carregue mais para procurar mais
+            atrás.
+          </p>
+          <LoadMore
+            hasMore={!!list.hasNextPage}
+            loading={list.isFetchingNextPage}
+            onClick={() => list.fetchNextPage()}
+          />
         </div>
       )}
     </div>
