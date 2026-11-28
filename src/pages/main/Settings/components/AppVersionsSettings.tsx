@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, Save } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { AlertTriangle } from 'lucide-react'
 import {
   APP_VERSION_MIN_RULE,
   APP_VERSION_TARGET_LABELS,
@@ -10,123 +10,61 @@ import { useAppConfigViewModel } from '@/viewModels/AppConfigViewModel'
 import type { AppVersionsPayload } from '@/core/interfaces/IAdminConfigRepository'
 import { showToast } from '@/utils/toasts'
 import { useConfirm } from '@/hooks/useConfirm'
-import { Button } from '@/components/ui/button'
-import { FormField } from '@/components/ui/field'
-import { SettingsGroup } from '@/components/ui/settings-group'
+import { DataRow, DataTable } from '@/components/list/DataTable'
+import type { DataTableColumn } from '@/components/list/DataTable'
+import {
+  AppVersionDrawer,
+  risingMinimums,
+  type VersionField
+} from './AppVersionDrawer'
 import { LastChange, SettingsLoading } from './LastChange'
 
-type Campo = keyof AppVersionsPayload
-
-const vazio: AppVersionsPayload = {
-  min_version_driver_android: '',
-  min_version_driver_ios: '',
-  latest_version_driver_android: '',
-  latest_version_driver_ios: '',
-  min_version_passenger_android: '',
-  min_version_passenger_ios: '',
-  latest_version_passenger_android: '',
-  latest_version_passenger_ios: ''
-}
-
-/** Compara `x.y.z` por número. `'1.10.0' > '1.9.0'`, que em texto não é. */
-function compareVersions(a: string, b: string): number {
-  const parse = (v: string) =>
-    v.split('-')[0].split('.').map(p => Number.parseInt(p, 10) || 0)
-  const [l, r] = [parse(a), parse(b)]
-  for (let i = 0; i < 3; i++) {
-    const d = (l[i] ?? 0) - (r[i] ?? 0)
-    if (d !== 0) return d < 0 ? -1 : 1
-  }
-  return 0
-}
-
-const ehSemver = (v: string) => /^\d+\.\d+\.\d+$/.test(v)
+const COLUMNS: DataTableColumn[] = [
+  { key: 'app', header: 'Aplicação', mobile: 'title' },
+  { key: 'min', header: 'Mínima', mobileLabel: true },
+  { key: 'latest', header: 'Mais recente', mobileLabel: true }
+]
 
 /**
- * O portão de versão das apps, por app e por plataforma.
+ * The version gate of the apps, per app and per platform.
  *
- * A regra do campo `nota` do documento está no ecrã, não escondida numa
- * consola: subir um mínimo antes de a loja aprovar essa versão deixa toda a
- * base instalada dessa plataforma sem saída, porque o botão leva a uma loja
- * que ainda não tem a versão. São quatro campos e não dois porque a Apple e
- * a Google aprovam em dias diferentes.
+ * The rule from the document's `nota` field is on screen, not hidden in a
+ * console: raising a minimum before the store approves that version leaves the
+ * whole installed base of that platform with no way out, because the button
+ * leads to a store that does not have the version yet. There are four rows and
+ * not two because Apple and Google approve on different days.
+ *
+ * The list only summarises; each row opens a drawer with the two fields of
+ * that platform. The request is still the same 8-field object.
  */
 export function AppVersionsSettings() {
   const { appVersions, isLoadingAppVersions, saveAppVersions } =
     useAppConfigViewModel()
 
   const confirm = useConfirm()
-  const [form, setForm] = useState<AppVersionsPayload>(vazio)
+  const [editing, setEditing] = useState<AppVersionTarget | null>(null)
 
-  useEffect(() => {
-    if (!appVersions) return
-    setForm({
-      min_version_driver_android: appVersions.min_version_driver_android ?? '',
-      min_version_driver_ios: appVersions.min_version_driver_ios ?? '',
-      latest_version_driver_android:
-        appVersions.latest_version_driver_android ?? '',
-      latest_version_driver_ios: appVersions.latest_version_driver_ios ?? '',
-      min_version_passenger_android:
-        appVersions.min_version_passenger_android ?? '',
-      min_version_passenger_ios: appVersions.min_version_passenger_ios ?? '',
-      latest_version_passenger_android:
-        appVersions.latest_version_passenger_android ?? '',
-      latest_version_passenger_ios:
-        appVersions.latest_version_passenger_ios ?? ''
-    })
-  }, [appVersions])
-
-  // Que mínimos é que esta gravação SOBE. É a lista que a confirmação mostra.
-  const minimosQueSobem = useMemo(() => {
-    if (!appVersions) return []
-    return APP_VERSION_TARGETS.filter(target => {
-      const campo = `min_version_${target}` as Campo
-      const antes = appVersions[campo] ?? ''
-      const agora = form[campo]
-      return (
-        ehSemver(agora) && ehSemver(antes) && compareVersions(agora, antes) > 0
-      )
-    })
-  }, [appVersions, form])
-
-  const erros = useMemo(() => {
-    const lista: string[] = []
+  // The stored document as the full 8-field object (missing keys as '').
+  const current = useMemo<AppVersionsPayload | null>(() => {
+    if (!appVersions) return null
+    const out = {} as AppVersionsPayload
     for (const target of APP_VERSION_TARGETS) {
-      const name = APP_VERSION_TARGET_LABELS[target]
-      if (!ehSemver(form[`min_version_${target}` as Campo]))
-        lista.push(`${name}: a versão mínima tem de ter o formato 1.2.0`)
-      if (!ehSemver(form[`latest_version_${target}` as Campo]))
-        lista.push(`${name}: a versão mais recente tem de ter o formato 1.2.0`)
-    }
-    for (const target of APP_VERSION_TARGETS) {
-      const min = form[`min_version_${target}` as Campo]
-      const latest = form[`latest_version_${target}` as Campo]
-      if (
-        ehSemver(min) &&
-        ehSemver(latest) &&
-        compareVersions(min, latest) > 0
-      ) {
-        lista.push(
-          `${APP_VERSION_TARGET_LABELS[target]}: o mínimo (${min}) está acima da versão mais recente (${latest})`
-        )
+      for (const prefix of ['min_version_', 'latest_version_']) {
+        const key = `${prefix}${target}` as VersionField
+        out[key] = appVersions[key] ?? ''
       }
     }
-    return lista
-  }, [form])
+    return out
+  }, [appVersions])
 
-  const alterado = useMemo(() => {
-    if (!appVersions) return false
-    return (Object.keys(form) as Campo[]).some(
-      k => (appVersions[k] ?? '') !== form[k]
-    )
-  }, [appVersions, form])
+  /** Writes the full object; true when it went through, false when cancelled or failed. */
+  async function handleSave(next: AppVersionsPayload): Promise<boolean> {
+    if (!current) return false
+    const rising = risingMinimums(current, next)
 
-  async function handleSave() {
-    if (erros.length > 0) return
-
-    // Subir um mínimo bloqueia gente. Pedir confirmação a dizer quem é que
-    // fica bloqueado é o mínimo antes de uma escrita destas.
-    if (minimosQueSobem.length > 0) {
+    // Raising a minimum blocks people. Asking for confirmation, naming who
+    // gets blocked, is the least before a write like this.
+    if (rising.length > 0) {
       const confirmed = await confirm({
         title: 'Subir a versão mínima e bloquear apps?',
         description:
@@ -135,20 +73,20 @@ export function AppVersionsSettings() {
         tone: 'danger',
         children: (
           <ul className="list-inside list-disc text-sm text-gray-700 dark:text-gray-200">
-            {minimosQueSobem.map(t => (
+            {rising.map(t => (
               <li key={t}>
                 {APP_VERSION_TARGET_LABELS[t]}: mínimo{' '}
-                <strong>{form[`min_version_${t}` as Campo]}</strong>
+                <strong>{next[`min_version_${t}` as VersionField]}</strong>
               </li>
             ))}
           </ul>
         )
       })
-      if (!confirmed) return
+      if (!confirmed) return false
     }
 
     try {
-      const result = await saveAppVersions.mutateAsync(form)
+      const result = await saveAppVersions.mutateAsync(next)
       if (result.changed) {
         const n = result.changed_fields.length
         showToast(
@@ -158,6 +96,7 @@ export function AppVersionsSettings() {
       } else {
         showToast('info', 'Nada mudou.')
       }
+      return true
     } catch (error) {
       showToast(
         'error',
@@ -165,10 +104,11 @@ export function AppVersionsSettings() {
           ? error.message
           : 'Não foi possível guardar as versões.'
       )
+      return false
     }
   }
 
-  if (isLoadingAppVersions) return <SettingsLoading />
+  if (isLoadingAppVersions || !current) return <SettingsLoading />
 
   return (
     <div className="flex flex-col gap-6">
@@ -184,96 +124,45 @@ export function AppVersionsSettings() {
         </p>
       </div>
 
-      {APP_VERSION_TARGETS.map(target => (
-        <Linha
-          key={target}
-          target={target}
-          min={form[`min_version_${target}` as Campo]}
-          latest={form[`latest_version_${target}` as Campo]}
-          sobeOMinimo={minimosQueSobem.includes(target)}
-          onChange={(campo, valor) =>
-            setForm(prev => ({ ...prev, [campo]: valor }))
-          }
-        />
-      ))}
+      <DataTable
+        columns={COLUMNS}
+        caption="Versões das aplicações"
+        state={{ isLoading: false, isError: false, isEmpty: false }}
+        empty={{ title: 'Sem versões configuradas' }}
+      >
+        {APP_VERSION_TARGETS.map(target => {
+          const name = APP_VERSION_TARGET_LABELS[target]
+          return (
+            <DataRow
+              key={target}
+              label={`Abrir ${name}`}
+              onOpen={() => setEditing(target)}
+            >
+              <td className="px-3 py-3 font-medium text-dark dark:text-light">
+                {name}
+              </td>
+              <td className="px-3 py-3 tabular-nums">
+                {current[`min_version_${target}` as VersionField] || '—'}
+              </td>
+              <td className="px-3 py-3 tabular-nums">
+                {current[`latest_version_${target}` as VersionField] || '—'}
+              </td>
+            </DataRow>
+          )
+        })}
+      </DataTable>
 
-      {erros.length > 0 && (
-        <ul
-          role="alert"
-          className="list-inside list-disc space-y-1 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-800/50 dark:bg-red-900/20 dark:text-red-300"
-        >
-          {erros.map(e => (
-            <li key={e}>{e}</li>
-          ))}
-        </ul>
+      <LastChange at={appVersions?.updated_at} by={appVersions?.updated_by} />
+
+      {editing && (
+        <AppVersionDrawer
+          key={editing}
+          target={editing}
+          current={current}
+          onSave={handleSave}
+          onClose={() => setEditing(null)}
+        />
       )}
-
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <LastChange at={appVersions?.updated_at} by={appVersions?.updated_by} />
-          {alterado && erros.length === 0 && (
-            <span className="text-xs text-gray-500 dark:text-gray-400">
-              {minimosQueSobem.length > 0
-                ? `${minimosQueSobem.length} versão(ões) mínima(s) a subir: vai pedir confirmação.`
-                : 'Nenhuma versão mínima sobe nesta gravação.'}
-            </span>
-          )}
-        </div>
-        <Button
-          icon={<Save size={16} aria-hidden="true" />}
-          onClick={handleSave}
-          disabled={!alterado || erros.length > 0}
-          loading={saveAppVersions.isPending}
-        >
-          Guardar versões
-        </Button>
-      </div>
     </div>
-  )
-}
-
-function Linha({
-  target,
-  min,
-  latest,
-  sobeOMinimo,
-  onChange
-}: {
-  target: AppVersionTarget
-  min: string
-  latest: string
-  sobeOMinimo: boolean
-  onChange: (campo: Campo, valor: string) => void
-}) {
-  return (
-    <SettingsGroup
-      title={APP_VERSION_TARGET_LABELS[target]}
-      description={
-        sobeOMinimo
-          ? 'A versão mínima sobe nesta gravação: vai pedir confirmação.'
-          : 'Versão mínima bloqueia a app; a mais recente só convida a actualizar.'
-      }
-    >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <FormField
-          label="Versão mínima exigida"
-          hint="Quem tiver uma versão inferior fica bloqueado."
-          value={min}
-          onChange={e =>
-            onChange(`min_version_${target}` as Campo, e.target.value)
-          }
-          placeholder="1.2.0"
-        />
-        <FormField
-          label="Versão mais recente"
-          hint="Apenas convida a actualizar."
-          value={latest}
-          onChange={e =>
-            onChange(`latest_version_${target}` as Campo, e.target.value)
-          }
-          placeholder="1.2.0"
-        />
-      </div>
-    </SettingsGroup>
   )
 }
