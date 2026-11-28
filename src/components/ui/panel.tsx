@@ -19,7 +19,7 @@ export function Panel({
   return (
     <section
       className={cn(
-        'flex w-full flex-col gap-4 rounded-md bg-light p-6 dark:bg-dark',
+        'flex w-full flex-col gap-4 rounded-md bg-light p-4 md:p-6 dark:bg-dark',
         className
       )}
     >

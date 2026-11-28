@@ -72,12 +72,12 @@ export function DriverPage() {
   ]
 
   const columns: DataTableColumn[] = [
-    { key: 'driver', header: 'Motorista', width: 'min-w-[16rem]' },
-    { key: 'contact', header: 'Contacto', width: 'min-w-[8rem]' },
+    { key: 'driver', header: 'Motorista', width: 'min-w-[16rem]', mobile: 'title' },
+    { key: 'contact', header: 'Contacto', width: 'min-w-[8rem]', mobile: 'meta' },
     { key: 'availability', header: 'Disponibilidade', width: 'min-w-[8rem]' },
     { key: 'status', header: 'Estado da conta', width: 'min-w-[8rem]' },
     { key: 'registeredAt', header: 'Registado em', width: 'min-w-[8rem]' },
-    { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[4rem]' }
+    { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[4rem]', mobile: 'actions' }
   ]
 
   // Navegação

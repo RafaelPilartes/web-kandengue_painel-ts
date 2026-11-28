@@ -63,7 +63,7 @@ function RootLayout() {
           className="relative h-full flex flex-row items-start justify-center"
           style={{ paddingTop: chromeHeight }}
         >
-          <div className="container w-full h-full flex-1 p-8">
+          <div className="container w-full h-full flex-1 p-4 md:p-8">
             {/* Main */}
             <Outlet />
 

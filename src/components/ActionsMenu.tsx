@@ -52,6 +52,7 @@ export function ActionsMenu({ actions }: ActionsMenuProps) {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: -4 }}
             transition={{ duration: 0.15 }}
+            role="menu"
             className="absolute right-0 z-50 mt-2 w-44 origin-top-right rounded-md shadow-lg bg-white dark:bg-gray-800 ring-1 ring-black/5"
           >
             <div className="py-1 text-sm transition-all duration-200">
@@ -62,6 +63,7 @@ export function ActionsMenu({ actions }: ActionsMenuProps) {
                 return (
                   <button
                     key={index}
+                    role="menuitem"
                     onClick={() => {
                       action.onClick()
                       setOpen(false)

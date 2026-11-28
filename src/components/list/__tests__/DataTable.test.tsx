@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DataTable, type DataTableColumn } from '../DataTable'
+import { DataRow, DataTable, type DataTableColumn } from '../DataTable'
 
 afterEach(cleanup)
 
@@ -70,5 +70,103 @@ describe('DataTable', () => {
     cleanup()
     const err = renderTable({ ...ready, isError: true })
     expect(err.container.querySelector('tbody td')?.getAttribute('colspan')).toBe(String(columns.length))
+  })
+})
+
+describe('DataTable stacked cards', () => {
+  const cols: DataTableColumn[] = [
+    { key: 'a', header: 'Motorista', mobile: 'title' },
+    { key: 'b', header: 'Contacto' },
+    { key: 'c', header: 'Nota "x" \\ y', mobile: 'meta' },
+    { key: 'd', header: 'Escondida', mobile: 'hide' },
+    { key: 'e', header: 'Acções', srOnly: true }
+  ]
+  const css = () => {
+    const { container } = render(
+      <DataTable columns={cols} state={ready} empty={empty}>
+        <tr>
+          <td>Ana</td>
+        </tr>
+      </DataTable>
+    )
+    return container.querySelector('style')?.textContent ?? ''
+  }
+
+  it('scopes the stylesheet to one table under 768 px', () => {
+    const { container } = render(
+      <DataTable columns={cols} state={ready} empty={empty}>
+        <tr />
+      </DataTable>
+    )
+    const scope = container.querySelector('[data-dt]')?.getAttribute('data-dt')
+    expect(scope).toBeTruthy()
+    expect(container.querySelector('style')?.textContent).toContain('@media (max-width:767px)')
+    expect(container.querySelector('style')?.textContent).toContain(`[data-dt="${scope}"]`)
+  })
+
+  it('labels meta cells with their header, escaped, and not title/hide/actions', () => {
+    const text = css()
+    expect(text).toContain('td:nth-child(2)::before{content:"Contacto"')
+    expect(text).toContain('content:"Nota \\"x\\" \\\\ y"')
+    expect(text).not.toContain('content:"Motorista"')
+    expect(text).not.toContain('content:"Escondida"')
+    expect(text).not.toContain('content:"Acções"')
+  })
+
+  it('hides "hide" cells and pins actions to the corner', () => {
+    const text = css()
+    expect(text).toContain('td:nth-child(4){display:none}')
+    expect(text).toContain('td:nth-child(5){position:absolute')
+  })
+
+  it('keeps the header row readable by screen readers', () => {
+    renderTable()
+    expect(screen.getByRole('columnheader', { name: 'Motorista' })).toBeTruthy()
+  })
+})
+
+describe('DataRow', () => {
+  const renderRow = (onOpen?: () => void) =>
+    render(
+      <table>
+        <tbody>
+          <DataRow onOpen={onOpen} label="Abrir Ana">
+            <td>Ana</td>
+            <td>
+              <button type="button">Menu</button>
+              <a href="#x">Link</a>
+            </td>
+          </DataRow>
+        </tbody>
+      </table>
+    )
+
+  it('is focusable and labelled', () => {
+    renderRow(() => {})
+    const row = screen.getByRole('row', { name: 'Abrir Ana' })
+    expect(row.getAttribute('tabindex')).toBe('0')
+    expect(row.hasAttribute('data-row-open')).toBe(true)
+  })
+
+  it('opens on click and on Enter', () => {
+    const onOpen = vi.fn()
+    renderRow(onOpen)
+    fireEvent.click(screen.getByText('Ana'))
+    fireEvent.keyDown(screen.getByRole('row', { name: 'Abrir Ana' }), { key: 'Enter' })
+    expect(onOpen).toHaveBeenCalledTimes(2)
+  })
+
+  it('ignores clicks on buttons and links inside the row', () => {
+    const onOpen = vi.fn()
+    renderRow(onOpen)
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    fireEvent.click(screen.getByText('Link'))
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
+  it('is a plain row without onOpen', () => {
+    renderRow()
+    const row = screen.getByText('Ana').closest('tr')!
+    expect(row.hasAttribute('data-row-open')).toBe(false)
   })
 })
