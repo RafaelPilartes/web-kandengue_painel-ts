@@ -1,4 +1,5 @@
 import type { OptionType } from '../types/option'
+import type { WalletTopupStatus } from '../types/enum'
 import { RIDE_TYPES, VEHICLE_TYPES } from '@rafaelpilartes/kandengue-shared/enums'
 import { RIDE_TYPE_LABELS, VEHICLE_TYPE_LABELS } from '@rafaelpilartes/kandengue-shared/constants'
 
@@ -19,7 +20,7 @@ export const requestStatusOptions: OptionType[] = [
   { value: 'rejected', label: 'Rejeitado' }
 ]
 
-export const walletTopupStatusOptions: OptionType[] = [
+export const walletTopupStatusOptions = [
   { value: 'pending', label: 'Pendente' },
   { value: 'processing', label: 'Em processamento' },
   { value: 'approved', label: 'Aprovado' },
@@ -29,7 +30,7 @@ export const walletTopupStatusOptions: OptionType[] = [
   { value: 'cancelled', label: 'Cancelado' },
   { value: 'timeout', label: 'Sem resposta' },
   { value: 'reversed', label: 'Estornado' }
-]
+] satisfies { value: WalletTopupStatus; label: string }[]
 
 export const TransactionTypeOptions: OptionType[] = [
   { value: 'credit', label: 'Crédito' },
@@ -115,8 +116,8 @@ export const vehicleStatusOptions: OptionType[] = [
 ]
 
 export const isOnlineOptions: OptionType[] = [
-  { value: 'true', label: 'Online' },
-  { value: 'false', label: 'Offline' }
+  { value: 'true', label: 'Disponível' },
+  { value: 'false', label: 'Indisponível' }
 ]
 
 export const numberOptions: OptionType[] = [

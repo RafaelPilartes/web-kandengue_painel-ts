@@ -48,7 +48,7 @@ const formSchema = z.object({
   phone: requiredStringField(),
   status: z.enum(['active', 'inactive', 'pending'], {
     error: () => ({
-      message: "Selecione 'Ativo', 'Inativo' ou 'Pendente' "
+      message: "Escolha 'Activo', 'Inactivo' ou 'Pendente'. "
     })
   }),
   password: z

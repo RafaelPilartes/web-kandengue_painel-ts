@@ -37,6 +37,7 @@ import { PromotionDetailsPage } from '@/pages/main/Promotions/PromotionDetails'
 import { WithdrawalsPage } from '@/pages/main/Referral/Withdrawals'
 import { WithdrawalDetailsPage } from '@/pages/main/Referral/WithdrawalDetails'
 import { PricingProfilesPage } from '@/pages/main/Pricing'
+import { ConfirmProvider } from '@/hooks/useConfirm'
 import { PricingProfileFormPage } from '@/pages/main/Pricing/ProfileForm'
 import { PricingRulesPage } from '@/pages/main/Pricing/RulesPage'
 import { PricingRuleFormPage } from '@/pages/main/Pricing/RuleForm'
@@ -58,6 +59,8 @@ import { WorkReportsPage } from '@/pages/main/Work/Reports'
 export function Router() {
   return (
     <BrowserRouter>
+      {/* Inside the router so a confirm's children can use <Link>/useNavigate. */}
+      <ConfirmProvider>
       <Routes>
         <Route path="/" element={<RootLayout />}>
           {/* Home */}
@@ -508,6 +511,7 @@ export function Router() {
           }
         />
       </Routes>
+      </ConfirmProvider>
     </BrowserRouter>
   )
 }

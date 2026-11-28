@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type {
   ApplicationStatus,
   DocumentStatus,
@@ -134,5 +134,27 @@ describe('STATUS labels', () => {
   it('uses clear Angolan Portuguese for ride statuses', () => {
     expect(STATUS.ride.arrived_pickup.label).toBe('Chegou ao local de recolha')
     expect(STATUS.ride.picked_up.label).toBe('Passageiro a bordo')
+  })
+})
+
+describe('fromOptions with a missing option', () => {
+  it('does not throw at import time; the label falls back to a dash', async () => {
+    vi.resetModules()
+    vi.doMock('@/data/selectOption', async importOriginal => {
+      const actual = await importOriginal<typeof import('@/data/selectOption')>()
+      return { ...actual, isOnlineOptions: [{ value: 'true', label: 'Disponível' }] }
+    })
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const mod = await import('../statusLabels')
+    expect(mod.STATUS.online.false.label).toBe('—')
+    expect(mod.STATUS.online.true.label).toBe('Disponível')
+    expect(spy).toHaveBeenCalled()
+    vi.doUnmock('@/data/selectOption')
+    vi.resetModules()
+  })
+
+  it('online labels are Disponível / Indisponível', () => {
+    expect(STATUS.online.true.label).toBe('Disponível')
+    expect(STATUS.online.false.label).toBe('Indisponível')
   })
 })

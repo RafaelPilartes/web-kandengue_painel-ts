@@ -13,7 +13,7 @@ describe('StatusBadge', () => {
 
   it('accepts a boolean for the online domain', () => {
     render(<StatusBadge domain="online" value={true} />)
-    expect(screen.getByText('Online')).toBeTruthy()
+    expect(screen.getByText('Disponível')).toBeTruthy()
   })
 
   it('renders a dash and keeps the raw value out of the text when unknown', () => {

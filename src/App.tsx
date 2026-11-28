@@ -4,7 +4,6 @@ import 'react-toastify/dist/ReactToastify.css'
 import { AppProvider } from './provider/AppProvider'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Router } from './routes/Routes'
-import { ConfirmProvider } from './hooks/useConfirm'
 import { useAuthSessionSync } from './hooks/useAuthSessionSync'
 
 const queryClient = new QueryClient({
@@ -24,9 +23,7 @@ export function App() {
   return (
     <AppProvider>
       <QueryClientProvider client={queryClient}>
-        <ConfirmProvider>
-          <AuthSessionGate />
-        </ConfirmProvider>
+        <AuthSessionGate />
         {/*
           Um único contentor para a aplicação inteira. Havia dezanove
           espalhados por páginas e modais: com mais do que um montado ao

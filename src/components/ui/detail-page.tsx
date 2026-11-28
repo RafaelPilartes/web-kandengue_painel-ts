@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/ui/page-header'
 export function DetailPage({
   backTo,
   backLabel,
+  error,
   notFound,
   notFoundTitle,
   loading,
@@ -16,6 +17,8 @@ export function DetailPage({
   ...header
 }: Omit<ComponentProps<typeof PageHeader>, 'title'> & {
   title: string
+  /** The read failed (not the same as missing); offers a retry. */
+  error?: { onRetry: () => void }
   /** True once the read finished and there is no such record. */
   notFound?: boolean
   /** e.g. "Motorista não encontrado". */
@@ -23,6 +26,25 @@ export function DetailPage({
   loading?: boolean
   children: ReactNode
 }) {
+  if (error) {
+    return (
+      <div className="flex flex-col gap-4">
+        <PageHeader
+          title={header.title}
+          backTo={backTo}
+          backLabel={backLabel}
+        />
+        <div className="rounded-md bg-light dark:bg-dark">
+          <EmptyState
+            variant="error"
+            title="Não foi possível carregar este registo."
+            description="Verifique a ligação e tente de novo."
+            onRetry={error.onRetry}
+          />
+        </div>
+      </div>
+    )
+  }
   if (notFound) {
     return (
       <div className="flex flex-col gap-4">
