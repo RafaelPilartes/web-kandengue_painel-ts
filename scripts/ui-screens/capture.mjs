@@ -22,18 +22,12 @@
 // access page, timeout). The remaining routes are still captured.
 
 import { chromium } from 'playwright'
-import { mkdirSync, readFileSync, existsSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { mkdirSync } from 'node:fs'
 import path from 'node:path'
-
-const here = path.dirname(fileURLToPath(import.meta.url))
+import { here, makeArgs, loadManifest, loadIds, resolvePath as resolveWith, settle, problemOf, newThemedContext, login as loginWith } from './lib.mjs'
 
 // ── Arguments ──────────────────────────────────────────────────────────────
-const argv = process.argv.slice(2)
-const arg = (name, fallback) => {
-  const i = argv.indexOf(`--${name}`)
-  return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : fallback
-}
+const { argv, arg } = makeArgs()
 const label = arg('label', 'antes')
 const groupArg = arg('group', 'all')
 const outDir = arg('out', path.join(here, 'out'))
@@ -42,30 +36,10 @@ const themeArg = arg('theme', 'both')
 const base = arg('base', 'http://localhost:5174')
 const headed = argv.includes('--headed')
 
-const manifest = JSON.parse(readFileSync(path.join(here, 'routes.json'), 'utf8'))
-const idsFile = path.join(here, 'ids.json')
-if (!existsSync(idsFile)) {
-  console.error('ids.json is missing: run the seed first (stack.sh start).')
-  process.exit(2)
-}
-const ids = JSON.parse(readFileSync(idsFile, 'utf8'))
-
-// The work module's demo seed uses random ids: read one project id from the
-// Firestore emulator (the `owner` token bypasses the rules).
-async function addWorkIds() {
-  try {
-    const res = await fetch(
-      'http://localhost:8080/v1/projects/kandengue-atrevido-5740d/databases/(default)/documents/workProjects?pageSize=1',
-      { headers: { Authorization: 'Bearer owner' } }
-    )
-    const body = await res.json()
-    const name = body.documents?.[0]?.name
-    if (name) ids.workProject = name.split('/').pop()
-  } catch {
-    /* the route using {workProject} will fail loudly */
-  }
-}
-await addWorkIds()
+const manifest = loadManifest()
+const ids = await loadIds()
+const resolvePath = p => resolveWith(ids, p)
+const login = page => loginWith(page, base, ids)
 
 const THEMES = [
   ['claro', 'light'],
@@ -80,64 +54,6 @@ if (!routes.length) {
   process.exit(0)
 }
 
-/** `{driver}` in a path becomes the seeded id of that name. */
-const resolvePath = p =>
-  p.replace(/\{(\w+)\}/g, (_, key) => {
-    if (!ids[key]) throw new Error(`ids.json has no "${key}"`)
-    return encodeURIComponent(ids[key])
-  })
-
-// ── Page helpers ───────────────────────────────────────────────────────────
-const LOADING_TEXT = ['A confirmar os seus acessos', 'Carregando', 'A carregar']
-const SPINNER = '.animate-spin, [role="progressbar"], [aria-busy="true"], .skeleton, .animate-pulse'
-
-/** Waits until nothing looks like it is loading. Never throws: a screenshot of a slow page beats none. */
-async function settle(page, { waitText, extraMs = 600 } = {}) {
-  await page.waitForLoadState('load').catch(() => {})
-  const deadline = Date.now() + 25000
-  if (waitText) await page.getByText(waitText, { exact: false }).first().waitFor({ timeout: 20000 }).catch(() => {})
-  let calmSince = 0
-  while (Date.now() < deadline) {
-    const busy = await page
-      .evaluate(
-        ([sel, texts]) => {
-          const visible = el => {
-            const r = el.getBoundingClientRect()
-            return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'
-          }
-          if ([...document.querySelectorAll(sel)].some(visible)) return true
-          const body = document.body.innerText || ''
-          return texts.some(t => body.includes(t))
-        },
-        [SPINNER, LOADING_TEXT]
-      )
-      .catch(() => true)
-    if (!busy) {
-      calmSince ||= Date.now()
-      if (Date.now() - calmSince > 500) break
-    } else {
-      calmSince = 0
-    }
-    await page.waitForTimeout(150)
-  }
-  // Fonts and images (the placeholders are data URIs) and map tiles.
-  await page.evaluate(() => document.fonts?.ready).catch(() => {})
-  // Chart.js animates for about a second after the data arrives.
-  const hasCanvas = await page.evaluate(() => !!document.querySelector('canvas')).catch(() => false)
-  await page.waitForTimeout(hasCanvas ? Math.max(extraMs, 1800) : extraMs)
-}
-
-/** Looks at what is on screen and says what is wrong, or null. */
-async function problemOf(page, route) {
-  const text = await page.evaluate(() => document.body.innerText || '')
-  if (!route.expect404 && /Algo está faltando\./.test(text)) return 'the 404 page is showing'
-  if (/Something went wrong|Ocorreu um erro inesperado|Erro inesperado/i.test(text)) return 'an error boundary is showing'
-  if (!route.expectNoAccess && /Sem acesso a esta página/.test(text)) return 'the "no access" page is showing'
-  if (!route.public && page.url().includes('/login')) return 'redirected to the login screen'
-  if (/Não foi possível confirmar os seus acessos/.test(text)) return 'the access check failed (is the API up?)'
-  return null
-}
-
 async function runAction(page, action) {
   const timeout = 8000
   const target = () => {
@@ -146,6 +62,20 @@ async function runAction(page, action) {
     if (action.label) return page.getByLabel(action.label, { exact: action.exact ?? false }).nth(action.nth ?? 0)
     if (action.placeholder) return page.getByPlaceholder(action.placeholder).nth(action.nth ?? 0)
     return page.getByText(action.text, { exact: action.exact ?? false }).nth(action.nth ?? 0)
+  }
+  // `text` may be a list of alternative names (old and new label): use the first that is on screen.
+  if (Array.isArray(action.text)) {
+    for (const alt of action.text) {
+      const probe = { ...action, text: alt }
+      const loc = probe.role
+        ? page.getByRole(probe.role, { name: alt, exact: probe.exact ?? false })
+        : page.getByText(alt, { exact: probe.exact ?? false })
+      if (await loc.count()) {
+        action = probe
+        break
+      }
+    }
+    if (Array.isArray(action.text)) action = { ...action, text: action.text[0] }
   }
   switch (action.type) {
     case 'click':
@@ -178,33 +108,6 @@ async function runAction(page, action) {
 // ── Capture ────────────────────────────────────────────────────────────────
 const failures = []
 let taken = 0
-
-async function newThemedContext(browser, themeKey) {
-  const context = await browser.newContext({
-    viewport: { width: 1440, height: 900 },
-    locale: 'pt-PT',
-    timezoneId: 'Africa/Luanda',
-    reducedMotion: 'reduce'
-  })
-  // `useColorMode` reads this key (JSON-encoded) from localStorage.
-  await context.addInitScript(theme => {
-    try {
-      localStorage.setItem('color-theme', JSON.stringify(theme))
-    } catch {
-      /* private mode */
-    }
-  }, themeKey)
-  return context
-}
-
-async function login(page) {
-  await page.goto(`${base}/login`, { waitUntil: 'load' })
-  await page.locator('#emailId').fill(ids.adminEmail)
-  await page.locator('#passId').fill(ids.adminPassword)
-  await page.getByRole('button', { name: /Efetuar login/i }).click()
-  await page.waitForURL(url => !url.pathname.startsWith('/login'), { timeout: 30000 })
-  await settle(page)
-}
 
 // Overlays (modals, drawers, confirm dialogs) are `position: fixed`: a full-page
 // capture would leave them covering only the first 900px, so states that open
