@@ -108,6 +108,20 @@ async function getSessionLocation(): Promise<AuditLocation | undefined> {
   })
 }
 
+// The browser's own timeout only starts after the permission is granted, so an
+// ignored prompt would hang forever. Location is optional: give up after 3 s.
+const LOCATION_WAIT_MS = 3000
+
+function getSessionLocationBounded(): Promise<AuditLocation | undefined> {
+  let timer: ReturnType<typeof setTimeout>
+  const giveUp = new Promise<undefined>(resolve => {
+    timer = setTimeout(() => resolve(undefined), LOCATION_WAIT_MS)
+  })
+  return Promise.race([getSessionLocation(), giveUp]).finally(() =>
+    clearTimeout(timer)
+  )
+}
+
 export class AuditService {
   private admin: AdminInterface | null = null
 
@@ -116,7 +130,7 @@ export class AuditService {
   }
 
   async initialize() {
-    await getSessionLocation()
+    await getSessionLocationBounded()
   }
 
   async log(input: AuditLogInput): Promise<void> {
@@ -126,7 +140,7 @@ export class AuditService {
     }
 
     try {
-      const location = await getSessionLocation()
+      const location = await getSessionLocationBounded()
 
       // The actor, the time, the IP and the user agent are NOT sent: the API
       // takes them from the verified token and the request.
