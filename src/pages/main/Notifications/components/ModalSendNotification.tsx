@@ -9,8 +9,7 @@ import {
 } from '@/components/selects/EntitySearchSelect'
 import { SelectCustom } from '@/components/selects/SelectCustom'
 import type { NotificationCategory, NotificationType } from '@/types/enum'
-import { InputLabelSimple } from '@/components/input/InputLabelSimple'
-import { TextAreaLabelSimple } from '@/components/input/TextAreaLabelSimple'
+import { FormField, TextAreaField } from '@/components/ui/field'
 import {
   notificationTypeOptions,
   notificationCategoryOptions
@@ -78,7 +77,7 @@ export function ModalSendNotification({
       // não permite escolher usuário específico quando category === 'all'
       showToast?.(
         'error',
-        'Escolha uma categoria específica antes de selecionar um usuário.'
+        'Escolha primeiro os destinatários (passageiros, motoristas ou administradores) antes de seleccionar uma pessoa.'
       )
       return
     }
@@ -96,17 +95,17 @@ export function ModalSendNotification({
   // Envio
   const handleSendNotification = async () => {
     if (!title.trim() || !message.trim()) {
-      showToast?.('error', 'Preencha título e mensagem.')
+      showToast?.('error', 'Escreva o título e a mensagem da notificação.')
       return
     }
     if (specificUser && !selectedUserId) {
-      showToast?.('error', 'Selecione um usuário específico.')
+      showToast?.('error', 'Seleccione a pessoa que vai receber a notificação.')
       return
     }
     if (category === 'all' && specificUser) {
       showToast?.(
         'error',
-        'Não é possível selecionar usuário quando a categoria é "Todos".'
+        'Não é possível escolher uma pessoa quando os destinatários são "Todos".'
       )
       return
     }
@@ -139,21 +138,21 @@ export function ModalSendNotification({
       sent: false
     }
 
-    console.log('payload =>', payload)
-
     try {
       await createNotification.mutateAsync(payload)
 
-      showToast?.('success', 'Notificação enviada com sucesso.')
+      showToast?.('success', 'Notificação enviada.')
 
       // fecha modal após envio
       handleCloseModal()
     } catch (err) {
-      console.error('Erro ao enviar notificação:', err)
+      console.error('Failed to send notification:', err)
       const message = mapFirebaseError(err)
 
-      showToast('error', `Erro ao enviar notificação, ${String(message)}`)
-      showToast?.('error', 'Erro ao enviar notificação.')
+      showToast(
+        'error',
+        `Não foi possível enviar a notificação. ${String(message)}`
+      )
     }
   }
 
@@ -171,33 +170,29 @@ export function ModalSendNotification({
             onClick={handleSendNotification}
             loading={createNotification.isPending}
           >
-            Enviar
+            Enviar notificação
           </Button>
         </>
       }
     >
           <div className="w-full flex flex-col justify-center items-center gap-6">
-            {/* Título */}
             <div className="w-full">
-              <InputLabelSimple
-                htmlFor="title"
+              <FormField
                 label="Título"
                 value={title}
-                onChange={v => setTitle(v)}
+                onChange={e => setTitle(e.target.value)}
                 type="text"
-                placeholder="Digite o título da notificação"
+                placeholder="Escreva o título da notificação"
                 required
               />
             </div>
 
-            {/* Mensagem */}
             <div className="w-full">
-              <TextAreaLabelSimple
-                htmlFor="message"
+              <TextAreaField
                 label="Mensagem"
                 value={message}
-                onChange={v => setMessage(v)}
-                placeholder="Digite a mensagem da notificação"
+                onChange={e => setMessage(e.target.value)}
+                placeholder="Escreva a mensagem da notificação"
               />
             </div>
 
@@ -210,7 +205,7 @@ export function ModalSendNotification({
               />
 
               <SelectCustom
-                label="Categoria"
+                label="Destinatários"
                 options={notificationCategoryOptions}
                 selectedValue={category}
                 onChange={val => handleCategoryChange(val as NotificationCategory)}
@@ -231,7 +226,7 @@ export function ModalSendNotification({
                 htmlFor="specificUser"
                 className="text-dark dark:text-light"
               >
-                Enviar para um usuário específico
+                Enviar só a uma pessoa
               </label>
             </div>
 
@@ -241,7 +236,7 @@ export function ModalSendNotification({
                   // A new category starts a new search.
                   key={category}
                   id="user"
-                  label="Selecionar Usuário"
+                  label="Seleccionar pessoa"
                   entity={CATEGORY_ENTITY[category]!}
                   value={selectedUserId}
                   onChange={ids => setSelectedUserId(ids[0] ?? null)}

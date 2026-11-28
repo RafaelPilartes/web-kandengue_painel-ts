@@ -1,23 +1,16 @@
 // src/pages/main/AuditLogs/index.tsx
-import { useMemo, useState } from 'react'
-import { Spinner } from 'phosphor-react'
-import {
-  Shield,
-  AlertTriangle,
-  Info,
-  CheckCircle,
-  XCircle,
-  MapPin,
-  Clock,
-  User,
-  Filter,
-  ChevronDown,
-  ChevronUp
-} from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { ChevronDown, ChevronRight, MapPin, X } from 'lucide-react'
 
-import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
 import { ListFooter } from '@/components/ListFooter'
+import { ListPage } from '@/components/list/ListPage'
+import { DataTable, type DataTableColumn } from '@/components/list/DataTable'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { PersonName } from '@/components/ui/entity-name'
+import { StatusBadge } from '@/components/ui/status-badge'
+import { STATUS } from '@/constants/statusLabels'
 
 import {
   useAuditLogsList,
@@ -26,97 +19,103 @@ import {
 import type { AuditLogInterface, AuditModule } from '@/interfaces/IAuditLog'
 import type { LogActionType } from '@/types/enum'
 
+/** The filters offer the same values as before; only the labels come from the shared map. */
+const MODULE_FILTER_VALUES: AuditModule[] = [
+  'auth',
+  'passengers',
+  'drivers',
+  'admins',
+  'applications',
+  'rides',
+  'wallet',
+  'topup_requests',
+  'missions',
+  'notifications',
+  'settings',
+  'system'
+]
+const ACTION_FILTER_VALUES: LogActionType[] = [
+  'login',
+  'logout',
+  'create',
+  'read',
+  'update',
+  'delete',
+  'access',
+  'error'
+]
+const SEVERITY_FILTER_VALUES = ['info', 'warning', 'critical'] as const
+
 const moduleOptions = [
   { value: '', label: 'Todos' },
-  { value: 'auth', label: 'Autenticação' },
-  { value: 'passengers', label: 'Passageiros' },
-  { value: 'drivers', label: 'Motoristas' },
-  { value: 'admins', label: 'Administradores' },
-  { value: 'applications', label: 'Candidaturas' },
-  { value: 'rides', label: 'Corridas' },
-  { value: 'wallet', label: 'Carteira' },
-  { value: 'topup_requests', label: 'Recargas' },
-  { value: 'missions', label: 'Missões' },
-  { value: 'notifications', label: 'Notificações' },
-  { value: 'settings', label: 'Configurações' },
-  { value: 'system', label: 'Sistema' }
+  ...MODULE_FILTER_VALUES.map(value => ({
+    value,
+    label: STATUS.auditModule[value].label
+  }))
 ]
-
 const actionOptions = [
   { value: '', label: 'Todas' },
-  { value: 'login', label: 'Login' },
-  { value: 'logout', label: 'Logout' },
-  { value: 'create', label: 'Criar' },
-  { value: 'read', label: 'Ler' },
-  { value: 'update', label: 'Atualizar' },
-  { value: 'delete', label: 'Excluir' },
-  { value: 'access', label: 'Acesso' },
-  { value: 'error', label: 'Erro' }
+  ...ACTION_FILTER_VALUES.map(value => ({
+    value,
+    label: STATUS.auditAction[value].label
+  }))
 ]
-
 const severityOptions = [
   { value: '', label: 'Todas' },
-  { value: 'info', label: 'Informação' },
-  { value: 'warning', label: 'Aviso' },
-  { value: 'critical', label: 'Crítico' }
+  ...SEVERITY_FILTER_VALUES.map(value => ({
+    value,
+    label: STATUS.auditSeverity[value].label
+  }))
 ]
 
-function SeverityBadge({ severity }: { severity: string }) {
-  const config = {
-    info: {
-      bg: 'bg-blue-100 dark:bg-blue-900/30',
-      text: 'text-blue-700 dark:text-blue-300',
-      icon: <Info size={12} />
-    },
-    warning: {
-      bg: 'bg-amber-100 dark:bg-amber-900/30',
-      text: 'text-amber-700 dark:text-amber-300',
-      icon: <AlertTriangle size={12} />
-    },
-    critical: {
-      bg: 'bg-red-100 dark:bg-red-900/30',
-      text: 'text-red-700 dark:text-red-300',
-      icon: <Shield size={12} />
-    }
-  }[severity] || {
-    bg: 'bg-gray-100 dark:bg-gray-800',
-    text: 'text-gray-600 dark:text-gray-400',
-    icon: <Info size={12} />
-  }
+/** What was acted on, as written by the screens that log (`target_type`). */
+const TARGET_TYPE_LABELS: Record<string, string> = {
+  admin: 'Administrador',
+  app_config: 'Configuração da aplicação',
+  application: 'Candidatura',
+  document: 'Documento',
+  driver: 'Motorista',
+  mission: 'Missão',
+  notification: 'Notificação',
+  pricing_profile: 'Perfil de preços',
+  pricing_rule: 'Regra de preços',
+  ride: 'Corrida',
+  topup_request: 'Pedido de carregamento',
+  transaction: 'Transacção',
+  user: 'Passageiro',
+  vehicle: 'Viatura'
+}
 
+const TARGET_COLLECTION: Record<string, 'users' | 'drivers' | 'admins'> = {
+  user: 'users',
+  driver: 'drivers',
+  admin: 'admins'
+}
+
+const columns: DataTableColumn[] = [
+  { key: 'date', header: 'Data', width: 'min-w-[9rem]' },
+  { key: 'admin', header: 'Administrador', width: 'min-w-[12rem]' },
+  { key: 'action', header: 'Acção', width: 'min-w-[8rem]' },
+  { key: 'module', header: 'Área', width: 'min-w-[8rem]' },
+  { key: 'description', header: 'Descrição', width: 'min-w-[14rem]' },
+  { key: 'severity', header: 'Gravidade', width: 'min-w-[7rem]' },
+  { key: 'result', header: 'Resultado', width: 'min-w-[7rem]' },
+  { key: 'details', header: 'Ver detalhes', srOnly: true, width: 'w-[3rem]' }
+]
+
+function DetailTitle({ children }: { children: string }) {
   return (
-    <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${config.bg} ${config.text}`}
-    >
-      {config.icon}
-      {severity === 'info'
-        ? 'Info'
-        : severity === 'warning'
-          ? 'Aviso'
-          : 'Crítico'}
-    </span>
+    <h4 className="text-xs font-semibold uppercase text-gray-500 dark:text-gray-400">
+      {children}
+    </h4>
   )
 }
 
-function ActionBadge({ action }: { action: string }) {
-  const colorMap: Record<string, string> = {
-    login: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300',
-    logout: 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300',
-    create: 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300',
-    update: 'bg-sky-100 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300',
-    delete: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300',
-    access: 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300',
-    error: 'bg-rose-100 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300'
-  }
-
+function Line({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <span
-      className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${
-        colorMap[action] || 'bg-gray-100 dark:bg-gray-700 text-gray-500'
-      }`}
-    >
-      {action.toUpperCase()}
-    </span>
+    <p>
+      <span className="text-gray-500 dark:text-gray-400">{label}:</span> {children}
+    </p>
   )
 }
 
@@ -138,136 +137,126 @@ function LogRow({
         minute: '2-digit',
         second: '2-digit'
       })
-    : 'N/A'
+    : '—'
+  const changedCount = log.changed_fields?.length ?? 0
+  const targetCollection = log.target_type
+    ? TARGET_COLLECTION[log.target_type]
+    : undefined
+  const hasTechnical = !!(
+    log.previous_data ||
+    log.new_data ||
+    log.changed_fields?.length ||
+    log.user_agent ||
+    log.session_id ||
+    log.target_id
+  )
 
   return (
     <>
-      <tr
-        className="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50/50 dark:hover:bg-gray-800/50 cursor-pointer transition-colors"
-        onClick={onToggle}
-      >
+      <tr className="cursor-pointer transition-colors" onClick={onToggle}>
         <td className="px-3 py-3">
-          <div className="flex items-center gap-2">
-            <Clock size={14} className="text-gray-400" />
-            <span className="text-xs whitespace-nowrap">{date}</span>
+          <span className="whitespace-nowrap text-xs">{date}</span>
+        </td>
+        <td className="px-3 py-3">
+          <div className="flex flex-col">
+            <span className="text-sm font-medium text-dark dark:text-light">
+              {log.admin_name}
+            </span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              {log.admin_email}
+            </span>
           </div>
         </td>
         <td className="px-3 py-3">
-          <div className="flex items-center gap-2">
-            <User size={14} className="text-gray-400" />
-            <div className="flex flex-col">
-              <span className="text-sm font-medium">{log.admin_name}</span>
-              <span className="text-xs text-gray-400">{log.admin_email}</span>
-            </div>
-          </div>
+          <StatusBadge domain="auditAction" value={log.action} />
         </td>
         <td className="px-3 py-3">
-          <ActionBadge action={log.action} />
+          <StatusBadge domain="auditModule" value={log.module} />
         </td>
         <td className="px-3 py-3">
-          <span className="text-xs bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded">
-            {log.module}
-          </span>
+          <p className="max-w-xs truncate text-sm" title={log.description}>
+            {log.description}
+          </p>
         </td>
         <td className="px-3 py-3">
-          <p className="text-sm max-w-xs truncate">{log.description}</p>
+          <StatusBadge domain="auditSeverity" value={log.severity} />
         </td>
         <td className="px-3 py-3">
-          <SeverityBadge severity={log.severity} />
+          <Badge tone={log.success ? 'success' : 'danger'}>
+            {log.success ? 'Concluída' : 'Falhou'}
+          </Badge>
         </td>
         <td className="px-3 py-3">
-          {log.success ? (
-            <CheckCircle size={16} className="text-green-500" />
-          ) : (
-            <XCircle size={16} className="text-red-500" />
-          )}
-        </td>
-        <td className="px-3 py-3">
-          {isExpanded ? (
-            <ChevronUp size={16} className="text-gray-400" />
-          ) : (
-            <ChevronDown size={16} className="text-gray-400" />
-          )}
+          <button
+            type="button"
+            onClick={e => {
+              e.stopPropagation()
+              onToggle()
+            }}
+            aria-expanded={isExpanded}
+            aria-label={isExpanded ? 'Esconder detalhes' : 'Ver detalhes'}
+            className="rounded p-1 text-gray-500 hover:bg-gray-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-200 dark:hover:bg-gray-700"
+          >
+            {isExpanded ? (
+              <ChevronDown size={16} aria-hidden="true" />
+            ) : (
+              <ChevronRight size={16} aria-hidden="true" />
+            )}
+          </button>
         </td>
       </tr>
 
       {isExpanded && (
         <tr className="bg-gray-50/80 dark:bg-gray-800/40">
-          <td colSpan={8} className="px-6 py-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-              {/* Context */}
+          <td colSpan={columns.length} className="px-6 py-4">
+            <div className="grid grid-cols-1 gap-4 text-sm md:grid-cols-3">
               <div className="flex flex-col gap-2">
-                <h4 className="font-semibold text-xs uppercase text-gray-400">
-                  Contexto
-                </h4>
-                <p>
-                  <span className="text-gray-400">IP:</span> {log.ip_address}
-                </p>
-                <p>
-                  <span className="text-gray-400">Sessão:</span>{' '}
-                  <span className="text-xs font-mono">{log.session_id}</span>
-                </p>
-                <p>
-                  <span className="text-gray-400">User Agent:</span>{' '}
-                  <span className="text-xs break-all">
-                    {log.user_agent?.substring(0, 80)}...
-                  </span>
-                </p>
+                <DetailTitle>Contexto</DetailTitle>
+                <Line label="Endereço IP">{log.ip_address || '—'}</Line>
                 {log.location && (
                   <p className="flex items-center gap-1">
-                    <MapPin size={12} className="text-gray-400" />
+                    <MapPin size={12} className="text-gray-500" aria-hidden="true" />
                     <span>
                       {log.location.city && `${log.location.city}, `}
                       {log.location.country || ''}
-                      {log.location.latitude &&
-                        ` (${log.location.latitude.toFixed(4)}, ${log.location.longitude?.toFixed(4)})`}
                     </span>
                   </p>
                 )}
               </div>
 
-              {/* Target */}
-              {(log.target_id || log.target_type) && (
+              {(log.target_id || log.target_type || log.target_label) && (
                 <div className="flex flex-col gap-2">
-                  <h4 className="font-semibold text-xs uppercase text-gray-400">
-                    Alvo
-                  </h4>
-                  {log.target_type && (
-                    <p>
-                      <span className="text-gray-400">Tipo:</span>{' '}
-                      {log.target_type}
-                    </p>
+                  <DetailTitle>Sobre o quê</DetailTitle>
+                  {log.target_type && TARGET_TYPE_LABELS[log.target_type] && (
+                    <Line label="Tipo">
+                      {TARGET_TYPE_LABELS[log.target_type]}
+                    </Line>
                   )}
-                  {log.target_id && (
-                    <p>
-                      <span className="text-gray-400">ID:</span>{' '}
-                      <span className="font-mono text-xs">{log.target_id}</span>
-                    </p>
-                  )}
-                  {log.target_label && (
-                    <p>
-                      <span className="text-gray-400">Nome:</span>{' '}
-                      {log.target_label}
-                    </p>
-                  )}
+                  <Line label="Nome">
+                    {log.target_label ? (
+                      log.target_label
+                    ) : targetCollection ? (
+                      <PersonName collection={targetCollection} id={log.target_id} />
+                    ) : (
+                      '—'
+                    )}
+                  </Line>
                 </div>
               )}
 
-              {/* Changes */}
-              {(log.changed_fields || log.error_message) && (
+              {(changedCount > 0 || log.error_message) && (
                 <div className="flex flex-col gap-2">
-                  <h4 className="font-semibold text-xs uppercase text-gray-400">
-                    Detalhes
-                  </h4>
-                  {log.changed_fields && (
+                  <DetailTitle>Resultado</DetailTitle>
+                  {changedCount > 0 && (
                     <p>
-                      <span className="text-gray-400">Campos alterados:</span>{' '}
-                      {log.changed_fields.join(', ')}
+                      {changedCount === 1
+                        ? '1 campo alterado'
+                        : `${changedCount} campos alterados`}
                     </p>
                   )}
                   {log.error_message && (
-                    <p className="text-red-500">
-                      <span className="text-gray-400">Erro:</span>{' '}
+                    <p className="text-red-600 dark:text-red-400">
+                      <span className="text-gray-500 dark:text-gray-400">Erro:</span>{' '}
                       {log.error_message}
                     </p>
                   )}
@@ -275,37 +264,63 @@ function LogRow({
               )}
             </div>
 
-            {/* Previous/New Data */}
-            {(log.previous_data || log.new_data) && (
-              <div className="mt-4 flex flex-col gap-4">
-                <h4 className="font-semibold text-xs uppercase text-gray-400 border-b border-gray-200 dark:border-gray-700 pb-2">
-                  Comparação de Dados {log.action === 'update' ? '(Antes / Depois)' : ''}
-                </h4>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {log.previous_data && (
-                    <div className="flex flex-col h-full">
-                      <div className="bg-red-50 text-red-600 dark:bg-red-900/20 dark:text-red-400 px-3 py-1.5 rounded-t font-semibold text-xs border border-b-0 border-red-100 dark:border-red-900/30 flex items-center justify-between">
-                        <span>Estado Anterior</span>
-                        {log.action === 'delete' && <span className="bg-red-100 dark:bg-red-900/40 px-2 py-0.5 rounded text-[10px] uppercase">Apagado</span>}
-                      </div>
-                      <pre className="bg-white dark:bg-gray-950 border border-red-100 dark:border-red-900/30 rounded-b p-4 text-xs overflow-auto max-h-96 text-gray-600 dark:text-gray-300 shadow-inner flex-1">
-                        {JSON.stringify(log.previous_data, null, 2)}
-                      </pre>
-                    </div>
+            {hasTechnical && (
+              <details className="group mt-4 rounded-lg border border-gray-200 dark:border-gray-700">
+                <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-200 dark:text-gray-200 dark:hover:bg-gray-700/40 [&::-webkit-details-marker]:hidden">
+                  <ChevronRight
+                    size={16}
+                    aria-hidden="true"
+                    className="transition-transform group-open:rotate-90"
+                  />
+                  Ver dados técnicos
+                </summary>
+                <div className="flex flex-col gap-3 border-t border-gray-200 p-4 text-xs dark:border-gray-700">
+                  {log.target_id && (
+                    <Line label="Identificador do registo">
+                      <span className="font-mono">{log.target_id}</span>
+                    </Line>
                   )}
-                  {log.new_data && (
-                    <div className="flex flex-col h-full">
-                      <div className="bg-green-50 text-green-600 dark:bg-green-900/20 dark:text-green-400 px-3 py-1.5 rounded-t font-semibold text-xs border border-b-0 border-green-100 dark:border-green-900/30 flex items-center justify-between">
-                        <span>Estado Atual</span>
-                        {log.action === 'create' && <span className="bg-green-100 dark:bg-green-900/40 px-2 py-0.5 rounded text-[10px] uppercase">Criado</span>}
-                      </div>
-                      <pre className="bg-white dark:bg-gray-950 border border-green-100 dark:border-green-900/30 rounded-b p-4 text-xs overflow-auto max-h-96 text-gray-600 dark:text-gray-300 shadow-inner flex-1">
-                        {JSON.stringify(log.new_data, null, 2)}
-                      </pre>
+                  {log.session_id && (
+                    <Line label="Sessão">
+                      <span className="font-mono">{log.session_id}</span>
+                    </Line>
+                  )}
+                  {log.user_agent && (
+                    <Line label="Dispositivo">
+                      <span className="break-all">{log.user_agent}</span>
+                    </Line>
+                  )}
+                  {changedCount > 0 && (
+                    <Line label="Campos alterados">
+                      <span className="font-mono">{log.changed_fields?.join(', ')}</span>
+                    </Line>
+                  )}
+                  {(log.previous_data || log.new_data) && (
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      {log.previous_data && (
+                        <div className="flex flex-col">
+                          <span className="rounded-t border border-b-0 border-red-100 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 dark:border-red-900/30 dark:bg-red-900/20 dark:text-red-400">
+                            Estado anterior
+                          </span>
+                          <pre className="max-h-96 flex-1 overflow-auto rounded-b border border-red-100 bg-white p-4 text-xs text-gray-600 dark:border-red-900/30 dark:bg-gray-950 dark:text-gray-300">
+                            {JSON.stringify(log.previous_data, null, 2)}
+                          </pre>
+                        </div>
+                      )}
+                      {log.new_data && (
+                        <div className="flex flex-col">
+                          <span className="rounded-t border border-b-0 border-green-100 bg-green-50 px-3 py-1.5 text-xs font-semibold text-green-600 dark:border-green-900/30 dark:bg-green-900/20 dark:text-green-400">
+                            Estado actual
+                          </span>
+                          <pre className="max-h-96 flex-1 overflow-auto rounded-b border border-green-100 bg-white p-4 text-xs text-gray-600 dark:border-green-900/30 dark:bg-gray-950 dark:text-gray-300">
+                            {JSON.stringify(log.new_data, null, 2)}
+                          </pre>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
-              </div>
+              </details>
             )}
           </td>
         </tr>
@@ -320,6 +335,8 @@ export function AuditLogsPage() {
   const [selectedModule, setSelectedModule] = useState<string>('')
   const [selectedAction, setSelectedAction] = useState<string>('')
   const [selectedSeverity, setSelectedSeverity] = useState<string>('')
+  // The selects are uncontrolled: a new key makes them forget their choice.
+  const [resetKey, setResetKey] = useState(0)
 
   const filters = useMemo<Partial<AuditLogInterface>>(
     () => ({
@@ -337,111 +354,59 @@ export function AuditLogsPage() {
   const isLoading = list.isLoading
 
   return (
-    <div className="w-full h-full flex flex-col gap-6">
-      {/* Header */}
-      <div className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-6">
-        <div className="flex flex-row justify-between items-center">
-          <h1 className="text-2xl font-bold text-dark dark:text-light">
-            Logs de Auditoria
-          </h1>
-          <Breadcrumbs
-            items={[
-              { label: 'Início', to: '/' },
-              { label: 'Auditoria' }
-            ]}
-          />
-        </div>
-      </div>
-
-      {/* Filtros */}
-      <div className="w-full grid gap-4 md:grid-cols-4">
-        <SelectSearchableCustom
-          name="module"
-          label="Módulo"
-          options={moduleOptions}
-          onOptionChange={e => setSelectedModule(e || '')}
-        />
-        <SelectSearchableCustom
-          name="action"
-          label="Ação"
-          options={actionOptions}
-          onOptionChange={e => setSelectedAction(e || '')}
-        />
-        <SelectSearchableCustom
-          name="severity"
-          label="Severidade"
-          options={severityOptions}
-          onOptionChange={e => setSelectedSeverity(e || '')}
-        />
-        <div className="flex items-end">
-          <button
-            onClick={() => {
-              setSelectedModule('')
-              setSelectedAction('')
-              setSelectedSeverity('')
-            }}
-            className="py-2 px-4 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 transition-all text-sm"
-          >
-            <Filter size={14} />
-            Limpar filtros
-          </button>
-        </div>
-      </div>
-
-      {/* Tabela */}
-      <div className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-6">
-        <h2 className="text-xl font-bold text-dark dark:text-light">
-          Registos de Actividade
-        </h2>
-
-        <div className="relative w-full overflow-x-auto">
-          <table className="w-full text-sm text-left text-gray-500 dark:text-gray-400">
-            <thead className="text-sm font-thin bg-gray-300/40 dark:bg-gray-500/40">
-              <tr>
-                <th className="px-3 py-3">Data</th>
-                <th className="px-3 py-3">Admin</th>
-                <th className="px-3 py-3">Ação</th>
-                <th className="px-3 py-3">Módulo</th>
-                <th className="px-3 py-3">Descrição</th>
-                <th className="px-3 py-3">Severidade</th>
-                <th className="px-3 py-3">Status</th>
-                <th className="px-3 py-3"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {isLoading ? (
-                <tr>
-                  <td colSpan={8} className="text-center py-6">
-                    <Spinner
-                      size={28}
-                      className="text-primary-200 animate-spin inline-block"
-                    />
-                  </td>
-                </tr>
-              ) : logs?.length ? (
-                logs.map(log => (
-                  <LogRow
-                    key={log.id}
-                    log={log}
-                    isExpanded={expandedRow === log.id}
-                    onToggle={() =>
-                      setExpandedRow(
-                        expandedRow === log.id ? null : log.id
-                      )
-                    }
-                  />
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={8} className="text-center py-6">
-                    Nenhum registo de auditoria encontrado.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
+    <ListPage
+      header={{
+        title: 'Registo de auditoria',
+        description:
+          'Veja quem fez o quê no painel: cada alteração fica registada com o administrador, a data e o resultado.',
+        breadcrumbs: [{ label: 'Auditoria' }]
+      }}
+      filters={
+        <>
+          <div className="w-full min-w-[12rem] max-w-[14rem]">
+            <SelectSearchableCustom
+              key={`module-${resetKey}`}
+              name="module"
+              label="Área"
+              options={moduleOptions}
+              onOptionChange={e => setSelectedModule(e || '')}
+            />
+          </div>
+          <div className="w-full min-w-[12rem] max-w-[14rem]">
+            <SelectSearchableCustom
+              key={`action-${resetKey}`}
+              name="action"
+              label="Acção"
+              options={actionOptions}
+              onOptionChange={e => setSelectedAction(e || '')}
+            />
+          </div>
+          <div className="w-full min-w-[12rem] max-w-[14rem]">
+            <SelectSearchableCustom
+              key={`severity-${resetKey}`}
+              name="severity"
+              label="Gravidade"
+              options={severityOptions}
+              onOptionChange={e => setSelectedSeverity(e || '')}
+            />
+          </div>
+          {filterOrUndefined && (
+            <Button
+              variant="secondary"
+              icon={<X size={14} aria-hidden="true" />}
+              onClick={() => {
+                setSelectedModule('')
+                setSelectedAction('')
+                setSelectedSeverity('')
+                setResetKey(k => k + 1)
+              }}
+            >
+              Limpar filtros
+            </Button>
+          )}
+        </>
+      }
+      footer={
         <ListFooter
           count={count}
           searching={false}
@@ -449,7 +414,41 @@ export function AuditLogsPage() {
           loadingMore={list.isFetchingNextPage}
           onLoadMore={() => list.fetchNextPage()}
         />
-      </div>
-    </div>
+      }
+    >
+      <DataTable
+        columns={columns}
+        caption="Registo de actividade dos administradores"
+        state={{
+          isLoading,
+          isError: !!list.error,
+          onRetry: () => void list.refetch(),
+          isEmpty: logs.length === 0
+        }}
+        empty={
+          filterOrUndefined
+            ? {
+                title: 'Nenhum registo corresponde aos filtros',
+                description: 'Experimente outra área, acção ou gravidade.',
+                filtered: true
+              }
+            : {
+                title: 'Ainda não há registos de auditoria',
+                description: 'As acções dos administradores aparecem aqui.'
+              }
+        }
+      >
+        {logs.map(log => (
+          <LogRow
+            key={log.id}
+            log={log}
+            isExpanded={expandedRow === log.id}
+            onToggle={() =>
+              setExpandedRow(expandedRow === log.id ? null : log.id)
+            }
+          />
+        ))}
+      </DataTable>
+    </ListPage>
   )
 }

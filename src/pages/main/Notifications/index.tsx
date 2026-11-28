@@ -1,12 +1,14 @@
-// src/pages/NotificationsPage.tsx
 import { useMemo, useState } from 'react'
-import { Spinner } from 'phosphor-react'
-import swal from 'sweetalert'
+import { Plus } from 'lucide-react'
 
 // Components
-import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
 import { ListFooter } from '@/components/ListFooter'
+import { ListPage } from '@/components/list/ListPage'
+import { DataTable, type DataTableColumn } from '@/components/list/DataTable'
+import { Button } from '@/components/ui/button'
+import { useConfirm } from '@/hooks/useConfirm'
+import { showToast } from '@/utils/toasts'
 import { ModalSendNotification } from './components/ModalSendNotification'
 
 // ViewModel
@@ -32,6 +34,7 @@ export function NotificationsPage() {
   const [filters, setFilters] = useState<Partial<NotificationInterface>>()
 
   const { deleteNotification } = useNotificationsActions()
+  const confirm = useConfirm()
   const list = useNotificationsList({ filters })
   const { data: count } = useNotificationsCount(filters)
   const notifications = list.items
@@ -42,33 +45,26 @@ export function NotificationsPage() {
     useState(false)
 
   // Excluir Notificação
-  function handleDeleteNotification(id: string) {
-    swal({
-      title: 'Tem certeza?',
-      text: 'Essa notificação será removida permanentemente!',
-      buttons: ['Cancelar', 'Confirmar'],
-      icon: 'warning',
-      dangerMode: true
-    }).then(async willDelete => {
-      if (willDelete) {
-        try {
-          await deleteNotification.mutateAsync(id)
-
-          swal('Notificação excluída com sucesso!', {
-            icon: 'success'
-          })
-        } catch (error) {
-          const message = mapFirebaseError(error)
-
-          swal('Erro ao excluir notificação', {
-            text: `Houve um erro: ${String(message)}`,
-            icon: 'error'
-          })
-        }
-      } else {
-        swal('A notificação foi preservada!', { icon: 'error' })
-      }
+  async function handleDeleteNotification(item: NotificationInterface) {
+    const confirmed = await confirm({
+      title: `Eliminar a notificação "${item.title}"?`,
+      description:
+        'A notificação deixa de aparecer na lista. Quem já a recebeu continua a vê-la. Esta acção não se pode desfazer.',
+      confirmLabel: 'Eliminar notificação',
+      tone: 'danger'
     })
+    if (!confirmed) return
+
+    try {
+      await deleteNotification.mutateAsync(item.id as string)
+      showToast('success', 'Notificação eliminada.')
+    } catch (error) {
+      const message = mapFirebaseError(error)
+      showToast(
+        'error',
+        `Não foi possível eliminar a notificação. ${String(message)}`
+      )
+    }
   }
 
   // Rows da tabela
@@ -84,110 +80,107 @@ export function NotificationsPage() {
     [notifications]
   )
 
+  const columns: DataTableColumn[] = [
+    { key: 'title', header: 'Título', width: 'min-w-[12rem]' },
+    { key: 'message', header: 'Mensagem', width: 'min-w-[16rem]' },
+    { key: 'type', header: 'Tipo', width: 'min-w-[7rem]' },
+    { key: 'category', header: 'Destinatários', width: 'min-w-[8rem]' },
+    { key: 'sentAt', header: 'Enviada em', width: 'min-w-[8rem]' },
+    { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[4rem]' }
+  ]
+
+  const isFiltered = !!(filters?.type || filters?.category)
+
   return (
-    <div className="w-full h-full flex flex-col gap-6">
-      {/* Header */}
-      <div className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-6">
-        <div className="flex flex-row justify-between items-center">
-          <h1 className="text-2xl font-bold text-dark dark:text-light">
-            Envio de Notificações
-          </h1>
-          <Breadcrumbs
-            items={[
-              { label: 'Início', to: '/' },
-              { label: 'Notificações', to: '/notifications' },
-              { label: 'Envio' }
-            ]}
+    <>
+      <ListPage
+        header={{
+          title: 'Notificações',
+          description:
+            'Envie avisos aos passageiros, motoristas e administradores e consulte o que já foi enviado.',
+          breadcrumbs: [{ label: 'Notificações' }]
+        }}
+        filters={
+          <>
+            <div className="w-full min-w-[12rem] max-w-[16rem]">
+              <SelectSearchableCustom
+                name="type"
+                label="Tipo"
+                options={notificationTypeOptions}
+                onOptionChange={e =>
+                  setFilters(prev => ({
+                    ...prev,
+                    type: e as NotificationInterface['type']
+                  }))
+                }
+              />
+            </div>
+            <div className="w-full min-w-[12rem] max-w-[16rem]">
+              <SelectSearchableCustom
+                name="category"
+                label="Destinatários"
+                options={notificationCategoryOptions}
+                onOptionChange={e => {
+                  setFilters(prev => ({
+                    ...prev,
+                    category: e as NotificationInterface['category']
+                  }))
+                }}
+              />
+            </div>
+          </>
+        }
+        primaryAction={
+          <Button
+            icon={<Plus size={16} aria-hidden="true" />}
+            onClick={() => setModalSendNotificationIsOpen(true)}
+          >
+            Enviar notificação
+          </Button>
+        }
+        footer={
+          <ListFooter
+            count={count}
+            searching={false}
+            hasMore={!!list.hasNextPage}
+            loadingMore={list.isFetchingNextPage}
+            onLoadMore={() => list.fetchNextPage()}
           />
-        </div>
-      </div>
-
-      {/* Filtros */}
-      <div className="w-full grid gap-6 md:grid-cols-5">
-        <SelectSearchableCustom
-          name="type"
-          label="Tipo"
-          options={notificationTypeOptions}
-          onOptionChange={e =>
-            setFilters(prev => ({
-              ...prev,
-              type: e as NotificationInterface['type']
-            }))
-          }
-        />
-        <SelectSearchableCustom
-          name="category"
-          label="Categoria"
-          options={notificationCategoryOptions}
-          onOptionChange={e => {
-            setFilters(prev => ({
-              ...prev,
-              category: e as NotificationInterface['category']
-            }))
+        }
+      >
+        <DataTable
+          columns={columns}
+          caption="Lista de notificações"
+          state={{
+            isLoading: isLoadingNotifications,
+            isError: !!list.error,
+            onRetry: () => void list.refetch(),
+            isEmpty: notifications.length === 0
           }}
-        />
-      </div>
-
-      {/* Ações */}
-      <div className="w-full flex flex-row justify-between items-end max-w-s-960:flex-col max-w-s-960:items-start gap-2">
-        <button
-          onClick={() => setModalSendNotificationIsOpen(true)}
-          className="py-2 px-4 rounded-lg bg-primary-200 text-white hover:bg-primary-500 active:bg-primary-700 flex items-center gap-4 transition-all"
+          empty={
+            isFiltered
+              ? {
+                  title: 'Nenhuma notificação corresponde aos filtros',
+                  description: 'Experimente outro tipo ou outros destinatários.',
+                  filtered: true
+                }
+              : {
+                  title: 'Ainda não há notificações',
+                  description: 'As notificações enviadas aparecem aqui.',
+                  action: (
+                    <Button
+                      icon={<Plus size={16} aria-hidden="true" />}
+                      onClick={() => setModalSendNotificationIsOpen(true)}
+                    >
+                      Enviar notificação
+                    </Button>
+                  )
+                }
+          }
         >
-          Enviar Notificação
-        </button>
-      </div>
-
-      {/* Tabela de Notificações */}
-      <div className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-6">
-        <h1 className="text-xl font-bold text-dark dark:text-light">
-          Lista de Notificações
-        </h1>
-
-        <div className="relative w-full overflow-x-auto">
-          <table className="w-full text-sm text-left text-gray-500 dark:text-gray-400">
-            <thead className="text-sm font-thin bg-gray-300/40 dark:bg-gray-500/40">
-              <tr>
-                <th className="px-3 py-3">ID</th>
-                <th className="px-3 py-3">Título</th>
-                <th className="px-3 py-3">Mensagem</th>
-                <th className="px-3 py-3">Tipo</th>
-                <th className="px-3 py-3">Categoria</th>
-                <th className="px-3 py-3">Data</th>
-                <th className="px-3 py-3">Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {isLoadingNotifications ? (
-                <tr>
-                  <td colSpan={6} className="text-center py-6">
-                    <Spinner
-                      size={28}
-                      className="text-primary-200 animate-spin"
-                    />
-                  </td>
-                </tr>
-              ) : notifications?.length ? (
-                rowsTable
-              ) : (
-                <tr>
-                  <td colSpan={6} className="text-center py-6">
-                    Nenhuma notificação encontrada.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <ListFooter
-          count={count}
-          searching={false}
-          hasMore={!!list.hasNextPage}
-          loadingMore={list.isFetchingNextPage}
-          onLoadMore={() => list.fetchNextPage()}
-        />
-      </div>
+          {rowsTable}
+        </DataTable>
+      </ListPage>
 
       {/* Modal de Envio de Notificação */}
       {modalSendNotificationIsOpen && (
@@ -196,6 +189,6 @@ export function NotificationsPage() {
           setIsOpen={setModalSendNotificationIsOpen}
         />
       )}
-    </div>
+    </>
   )
 }
