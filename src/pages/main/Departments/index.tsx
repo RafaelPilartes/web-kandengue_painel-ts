@@ -73,7 +73,9 @@ export function DepartmentsPage() {
                   <th className="px-3 py-3 font-semibold">Permissões</th>
                   <th className="px-3 py-3 font-semibold">Perfis</th>
                   <th className="px-3 py-3 font-semibold">Estado</th>
-                  <th className="px-3 py-3 text-right font-semibold">Acções</th>
+                  <th className="px-3 py-3 text-right font-semibold">
+                    <span className="sr-only">Acções</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -91,6 +93,7 @@ export function DepartmentsPage() {
                       <Button
                         size="sm"
                         variant="ghost"
+                        aria-label={`Ver perfis de ${d.name}`}
                         onClick={() => setShowingProfiles(d)}
                       >
                         Ver perfis
@@ -106,6 +109,7 @@ export function DepartmentsPage() {
                         <Button
                           size="sm"
                           variant="ghost"
+                          aria-label={`Editar ${d.name}`}
                           onClick={() => setEditing(d)}
                         >
                           Editar
@@ -113,6 +117,7 @@ export function DepartmentsPage() {
                         <Button
                           size="sm"
                           variant="ghost"
+                          aria-label={`${d.active ? 'Desactivar' : 'Activar'} ${d.name}`}
                           onClick={() => toggleActive(d)}
                         >
                           {d.active ? 'Desactivar' : 'Activar'}

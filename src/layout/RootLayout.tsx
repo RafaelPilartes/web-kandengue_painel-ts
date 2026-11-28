@@ -69,7 +69,7 @@ function RootLayout() {
 
             {/* Footer */}
             <div className="flex flex-row justify-start items-center gap-2 mt-8 text-primary-200">
-              <span className="opacity-60">Created by</span>
+              <span className="opacity-60">Desenvolvido por</span>
               <a
                 href="http://tchossysolution.com"
                 target="_blank"
