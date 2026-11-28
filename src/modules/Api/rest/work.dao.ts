@@ -4,6 +4,12 @@ import type {
   WorkTaskStatus
 } from '@rafaelpilartes/kandengue-shared/types'
 import ApiDAO from './Api.dao'
+import {
+  isMissingEndpoint,
+  legacyFilter,
+  normalizePage,
+  toListResponse
+} from './workPages'
 
 /** Dates are ISO strings: the API serialises Firestore timestamps. */
 export type WorkTask = {
@@ -49,10 +55,33 @@ export type WorkTaskFilters = Partial<{
   department_id: string
   project_id: string
   assignee_id: string
+  created_by: string
   status: WorkTaskStatus
   due_from: string
   due_to: string
 }>
+
+/** Totals per column for the same filters, counted on the server. */
+export type WorkTaskCounts = {
+  by_status: Record<WorkTaskStatus, number>
+  overdue: number
+  total: number
+}
+
+export type WorkProjectSummary = {
+  project_id: string
+  by_status: Record<WorkTaskStatus, number>
+  overdue: number
+  task_count: number
+  /** done / task_count, 0 to 1. */
+  progress: number
+  by_assignee: {
+    admin_id: string
+    name: string
+    open: number
+    overdue: number
+  }[]
+}
 
 export type WorkComment = {
   id: string
@@ -70,8 +99,10 @@ export type WorkProject = {
   owner_id: string
   due_date: string | null
   status: WorkProjectStatus
+  /** done / task_count, 0 to 1. */
   progress: number
   task_count: number
+  overdue_count: number
   created_at: string | null
 }
 
@@ -119,6 +150,8 @@ export type WorkNotification = {
 }
 
 const BASE = '/api/v1/admin/work'
+/** Rows per page; the API caps `limit` at 100. */
+const PAGE_SIZE = 50
 const id = (v: string) => encodeURIComponent(v)
 const query = (filters: Record<string, string | undefined>) => {
   const params = new URLSearchParams(
@@ -128,8 +161,41 @@ const query = (filters: Record<string, string | undefined>) => {
 }
 
 export const workDAO = {
-  tasks: (filters: WorkTaskFilters = {}) =>
-    ApiDAO.get<WorkTask[]>(`${BASE}/tasks${query(filters)}`),
+  /** One cursor page of tasks; `after` is the previous page's `next_cursor`. */
+  tasksPage: async (
+    filters: WorkTaskFilters = {},
+    after?: string,
+    limit = PAGE_SIZE
+  ) => {
+    const body = await ApiDAO.get<unknown>(
+      `${BASE}/tasks${query({ ...filters, limit: String(limit), cursor: after })}`
+    )
+    return toListResponse(
+      normalizePage<WorkTask>(body, 'tasks', items =>
+        legacyFilter(items, filters)
+      )
+    )
+  },
+  /**
+   * Totals per column, or `null` when the API does not have the endpoint yet
+   * (404) — the caller then falls back to what it has loaded.
+   * ⚠️ TEMPORARY: remove the `null` path once the API is live everywhere.
+   */
+  taskCounts: async (
+    filters: Pick<
+      WorkTaskFilters,
+      'department_id' | 'project_id' | 'assignee_id' | 'created_by'
+    > = {}
+  ): Promise<WorkTaskCounts | null> => {
+    try {
+      return await ApiDAO.get<WorkTaskCounts>(
+        `${BASE}/tasks/counts${query(filters)}`
+      )
+    } catch (error) {
+      if (isMissingEndpoint(error)) return null
+      throw error
+    }
+  },
   task: (taskId: string) => ApiDAO.get<WorkTask>(`${BASE}/tasks/${id(taskId)}`),
   createTask: (body: WorkTaskInput) =>
     ApiDAO.post<WorkTask>(`${BASE}/tasks`, body),
@@ -159,13 +225,51 @@ export const workDAO = {
     ApiDAO.delete<WorkTask>(
       `${BASE}/tasks/${id(taskId)}/checklist/${id(itemId)}`
     ),
-  comments: (taskId: string) =>
-    ApiDAO.get<WorkComment[]>(`${BASE}/tasks/${id(taskId)}/comments`),
+  /** Oldest first, as the API serves them. */
+  commentsPage: async (taskId: string, after?: string, limit = PAGE_SIZE) => {
+    const body = await ApiDAO.get<unknown>(
+      `${BASE}/tasks/${id(taskId)}/comments${query({ limit: String(limit), cursor: after })}`
+    )
+    return toListResponse(normalizePage<WorkComment>(body, 'comments'))
+  },
   addComment: (taskId: string, body: string) =>
     ApiDAO.post<{ id: string }>(`${BASE}/tasks/${id(taskId)}/comments`, {
       body
     }),
-  projects: () => ApiDAO.get<WorkProject[]>(`${BASE}/projects`),
+  projectsPage: async (
+    filters: { status?: WorkProjectStatus } = {},
+    after?: string,
+    limit = PAGE_SIZE
+  ) => {
+    const body = await ApiDAO.get<unknown>(
+      `${BASE}/projects${query({ ...filters, limit: String(limit), cursor: after })}`
+    )
+    const page = normalizePage<WorkProject>(body, 'projects', items =>
+      filters.status ? items.filter(p => p.status === filters.status) : items
+    )
+    const counts = page.raw?.status_counts
+    return {
+      ...toListResponse(page),
+      /** Absent on the old API: the screen then shows no tab counts. */
+      statusCounts:
+        counts && typeof counts === 'object'
+          ? (counts as Record<string, number>)
+          : null
+    }
+  },
+  /** `null` on a 404 (old API, or no such project): the caller falls back. */
+  projectSummary: async (
+    projectId: string
+  ): Promise<WorkProjectSummary | null> => {
+    try {
+      return await ApiDAO.get<WorkProjectSummary>(
+        `${BASE}/projects/${id(projectId)}/summary`
+      )
+    } catch (error) {
+      if (isMissingEndpoint(error)) return null
+      throw error
+    }
+  },
   createProject: (body: WorkProjectInput) =>
     ApiDAO.post<{ id: string }>(`${BASE}/projects`, body),
   updateProject: (projectId: string, body: Partial<WorkProjectInput>) =>
@@ -175,6 +279,18 @@ export const workDAO = {
       `${BASE}/reports/summary${query({ department_id: departmentId })}`
     ),
   notifications: () => ApiDAO.get<WorkNotification[]>(`${BASE}/notifications`),
+  /** The bell's number; `null` when the API does not have it yet (404). */
+  unreadCount: async (): Promise<number | null> => {
+    try {
+      const body = await ApiDAO.get<{ unread_count: number }>(
+        `${BASE}/notifications/unread-count`
+      )
+      return body.unread_count
+    } catch (error) {
+      if (isMissingEndpoint(error)) return null
+      throw error
+    }
+  },
   markRead: (ids: string[] = []) =>
     ApiDAO.post<null>(`${BASE}/notifications/read`, { ids })
 }

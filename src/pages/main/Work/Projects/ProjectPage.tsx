@@ -13,6 +13,7 @@ import {
   Plus
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { ListFooter } from '@/components/ListFooter'
 import { Link, useParams } from 'react-router-dom'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -25,18 +26,19 @@ import { cn } from '@/lib/tailwind-merge'
 import type { WorkTask } from '@/modules/Api/rest/work.dao'
 import { showToast } from '@/utils/toasts'
 import {
+  useOpenTask,
+  useProjectSummary,
   useTaskMutations,
-  useWorkProjects,
-  useWorkTasks
+  useTaskViews,
+  useWorkProjects
 } from '@/viewModels/WorkViewModel'
 import {
   formatDay,
   isOverdue,
   PROJECT_STATUS_TONE,
-  projectPeople,
-  stepProgress,
   useWorkContext
 } from '../shared'
+import { summaryFromTasks } from '../fallback'
 import { TaskBoard } from '../Tasks/TaskBoard'
 import { ProgressBar } from '../Tasks/TaskChecklist'
 import { TaskDrawer } from '../Tasks/TaskDrawer'
@@ -52,54 +54,51 @@ export function WorkProjectPage() {
   const { id = '' } = useParams()
   const ctx = useWorkContext()
   const { projects, isLoading: loadingProjects } = useWorkProjects()
-  const { tasks, isLoading } = useWorkTasks({ project_id: id })
-  const { move } = useTaskMutations()
   const [view, setView] = useState<'board' | 'list'>('board')
+  const { board, list, counts, loaded, isLoading } = useTaskViews(
+    { project_id: id },
+    view
+  )
+  const { move } = useTaskMutations()
   const [openId, setOpenId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState(false)
 
   const project = projects.find(p => p.id === id)
-  const open = tasks.find(t => t.id === openId) ?? null
+  const open = useOpenTask(openId, loaded)
 
-  const summary = useMemo(() => {
-    const byStatus = Object.fromEntries(
-      WORK_TASK_STATUSES.map(s => [s, tasks.filter(t => t.status === s).length])
-    ) as Record<WorkTask['status'], number>
-    const steps = tasks.reduce(
-      (acc, t) => {
-        const p = stepProgress(t)
-        return { done: acc.done + p.done, total: acc.total + p.total }
-      },
-      { done: 0, total: 0 }
+  // Totals, late count, progress and per-person load come from the API.
+  const remoteSummary = useProjectSummary(id)
+  const summaryLoading = remoteSummary === undefined
+  // ⚠️ TEMPORARY: `null` is the old API (404); the numbers are then computed
+  // over the cards loaded so far, as before. Remove with `../fallback.ts`.
+  const summary =
+    remoteSummary ??
+    summaryFromTasks(
+      id,
+      loaded.filter(t => !t.archived)
     )
-    return {
-      byStatus,
-      steps,
-      late: tasks.filter(t => isOverdue(t)),
-      upcoming: tasks
+
+  // Display-only: the next deadlines among the cards the view has loaded
+  // (not a total — the API has no "next due" query for a project yet).
+  const upcoming = useMemo(
+    () =>
+      loaded
         .filter(t => t.status !== 'done' && t.due_date)
         .sort((a, b) => (a.due_date ?? '').localeCompare(b.due_date ?? ''))
-        .slice(0, 5)
-    }
-  }, [tasks])
+        .slice(0, 5),
+    [loaded]
+  )
 
-  const people = useMemo(() => {
-    if (!project) return []
-    return projectPeople(project, tasks).map(personId => {
-      const theirs = tasks.filter(t => t.assignee_ids.includes(personId))
-      const steps = tasks.flatMap(t =>
-        t.checklist.filter(i => i.assignee_id === personId)
-      )
-      return {
-        id: personId,
-        open: theirs.filter(t => t.status !== 'done').length,
-        late: theirs.filter(t => isOverdue(t)).length,
-        stepsDone: steps.filter(i => i.done).length,
-        stepsTotal: steps.length
-      }
-    })
-  }, [project, tasks])
+  const people = useMemo(
+    () => [
+      { id: project?.owner_id ?? '', open: 0, late: 0 },
+      ...summary.by_assignee
+        .filter(a => a.admin_id !== project?.owner_id)
+        .map(a => ({ id: a.admin_id, open: a.open, late: a.overdue }))
+    ],
+    [project, summary]
+  )
 
   if (loadingProjects)
     return (
@@ -130,7 +129,8 @@ export function WorkProjectPage() {
       </Panel>
     )
 
-  const done = summary.byStatus.done
+  const done = summary.by_status.done
+  const total = summary.task_count
   const canAddTask = ctx.canManageProjects || ctx.workScope === 'own'
   const pastDue =
     project.status === 'active' &&
@@ -222,26 +222,19 @@ export function WorkProjectPage() {
         <div className="flex flex-col gap-3 border-t border-gray-200 pt-5 dark:border-gray-700">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-sm font-medium text-dark dark:text-light">
-              {tasks.length
-                ? `${done} de ${tasks.length} tarefas feitas`
-                : 'Ainda sem tarefas'}
-              {tasks.length > 0 && (
+              {summaryLoading
+                ? 'A contar…'
+                : total
+                  ? `${done} de ${total} tarefas feitas`
+                  : 'Ainda sem tarefas'}
+              {total > 0 && (
                 <span className="ml-2 tabular-nums text-gray-500 dark:text-gray-400">
-                  {Math.round((done / tasks.length) * 100)}%
+                  {Math.round(summary.progress * 100)}%
                 </span>
               )}
             </p>
-            {summary.steps.total > 0 && (
-              <p className="text-xs tabular-nums text-gray-500 dark:text-gray-400">
-                {summary.steps.done} de {summary.steps.total} passos feitos
-              </p>
-            )}
           </div>
-          <ProgressBar
-            done={done}
-            total={tasks.length}
-            label="Tarefas feitas"
-          />
+          <ProgressBar done={done} total={total} label="Tarefas feitas" />
           <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
             {WORK_TASK_STATUSES.map(s => (
               <div key={s} className="flex items-baseline gap-1.5">
@@ -249,14 +242,14 @@ export function WorkProjectPage() {
                   {WORK_TASK_STATUS_LABELS[s]}
                 </dt>
                 <dd className="font-semibold tabular-nums text-dark dark:text-light">
-                  {summary.byStatus[s]}
+                  {summary.by_status[s]}
                 </dd>
               </div>
             ))}
             <div className="flex items-baseline gap-1.5">
               <dt
                 className={
-                  summary.late.length
+                  summary.overdue
                     ? 'text-red-600 dark:text-red-400'
                     : 'text-gray-500 dark:text-gray-400'
                 }
@@ -266,12 +259,12 @@ export function WorkProjectPage() {
               <dd
                 className={cn(
                   'font-semibold tabular-nums',
-                  summary.late.length
+                  summary.overdue
                     ? 'text-red-600 dark:text-red-400'
                     : 'text-dark dark:text-light'
                 )}
               >
-                {summary.late.length}
+                {summary.overdue}
               </dd>
             </div>
           </dl>
@@ -308,7 +301,7 @@ export function WorkProjectPage() {
                 A carregar tarefas…
               </p>
             </Panel>
-          ) : tasks.length === 0 ? (
+          ) : loaded.length === 0 ? (
             <Panel>
               <EmptyState
                 icon={<ClipboardCheck size={36} />}
@@ -325,13 +318,21 @@ export function WorkProjectPage() {
             </Panel>
           ) : view === 'board' ? (
             <TaskBoard
-              tasks={tasks}
+              columns={board}
+              counts={counts}
               onOpen={t => setOpenId(t.id)}
               onMove={onMove}
             />
           ) : (
             <Panel>
-              <TaskTable tasks={tasks} onOpen={t => setOpenId(t.id)} />
+              <TaskTable tasks={list.tasks} onOpen={t => setOpenId(t.id)} />
+              <ListFooter
+                count={summaryLoading ? undefined : total}
+                searching={false}
+                hasMore={list.hasMore}
+                loadingMore={list.loadingMore}
+                onLoadMore={list.loadMore}
+              />
             </Panel>
           )}
         </div>
@@ -361,27 +362,19 @@ export function WorkProjectPage() {
                       )}
                     </span>
                   </div>
-                  {p.stepsTotal > 0 && (
-                    <span
-                      className="text-xs tabular-nums text-gray-500 dark:text-gray-400"
-                      title="Passos feitos"
-                    >
-                      {p.stepsDone}/{p.stepsTotal}
-                    </span>
-                  )}
                 </li>
               ))}
             </ul>
           </Panel>
 
           <Panel title="Próximos prazos" className="gap-3">
-            {summary.upcoming.length === 0 ? (
+            {upcoming.length === 0 ? (
               <p className="text-sm text-gray-500 dark:text-gray-400">
                 Nenhuma tarefa aberta com prazo.
               </p>
             ) : (
               <ul className="flex flex-col">
-                {summary.upcoming.map(t => (
+                {upcoming.map(t => (
                   <li key={t.id}>
                     <button
                       type="button"
