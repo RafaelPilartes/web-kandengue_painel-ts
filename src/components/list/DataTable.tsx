@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useId, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { EmptyState } from '@/components/ui/empty-state'
 import { cn } from '@/lib/tailwind-merge'
 
@@ -10,6 +10,15 @@ export interface DataTableColumn {
   width?: string
   /** The header is read by screen readers only (an actions column). */
   srOnly?: boolean
+  /**
+   * How the cell shows in the stacked card below 768 px.
+   * 'title'   - first line, bold, no label (the identification);
+   * 'meta'    - label + value (default);
+   * 'hide'    - not shown on narrow screens (it stays in the detail);
+   * 'actions' - pinned to the top-right corner of the card.
+   * Default: 'actions' when `srOnly`, otherwise 'meta'.
+   */
+  mobile?: 'title' | 'meta' | 'hide' | 'actions'
 }
 
 export interface DataTableState {
@@ -30,6 +39,55 @@ export interface DataTableEmpty {
 
 const SKELETON_ROWS = 5
 
+/** Escapes a header so it can sit inside a CSS string in a `<style>` element. */
+function cssString(value: string) {
+  return value
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/</g, '\\3c ')
+    .replace(/\n/g, ' ')
+}
+
+/**
+ * Scoped stylesheet that stacks the rows into compact cards below `md`
+ * (768 px). Labels come from `columns`, the same array that draws the `<th>`.
+ */
+function stackedCss(scope: string, columns: DataTableColumn[]) {
+  const root = `[data-dt="${scope}"]`
+  const row = `${root} tbody > tr:not([data-dt-static])`
+  const rules = columns.map((col, i) => {
+    const role = col.mobile ?? (col.srOnly ? 'actions' : 'meta')
+    const cell = `${row} > td:nth-child(${i + 1})`
+    switch (role) {
+      case 'hide':
+        return `${cell}{display:none}`
+      case 'title':
+        return `${cell}{grid-column:1;grid-row:1;padding-right:2.5rem;min-width:0}`
+      case 'actions':
+        return `${cell}{position:absolute;top:.25rem;right:.25rem;padding:0;width:auto}`
+      default:
+        return (
+          `${cell}{display:flex;align-items:center;justify-content:space-between;gap:.75rem}` +
+          `${cell}::before{content:"${cssString(col.header)}";flex:none;font-size:.6875rem;` +
+          `font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#6b7280}` +
+          `.dark ${cell}::before{color:#9ca3af}`
+        )
+    }
+  })
+  return (
+    `@media (max-width:767px){` +
+    `${root}{overflow:visible}` +
+    `${root} table,${root} tbody,${root} tbody>tr,${root} tbody>tr>td{display:block;width:auto;min-width:0;max-width:none}` +
+    `${root} thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}` +
+    `${row}{position:relative;display:grid;gap:.25rem;margin-bottom:.5rem;padding:.75rem;` +
+    `border:1px solid #e5e7eb;border-radius:.375rem;background:transparent!important}` +
+    `.dark ${row}{border-color:#374151}` +
+    `${row} > td{padding:0!important}` +
+    `${rules.join('')}` +
+    `}`
+  )
+}
+
 /**
  * The shell of a list table: header, loading skeleton, error, empty and
  * filtered-empty states. The rows are the page's own `<TableRow…/>` children.
@@ -49,10 +107,12 @@ export function DataTable({
   children: ReactNode
 }) {
   const span = columns.length
+  const scope = useId()
   const showRows = !state.isLoading && !state.isError && !state.isEmpty
 
   return (
-    <div className="relative w-full overflow-x-auto">
+    <div data-dt={scope} className="relative w-full overflow-x-auto">
+      <style>{stackedCss(scope, columns)}</style>
       <table className="w-full text-left text-sm text-gray-600 dark:text-gray-300">
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead className="bg-gray-300/40 text-gray-700 dark:bg-gray-500/40 dark:text-gray-200">
@@ -78,7 +138,7 @@ export function DataTable({
         >
           {state.isLoading &&
             Array.from({ length: SKELETON_ROWS }, (_, row) => (
-              <tr key={row} aria-hidden="true" data-testid="skeleton-row">
+              <tr key={row} aria-hidden="true" data-testid="skeleton-row" data-dt-static>
                 {columns.map(col => (
                   <td key={col.key} className="px-3 py-4">
                     <div className="h-4 w-3/4 max-w-[10rem] animate-pulse rounded bg-gray-200 dark:bg-gray-700" />
@@ -87,7 +147,7 @@ export function DataTable({
               </tr>
             ))}
           {!state.isLoading && state.isError && (
-            <tr>
+            <tr data-dt-static>
               <td colSpan={span}>
                 <EmptyState
                   variant="error"
@@ -100,7 +160,7 @@ export function DataTable({
             </tr>
           )}
           {!state.isLoading && !state.isError && state.isEmpty && (
-            <tr>
+            <tr data-dt-static>
               <td colSpan={span}>
                 <EmptyState
                   variant={empty.filtered ? 'filtered' : 'empty'}
@@ -116,5 +176,55 @@ export function DataTable({
         </tbody>
       </table>
     </div>
+  )
+}
+
+const INTERACTIVE = 'a, button, input, select, textarea, label, [role=menu], [role=menuitem]'
+
+/**
+ * A list row that opens its detail: focusable, opens on click or Enter/Space,
+ * and ignores clicks on links, buttons and menus inside it. Without `onOpen`
+ * it is a plain row.
+ */
+export function DataRow({
+  onOpen,
+  label,
+  className,
+  children
+}: {
+  onOpen?: () => void
+  /** Accessible name of the row, e.g. "Abrir Ana Silva". */
+  label?: string
+  className?: string
+  children: ReactNode
+}) {
+  if (!onOpen) return <tr className={className}>{children}</tr>
+
+  const handleClick = (event: MouseEvent<HTMLTableRowElement>) => {
+    if ((event.target as HTMLElement).closest(INTERACTIVE)) return
+    onOpen()
+  }
+  const handleKeyDown = (event: KeyboardEvent<HTMLTableRowElement>) => {
+    if (event.target !== event.currentTarget) return
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      onOpen()
+    }
+  }
+
+  return (
+    <tr
+      data-row-open
+      tabIndex={0}
+      aria-label={label}
+      onClick={handleClick}
+      onKeyDown={handleKeyDown}
+      className={cn(
+        'cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-200',
+        className
+      )}
+    >
+      {children}
+    </tr>
   )
 }
