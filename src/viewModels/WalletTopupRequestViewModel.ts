@@ -1,5 +1,7 @@
 // viewModels/WalletTopupRequestViewModel.ts
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useCursorList } from '@/hooks/useCursorList'
+import { SEARCH_MIN_LENGTH } from '@rafaelpilartes/kandengue-shared/functions'
 import { walletTopupRequestUseCase } from '@/domain/usecases/walletTopupRequestUseCase'
 import { WalletTopupRequestEntity } from '@/core/entities/WalletTopupRequest'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
@@ -216,4 +218,67 @@ export function useWalletTopupRequestsViewModel(
     refresh: refetch,
     dataToExport
   }
+}
+
+const TOPUPS_PAGE_SIZE = 20
+const TOPUP_SEARCH_LIMIT = 10
+
+/** Cursor-paginated list of top-up requests, newest first, by equality filters. */
+export function useWalletTopupRequestsList({
+  filters,
+  orderBy = 'created_at',
+  enabled = true
+}: {
+  filters?: Partial<WalletTopupRequestEntity>
+  orderBy?: keyof WalletTopupRequestEntity
+  enabled?: boolean
+} = {}) {
+  return useCursorList<WalletTopupRequestEntity>({
+    queryKey: [firebaseCollections.requests.root, 'list', filters, orderBy],
+    fetchPage: after =>
+      walletTopupRequestUseCase.executeGetPage({
+        filters,
+        orderBy,
+        orderDirection: 'desc',
+        limit: TOPUPS_PAGE_SIZE,
+        after
+      }),
+    enabled
+  })
+}
+
+/** Total of top-up requests matching the equality filters (one aggregate read). */
+export function useWalletTopupRequestsCount(
+  filters?: Partial<WalletTopupRequestEntity>
+) {
+  return useQuery({
+    queryKey: [firebaseCollections.requests.root, 'count', filters],
+    queryFn: () => walletTopupRequestUseCase.executeCount({ filters }),
+    staleTime: 1000 * 60
+  })
+}
+
+/**
+ * Prefix search on `phone_number` (the Unitel payer phone) through the DAO's
+ * `searchTerm` path: top 10, ordered by phone, no next page. The caller passes
+ * the debounced term.
+ */
+export function useWalletTopupRequestsSearch(
+  term: string,
+  filters?: Partial<WalletTopupRequestEntity>
+) {
+  const trimmed = term.trim()
+  return useQuery({
+    queryKey: [firebaseCollections.requests.root, 'search', trimmed, filters],
+    queryFn: async () =>
+      (
+        await walletTopupRequestUseCase.executeGetPage({
+          filters,
+          searchTerm: trimmed,
+          limit: TOPUP_SEARCH_LIMIT
+        })
+      ).data,
+    enabled: trimmed.length >= SEARCH_MIN_LENGTH,
+    staleTime: 30_000
+  })
 }
