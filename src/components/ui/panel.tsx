@@ -4,11 +4,14 @@ import { cn } from '@/lib/tailwind-merge'
 /** A surface section of a page, with an optional heading row. */
 export function Panel({
   title,
+  description,
   actions,
   className,
   children
 }: {
   title?: string
+  /** One sentence under the title: what the section is for. */
+  description?: string
   actions?: ReactNode
   className?: string
   children: ReactNode
@@ -20,12 +23,21 @@ export function Panel({
         className
       )}
     >
-      {(title || actions) && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {title && (
-            <h2 className="text-lg font-semibold text-dark dark:text-light">
-              {title}
-            </h2>
+      {(title || description || actions) && (
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          {(title || description) && (
+            <div className="flex min-w-0 flex-col gap-1">
+              {title && (
+                <h2 className="text-lg font-semibold text-dark dark:text-light">
+                  {title}
+                </h2>
+              )}
+              {description && (
+                <p className="max-w-[70ch] text-sm text-gray-600 dark:text-gray-300">
+                  {description}
+                </p>
+              )}
+            </div>
           )}
           {actions}
         </div>
@@ -34,3 +46,6 @@ export function Panel({
     </section>
   )
 }
+
+/** A `Panel` meant for a page section: the same component, named for its role. */
+export const Section = Panel

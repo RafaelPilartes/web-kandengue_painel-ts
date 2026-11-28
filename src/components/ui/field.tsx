@@ -23,18 +23,28 @@ function FieldShell({
   label,
   hint,
   error,
+  required,
   children
 }: {
   id: string
   label: string
   hint?: string
   error?: string
+  required?: boolean
   children: ReactNode
 }) {
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className={fieldLabel}>
         {label}
+        {required && (
+          <>
+            <span aria-hidden="true" className="ml-0.5 text-primary-300">
+              *
+            </span>
+            <span className="sr-only"> (obrigatório)</span>
+          </>
+        )}
       </label>
       {children}
       {error ? (
@@ -53,38 +63,85 @@ function FieldShell({
   )
 }
 
-type Common = { label: string; hint?: string; error?: string }
+type Common = {
+  label: string
+  /** Help shown under the control. */
+  hint?: string
+  error?: string
+  /** Marks the field as required for screen readers; does not block the browser. */
+  required?: boolean
+}
 
-export const TextField = forwardRef<
+/**
+ * The panel's text/number input. `unit` is a suffix drawn inside the control
+ * ("Kz", "Kz/km", "%", "min") and read out as part of the field's description.
+ * It forwards the ref, so it works with react-hook-form's `register`.
+ */
+export const FormField = forwardRef<
   HTMLInputElement,
-  Common & InputHTMLAttributes<HTMLInputElement>
->(({ label, hint, error, className, id, ...props }, ref) => {
+  Common & { unit?: string } & InputHTMLAttributes<HTMLInputElement>
+>(({ label, hint, error, required, unit, className, id, style, ...props }, ref) => {
   const auto = useId()
   const fieldId = id ?? auto
+  const describedBy =
+    [unit && `${fieldId}-unit`, (error || hint) && `${fieldId}-msg`]
+      .filter(Boolean)
+      .join(' ') || undefined
   return (
-    <FieldShell id={fieldId} label={label} hint={hint} error={error}>
-      <input
-        ref={ref}
-        id={fieldId}
-        aria-invalid={!!error}
-        aria-describedby={error || hint ? `${fieldId}-msg` : undefined}
-        className={cn(fieldControl, className)}
-        {...props}
-      />
+    <FieldShell
+      id={fieldId}
+      label={label}
+      hint={hint}
+      error={error}
+      required={required}
+    >
+      <div className="relative">
+        <input
+          ref={ref}
+          id={fieldId}
+          aria-invalid={!!error}
+          aria-required={required || undefined}
+          aria-describedby={describedBy}
+          className={cn(fieldControl, className)}
+          style={
+            unit
+              ? { paddingRight: `calc(${unit.length}ch + 1.75rem)`, ...style }
+              : style
+          }
+          {...props}
+        />
+        {unit && (
+          <span
+            id={`${fieldId}-unit`}
+            className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-gray-500 dark:text-gray-400"
+          >
+            {unit}
+          </span>
+        )}
+      </div>
     </FieldShell>
   )
 })
-TextField.displayName = 'TextField'
+FormField.displayName = 'FormField'
+
+/** The plain text input: a `FormField` without a unit. */
+export const TextField = FormField
 
 export const TextAreaField = forwardRef<
   HTMLTextAreaElement,
   Common & TextareaHTMLAttributes<HTMLTextAreaElement>
->(({ label, hint, error, className, id, ...props }, ref) => {
+>(({ label, hint, error, required, className, id, ...props }, ref) => {
   const auto = useId()
   const fieldId = id ?? auto
   return (
-    <FieldShell id={fieldId} label={label} hint={hint} error={error}>
-      <textarea
+    <FieldShell
+      id={fieldId}
+      label={label}
+      hint={hint}
+      error={error}
+      required={required}
+    >
+      <textarea aria-required={required || undefined}
         ref={ref}
         id={fieldId}
         aria-invalid={!!error}
@@ -106,14 +163,20 @@ export const SelectField = forwardRef<
     }
 >(
   (
-    { label, hint, error, className, id, options, placeholder, ...props },
+    { label, hint, error, required, className, id, options, placeholder, ...props },
     ref
   ) => {
     const auto = useId()
     const fieldId = id ?? auto
     return (
-      <FieldShell id={fieldId} label={label} hint={hint} error={error}>
-        <select
+      <FieldShell
+        id={fieldId}
+        label={label}
+        hint={hint}
+        error={error}
+        required={required}
+      >
+        <select aria-required={required || undefined}
           ref={ref}
           id={fieldId}
           aria-invalid={!!error}

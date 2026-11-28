@@ -82,3 +82,113 @@ export function TabsContent({
 
   return <div className="mt-4">{children}</div>
 }
+
+export interface DetailTab {
+  value: string
+  label: string
+  /** A total the page already reads from a server count; never a list length. */
+  count?: number
+  icon?: React.ReactNode
+  content: React.ReactNode
+}
+
+/**
+ * The tabs of a detail page, with the ARIA tab pattern: left/right arrows move
+ * between tabs, Home/End jump to the ends. Only the active panel renders its
+ * content, so a tab's data loads lazily. The tab is not stored in the URL.
+ */
+export function DetailTabs({
+  defaultValue,
+  onValueChange,
+  tabs
+}: {
+  defaultValue: string
+  onValueChange?: (value: string) => void
+  tabs: DetailTab[]
+}) {
+  const [value, setValue] = React.useState(defaultValue)
+  const baseId = React.useId()
+  const refs = React.useRef<Record<string, HTMLButtonElement | null>>({})
+
+  const select = (next: string, focus = false) => {
+    setValue(next)
+    onValueChange?.(next)
+    if (focus) refs.current[next]?.focus()
+  }
+
+  const onKeyDown = (event: React.KeyboardEvent, index: number) => {
+    const last = tabs.length - 1
+    const target =
+      event.key === 'ArrowRight'
+        ? index === last
+          ? 0
+          : index + 1
+        : event.key === 'ArrowLeft'
+          ? index === 0
+            ? last
+            : index - 1
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? last
+              : null
+    if (target === null) return
+    event.preventDefault()
+    select(tabs[target].value, true)
+  }
+
+  return (
+    <div className="w-full">
+      <div
+        role="tablist"
+        className="flex gap-2 overflow-x-auto border-b border-gray-200 dark:border-gray-700"
+      >
+        {tabs.map((tab, index) => {
+          const active = tab.value === value
+          return (
+            <button
+              key={tab.value}
+              ref={el => {
+                refs.current[tab.value] = el
+              }}
+              type="button"
+              role="tab"
+              id={`${baseId}-tab-${tab.value}`}
+              aria-selected={active}
+              aria-controls={`${baseId}-panel-${tab.value}`}
+              tabIndex={active ? 0 : -1}
+              onClick={() => select(tab.value)}
+              onKeyDown={event => onKeyDown(event, index)}
+              className={cn(
+                '-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-200',
+                active
+                  ? 'border-primary-300 text-primary-300 dark:border-primary-200 dark:text-primary-200'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
+              )}
+            >
+              {tab.icon}
+              {tab.label}
+              {tab.count !== undefined && (
+                <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+                  {tab.count}
+                </span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+      {tabs.map(tab => (
+        <div
+          key={tab.value}
+          role="tabpanel"
+          id={`${baseId}-panel-${tab.value}`}
+          aria-labelledby={`${baseId}-tab-${tab.value}`}
+          hidden={tab.value !== value}
+          className="mt-4"
+        >
+          {tab.value === value ? tab.content : null}
+        </div>
+      ))}
+    </div>
+  )
+}
