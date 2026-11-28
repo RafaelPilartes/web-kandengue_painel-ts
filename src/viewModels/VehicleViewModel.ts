@@ -20,31 +20,12 @@ export const VEHICLE_KEYS = {
   detail: (id: string) => [...VEHICLE_KEYS.details(), id] as const
 }
 
-export function useVehiclesViewModel(
-  limit?: number,
-  searchTerm?: string,
-  filters?: Partial<VehicleEntity>
-) {
+/**
+ * Mutations, fetchers and helpers of vehicles — no list query, so a caller
+ * that only acts does not fire a list read.
+ */
+export function useVehiclesActions() {
   const queryClient = useQueryClient()
-
-  // O DAO antigo devolvia 500 por omissão e o motor devolve 50. Manter o
-  // valor observável enquanto o tamanho de página não for decidido de propósito.
-  const options: QueryOptions<VehicleEntity> = {
-    limit: limit ?? LEGACY_PAGE_SIZE,
-    searchTerm,
-    filters
-  }
-
-  const {
-    data: vehiclesResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<VehicleEntity[]>>({
-    queryKey: VEHICLE_KEYS.list(options),
-    queryFn: () => vehicleUseCase.executeGetAll(options),
-    staleTime: 1000 * 60
-  })
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: VEHICLE_KEYS.all })
@@ -163,11 +144,6 @@ export function useVehiclesViewModel(
   })
 
   return {
-    vehicles: vehiclesResponse?.data ?? [],
-    pagination: vehiclesResponse?.pagination,
-    loading,
-    error,
-    refresh: refetch,
 
     fetchAllVehiclesByField,
     fetchOneVehicleByField,
@@ -177,5 +153,41 @@ export function useVehiclesViewModel(
     deleteVehicle,
     reviewVehicle,
     fetchVehicleById
+  }
+}
+
+export function useVehiclesViewModel(
+  limit?: number,
+  searchTerm?: string,
+  filters?: Partial<VehicleEntity>
+) {
+  const actions = useVehiclesActions()
+
+  // O DAO antigo devolvia 500 por omissão e o motor devolve 50. Manter o
+  // valor observável enquanto o tamanho de página não for decidido de propósito.
+  const options: QueryOptions<VehicleEntity> = {
+    limit: limit ?? LEGACY_PAGE_SIZE,
+    searchTerm,
+    filters
+  }
+
+  const {
+    data: vehiclesResponse,
+    isLoading: loading,
+    error,
+    refetch
+  } = useQuery<ListResponseType<VehicleEntity[]>>({
+    queryKey: VEHICLE_KEYS.list(options),
+    queryFn: () => vehicleUseCase.executeGetAll(options),
+    staleTime: 1000 * 60
+  })
+
+  return {
+    ...actions,
+    vehicles: vehiclesResponse?.data ?? [],
+    pagination: vehiclesResponse?.pagination,
+    loading,
+    error,
+    refresh: refetch
   }
 }

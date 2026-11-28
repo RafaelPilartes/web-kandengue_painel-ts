@@ -23,10 +23,7 @@ import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { routsNameMain } from '@/constants/routsName'
 import { formatMoney, formatKwanza } from '@/utils/number'
 import { showToast } from '@/utils/toasts'
-import {
-  usePromotionDetailViewModel,
-  usePromotionsViewModel
-} from '@/viewModels/PromotionViewModel'
+import { usePromotionDetailViewModel, usePromotionsActions } from '@/viewModels/PromotionViewModel'
 
 ChartJS.register(
   CategoryScale,
@@ -42,7 +39,7 @@ export function PromotionDetailsPage() {
   const navigate = useNavigate()
   const { promotion, usages, allowedUsers, isLoading } =
     usePromotionDetailViewModel(code)
-  const { toggleActive } = usePromotionsViewModel()
+  const { toggleActive } = usePromotionsActions()
 
   const usageBreakdown = useMemo(() => {
     const counts = { used: 0, reserved: 0, cancelled: 0, expired: 0 }

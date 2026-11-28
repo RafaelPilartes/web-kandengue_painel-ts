@@ -8,7 +8,6 @@ import type { DocumentDecisionResult } from '@/core/interfaces/IAdminDriverRepos
 
 // Defaults do DAO antigo — preservados aqui para o motor novo (que usa 50).
 const LEGACY_PAGE_SIZE = 500
-const LEGACY_FIELD_PAGE_SIZE = 10
 
 /**
  * Esconde os documentos de contas eliminadas.
@@ -75,18 +74,14 @@ export class DocumentUseCase extends BaseUseCase {
   executeGetAllByField(
     field: FieldPath<DocumentEntity>,
     value: unknown,
-    limit?: number,
-    offset?: number
+    limit?: number
   ): Promise<ListResponseType<DocumentEntity[]>> {
     return this.run('getAllByField', async () => {
       const filters = { [field]: value } as Partial<DocumentEntity>
-      const base = { filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
 
       const { data, pagination } = await this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_FIELD_PAGE_SIZE,
-        after
+        filters,
+        limit
       })
 
       return { data: withoutDeletedAccounts(data), pagination }

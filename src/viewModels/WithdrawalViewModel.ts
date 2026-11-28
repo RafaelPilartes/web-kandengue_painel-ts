@@ -11,22 +11,9 @@ import {
 
 const KEY = firebaseCollections.withdrawalRequests.root
 
-export function useWithdrawalsViewModel(filters?: {
-  status?: WithdrawalStatus
-}) {
+/** Approve / reject / mark-as-paid, with no list or count query. */
+export function useWithdrawalsActions() {
   const queryClient = useQueryClient()
-
-  const list = useQuery<ListResponseType<WithdrawalRequestEntity[]>>({
-    queryKey: [KEY, 'list', filters?.status ?? 'all'],
-    queryFn: () => withdrawalUseCase.executeGetAll(50, 0, filters),
-    staleTime: 30 * 1000
-  })
-
-  const pendingCount = useQuery({
-    queryKey: [KEY, 'count', 'pending'],
-    queryFn: () => withdrawalUseCase.executeCountByStatus('pending'),
-    staleTime: 30 * 1000
-  })
 
   const approve = useMutation({
     mutationFn: (id: string) => withdrawalUseCase.executeApprove(id),
@@ -44,15 +31,33 @@ export function useWithdrawalsViewModel(filters?: {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] })
   })
 
+  return { approve, reject, markAsPaid }
+}
+
+export function useWithdrawalsViewModel(filters?: {
+  status?: WithdrawalStatus
+}) {
+  const actions = useWithdrawalsActions()
+
+  const list = useQuery<ListResponseType<WithdrawalRequestEntity[]>>({
+    queryKey: [KEY, 'list', filters?.status ?? 'all'],
+    queryFn: () => withdrawalUseCase.executeGetAll(50, 0, filters),
+    staleTime: 30 * 1000
+  })
+
+  const pendingCount = useQuery({
+    queryKey: [KEY, 'count', 'pending'],
+    queryFn: () => withdrawalUseCase.executeCountByStatus('pending'),
+    staleTime: 30 * 1000
+  })
+
   return {
+    ...actions,
     withdrawals: list.data?.data ?? [],
     isLoading: list.isLoading,
     error: list.error,
     refetch: list.refetch,
-    pendingCount: pendingCount.data ?? 0,
-    approve,
-    reject,
-    markAsPaid
+    pendingCount: pendingCount.data ?? 0
   }
 }
 

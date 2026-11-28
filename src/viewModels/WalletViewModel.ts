@@ -6,57 +6,23 @@ import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
 import { useMemo } from 'react'
+import { toWalletExportRows } from '@/utils/exportRows'
 
-export function useWalletsViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
-  filters?: Partial<WalletEntity>
-) {
+/**
+ * Mutations, fetchers and helpers of wallets — no list query, so a caller
+ * that only acts does not fire a list read.
+ */
+export function useWalletsActions() {
   const queryClient = useQueryClient()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de Carteiras */
-  const {
-    data: walletsResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<WalletEntity[]>>({
-    queryKey: [
-      firebaseCollections.wallets.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () => walletUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 1000 * 60 // cache 1min
-  })
-
-  // transforma os dados em formato exportável
-  const dataToExport = useMemo(() => {
-    if (!walletsResponse?.data) return []
-    return walletsResponse?.data.map(doc => ({
-      Id: doc.id,
-      Nome: doc.user.name,
-      Email: doc.user.email,
-      Telefone: doc.user.phone,
-      'Data de criação': doc.created_at,
-      'Última atualização': doc.updated_at
-    }))
-  }, [walletsResponse?.data])
 
   /** Buscar lista de Carteiras por field */
   const fetchAllWalletsByField = async (
     field: FieldPath<WalletEntity>,
     value: any,
-    limit?: number,
-    offset?: number
+    limit?: number
   ) => {
     try {
-      return await walletUseCase.executeGetAllByField(field, value, limit, offset)
+      return await walletUseCase.executeGetAllByField(field, value, limit)
     } catch (err) {
       console.error('Erro ao buscar carteiras por campo:', err)
       return null
@@ -122,19 +88,56 @@ export function useWalletsViewModel(
   }
 
   return {
-    wallets: walletsResponse?.data ?? [],
-    pagination: walletsResponse?.pagination,
-    isLoadingWallets: loading,
-    error,
-    refresh: refetch,
 
     fetchAllWalletsByField,
     fetchOneWalletByField,
 
     createWallet,
     setWalletStatus,
-    fetchWalletById,
+    fetchWalletById
+  }
+}
 
+export function useWalletsViewModel(
+  limit?: number,
+  offset?: number,
+  searchTerm?: string,
+  filters?: Partial<WalletEntity>
+) {
+  const actions = useWalletsActions()
+
+  const filtersKey = filters ? JSON.stringify(filters) : ''
+
+  /** Buscar lista de Carteiras */
+  const {
+    data: walletsResponse,
+    isLoading: loading,
+    error,
+    refetch
+  } = useQuery<ListResponseType<WalletEntity[]>>({
+    queryKey: [
+      firebaseCollections.wallets.root,
+      limit,
+      offset,
+      searchTerm,
+      filtersKey
+    ],
+    queryFn: () => walletUseCase.executeGetAll(limit, offset, searchTerm, filters),
+    staleTime: 1000 * 60 // cache 1min
+  })
+
+  const dataToExport = useMemo(
+    () => toWalletExportRows(walletsResponse?.data ?? []),
+    [walletsResponse?.data]
+  )
+
+  return {
+    ...actions,
+    wallets: walletsResponse?.data ?? [],
+    pagination: walletsResponse?.pagination,
+    isLoadingWallets: loading,
+    error,
+    refresh: refetch,
     dataToExport
   }
 }

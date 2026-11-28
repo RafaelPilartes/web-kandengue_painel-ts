@@ -7,10 +7,7 @@ import { ArrowLeft, Check, X, DollarSign } from 'lucide-react'
 import { Spinner } from 'phosphor-react'
 import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { routsNameMain } from '@/constants/routsName'
-import {
-  useWithdrawalDetailViewModel,
-  useWithdrawalsViewModel
-} from '@/viewModels/WithdrawalViewModel'
+import { useWithdrawalDetailViewModel, useWithdrawalsActions } from '@/viewModels/WithdrawalViewModel'
 import { formatMoney } from '@/utils/number'
 import { showToast } from '@/utils/toasts'
 
@@ -20,7 +17,7 @@ export function WithdrawalDetailsPage() {
 
   const { withdrawal, earnings, isLoading } =
     useWithdrawalDetailViewModel(withdrawalId)
-  const { approve, reject, markAsPaid } = useWithdrawalsViewModel()
+  const { approve, reject, markAsPaid } = useWithdrawalsActions()
 
   const [rejectModalOpen, setRejectModalOpen] = useState(false)
   const [rejectReason, setRejectReason] = useState('')

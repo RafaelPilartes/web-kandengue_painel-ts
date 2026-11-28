@@ -40,15 +40,13 @@ export function useRideTrackingsViewModel(
   const fetchAllRideTrackingsByField = async (
     field: FieldPath<RideTrackingEntity>,
     value: any,
-    limit?: number,
-    offset?: number
+    limit?: number
   ) => {
     try {
       return await rideTrackingUseCase.executeGetAllByField(
         field,
         value,
-        limit,
-        offset
+        limit
       )
     } catch (err) {
       console.error('Erro ao buscar trajetorias de viagens por campo:', err)

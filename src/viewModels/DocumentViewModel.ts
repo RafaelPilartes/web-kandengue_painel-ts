@@ -5,45 +5,24 @@ import { DocumentEntity } from '@/core/entities/Document'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
 import { firebaseCollections } from '@/constants/firebaseCollections'
 import { withAudit } from '@/observability/audit'
+import { filterDocsBy } from '@/helpers/documents'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 
-export function useDocumentsViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
-  filters?: Partial<DocumentEntity>
-) {
+/**
+ * Mutations, fetchers and helpers of documents — no list query, so a caller
+ * that only acts does not fire a list read.
+ */
+export function useDocumentsActions() {
   const queryClient = useQueryClient()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de documentos */
-  const {
-    data: documentsResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<DocumentEntity[]>>({
-    queryKey: [
-      firebaseCollections.documents.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () => documentUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 1000 * 60 // cache 1min
-  })
 
   /** Buscar lista de documentos por field */
   const fetchAllDocumentsByField = async (
     field: FieldPath<DocumentEntity>,
     value: any,
-    limit?: number,
-    offset?: number
+    limit?: number
   ) => {
     try {
-      return await documentUseCase.executeGetAllByField(field, value, limit, offset)
+      return await documentUseCase.executeGetAllByField(field, value, limit)
     } catch (err) {
       console.error('Erro ao buscar documentos por campo:', err)
       return null
@@ -171,21 +150,7 @@ export function useDocumentsViewModel(
     }
   }
 
-  // Calculate Driver Earnings
-  function filterDocsBy(
-    documents: DocumentEntity[],
-    key: keyof DocumentEntity,
-    prop: string
-  ): DocumentEntity[] {
-    return documents.filter(document => document?.[key] === prop)
-  }
-
   return {
-    documents: documentsResponse?.data ?? [],
-    pagination: documentsResponse?.pagination,
-    loading,
-    error,
-    refresh: refetch,
 
     fetchAllDocumentsByField,
     fetchOneDocumentsByField,
@@ -197,5 +162,43 @@ export function useDocumentsViewModel(
     rejectDocument,
     updateDocument,
     deleteDocument
+  }
+}
+
+export function useDocumentsViewModel(
+  limit?: number,
+  offset?: number,
+  searchTerm?: string,
+  filters?: Partial<DocumentEntity>
+) {
+  const actions = useDocumentsActions()
+
+  const filtersKey = filters ? JSON.stringify(filters) : ''
+
+  /** Buscar lista de documentos */
+  const {
+    data: documentsResponse,
+    isLoading: loading,
+    error,
+    refetch
+  } = useQuery<ListResponseType<DocumentEntity[]>>({
+    queryKey: [
+      firebaseCollections.documents.root,
+      limit,
+      offset,
+      searchTerm,
+      filtersKey
+    ],
+    queryFn: () => documentUseCase.executeGetAll(limit, offset, searchTerm, filters),
+    staleTime: 1000 * 60 // cache 1min
+  })
+
+  return {
+    ...actions,
+    documents: documentsResponse?.data ?? [],
+    pagination: documentsResponse?.pagination,
+    loading,
+    error,
+    refresh: refetch
   }
 }
