@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { AlertTriangle, RotateCcw, Wallet } from 'lucide-react'
 
 import { PageHeader } from '@/components/ui/page-header'
@@ -6,17 +6,17 @@ import { Panel } from '@/components/ui/panel'
 import { StatCard } from '@/components/ui/stat-card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { DataTable, type DataTableColumn } from '@/components/list/DataTable'
+import { DataTable, DataRow, type DataTableColumn } from '@/components/list/DataTable'
 import { useLowBalanceViewModel } from '@/viewModels/LowBalanceViewModel'
 import { formatKwanza } from '@/utils/number'
 import { routsNameMain } from '@/constants/routsName'
 
 const columns: DataTableColumn[] = [
-  { key: 'driver', header: 'Motorista', width: 'min-w-[14rem]' },
-  { key: 'balance', header: 'Saldo', align: 'right', width: 'min-w-[8rem]' },
-  { key: 'missing', header: 'Falta para o mínimo', align: 'right', width: 'min-w-[9rem]' },
-  { key: 'situation', header: 'Situação', width: 'min-w-[7rem]' },
-  { key: 'statement', header: 'Extracto', width: 'min-w-[8rem]' }
+  { key: 'driver', header: 'Motorista', width: 'min-w-[14rem]', mobile: 'title' },
+  { key: 'balance', header: 'Saldo', align: 'right', width: 'min-w-[8rem]', mobile: 'meta', mobileLabel: true },
+  { key: 'missing', header: 'Falta para o mínimo', align: 'right', width: 'min-w-[9rem]', mobile: 'meta', mobileLabel: true },
+  { key: 'situation', header: 'Situação', width: 'min-w-[7rem]', mobile: 'meta' },
+  { key: 'statement', header: 'Extracto', width: 'min-w-[8rem]', mobile: 'meta' }
 ]
 
 /**
@@ -43,6 +43,8 @@ export function BalancesPage() {
     isError,
     refetch
   } = useLowBalanceViewModel()
+
+  const navigate = useNavigate()
 
   const breadcrumbs = [
     { label: 'Financeiro' },
@@ -120,7 +122,15 @@ export function BalancesPage() {
             const driverId = wallet.user?.id
 
             return (
-              <tr key={wallet.id} className="transition-colors">
+              <DataRow
+                key={wallet.id}
+                onOpen={
+                  driverId
+                    ? () => navigate(`${routsNameMain.users.drivers.viewStr}${driverId}`)
+                    : undefined
+                }
+                label={`Abrir ${wallet.user?.name ?? 'motorista'}`}
+              >
                 <td className="px-3 py-3">
                   <span className="block text-sm font-semibold text-dark dark:text-light">
                     {wallet.user?.name ?? 'Sem motorista associado'}
@@ -170,7 +180,7 @@ export function BalancesPage() {
                     <span className="text-xs text-gray-400">—</span>
                   )}
                 </td>
-              </tr>
+              </DataRow>
             )
           })}
         </DataTable>

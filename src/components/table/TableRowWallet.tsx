@@ -1,4 +1,5 @@
 import { ActionsMenu } from '@/components/ActionsMenu'
+import { DataRow } from '@/components/list/DataTable'
 import { Avatar } from '@/components/ui/avatar'
 import { StatusBadge } from '@/components/ui/status-badge'
 import type { WalletInterface } from '@/interfaces/IWallet'
@@ -24,7 +25,10 @@ export default function TableRowWallet({
   const isActive = rowItem.status === 'active'
 
   return (
-    <tr className="transition-colors">
+    <DataRow
+      onOpen={() => openPageViewWalletRow?.(rowItem)}
+      label={`Abrir a carteira de ${rowItem.user?.name ?? 'motorista'}`}
+    >
       <td className="px-3 py-3">
         <div className="flex flex-row items-center justify-start gap-3">
           <Avatar src={rowItem.user?.photo} alt={rowItem.user?.name} size="sm" />
@@ -82,6 +86,6 @@ export default function TableRowWallet({
           ]}
         />
       </td>
-    </tr>
+    </DataRow>
   )
 }

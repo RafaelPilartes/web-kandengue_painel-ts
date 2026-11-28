@@ -40,11 +40,11 @@ const statusFilterOptions = [
 ]
 
 const columns: DataTableColumn[] = [
-  { key: 'holder', header: 'Motorista', width: 'min-w-[16rem]' },
-  { key: 'contact', header: 'Contacto', width: 'min-w-[8rem]' },
-  { key: 'balance', header: 'Saldo', align: 'right', width: 'min-w-[8rem]' },
+  { key: 'holder', header: 'Motorista', width: 'min-w-[16rem]', mobile: 'title' },
+  { key: 'contact', header: 'Contacto', width: 'min-w-[8rem]', mobile: 'meta' },
+  { key: 'balance', header: 'Saldo', align: 'right', width: 'min-w-[8rem]', mobile: 'meta', mobileLabel: true },
   { key: 'status', header: 'Estado', width: 'min-w-[8rem]' },
-  { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[4rem]' }
+  { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[4rem]', mobile: 'actions' }
 ]
 
 export function WalletsPage() {
