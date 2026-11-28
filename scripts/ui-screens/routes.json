@@ -25,7 +25,7 @@
           "actions": [
             {
               "type": "click",
-              "text": "Cadastrar motorista"
+              "text": "Criar motorista"
             }
           ]
         },
@@ -61,7 +61,7 @@
             },
             {
               "type": "click",
-              "text": "Excluir",
+              "text": "Eliminar",
               "exact": true
             }
           ]
