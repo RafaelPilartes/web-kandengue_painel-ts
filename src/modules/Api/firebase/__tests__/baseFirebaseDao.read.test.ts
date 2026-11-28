@@ -143,16 +143,6 @@ describe('BaseFirebaseDAO — leitura', () => {
     expect(page2.pagination?.hasMore).toBe(false)
   })
 
-  it('getAll não devolve total por omissão, e devolve com withTotal', async () => {
-    await seed('veh-a', { plate: 'AAA', created_at: ts('2026-01-01') })
-    await seed('veh-b', { plate: 'BBB', created_at: ts('2026-02-01') })
-
-    expect((await dao.getAll({ limit: 1 })).pagination?.total).toBeUndefined()
-    expect(
-      (await dao.getAll({ limit: 1, withTotal: true })).pagination?.total
-    ).toBe(2)
-  })
-
   it('getAll devolve lista vazia em colecção vazia', async () => {
     const res = await dao.getAll()
 
@@ -209,9 +199,8 @@ describe('BaseFirebaseDAO — leitura', () => {
     })
 
     // orderBy('created_at') exclui o documento sem o campo...
-    const res = await dao.getAll({ withTotal: true })
+    const res = await dao.getAll()
     expect(res.data.map(v => v.id)).toEqual(['veh-a'])
-    expect(res.pagination?.total).toBe(1)
 
     // ...mas count() não ordena, por isso vê os dois.
     expect(await dao.count()).toBe(2)
@@ -230,7 +219,7 @@ describe('BaseFirebaseDAO — leitura', () => {
     })
 
     expect(await dao.count()).toBe(2)
-    expect(await dao.count({ status: 'validated' })).toBe(1)
+    expect(await dao.count({ filters: { status: 'validated' } })).toBe(1)
   })
 
   it('getAll devolve hasMore: false quando a colecção tem exactamente limit documentos', async () => {

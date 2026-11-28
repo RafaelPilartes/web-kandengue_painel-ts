@@ -37,7 +37,7 @@ export class FirebaseWithdrawalDAO
   }
 
   async countByStatus(status: WithdrawalStatus): Promise<number> {
-    return this.count({ status } as Partial<WithdrawalRequestEntity>)
+    return this.count({ filters: { status } as Partial<WithdrawalRequestEntity> })
   }
 
   async getEarningsByIds(ids: string[]): Promise<ReferralEarningEntity[]> {
