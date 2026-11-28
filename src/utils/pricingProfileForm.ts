@@ -473,8 +473,10 @@ export function buildRideEffects(
   before: PricingProfileInput | null,
   after: PricingProfileInput
 ): RideEffect[] {
+  // A saved profile that is off had no price: nothing to compare with.
+  const saved = before?.active === false ? null : before
   return TYPICAL_RIDES.map(ride => {
-    const a = totals(before, ride)
+    const a = totals(saved, ride)
     const b = totals(after, ride)
     const percent = a && b ? changePercent(a.total, b.total) : null
     return {

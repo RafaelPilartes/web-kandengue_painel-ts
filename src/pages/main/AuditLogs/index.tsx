@@ -83,7 +83,15 @@ const TARGET_TYPE_LABELS: Record<string, string> = {
   topup_request: 'Pedido de carregamento',
   transaction: 'Transacção',
   user: 'Passageiro',
-  vehicle: 'Viatura'
+  vehicle: 'Viatura',
+  promotion: 'Promoção',
+  withdrawal: 'Saque',
+  wallet: 'Carteira',
+  topup: 'Carregamento',
+  department: 'Departamento',
+  admin_profile: 'Perfil de administrador',
+  work_project: 'Projecto',
+  work_task: 'Tarefa'
 }
 
 const TARGET_COLLECTION: Record<string, 'users' | 'drivers' | 'admins'> = {
@@ -148,7 +156,9 @@ function LogRow({
     log.changed_fields?.length ||
     log.user_agent ||
     log.session_id ||
-    log.target_id
+    log.target_id ||
+    log.target_type ||
+    log.location?.latitude != null
   )
 
   return (
@@ -275,6 +285,23 @@ function LogRow({
                   Ver dados técnicos
                 </summary>
                 <div className="flex flex-col gap-3 border-t border-gray-200 p-4 text-xs dark:border-gray-700">
+                  {log.module && (
+                    <Line label="Área (valor técnico)">
+                      <span className="font-mono">{log.module}</span>
+                    </Line>
+                  )}
+                  {log.target_type && (
+                    <Line label="Tipo (valor técnico)">
+                      <span className="font-mono">{log.target_type}</span>
+                    </Line>
+                  )}
+                  {log.location?.latitude != null && (
+                    <Line label="Coordenadas">
+                      <span className="font-mono">
+                        {log.location.latitude.toFixed(4)}, {log.location.longitude?.toFixed(4)}
+                      </span>
+                    </Line>
+                  )}
                   {log.target_id && (
                     <Line label="Identificador do registo">
                       <span className="font-mono">{log.target_id}</span>

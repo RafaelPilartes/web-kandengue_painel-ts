@@ -173,7 +173,7 @@ export function RegionsSettings() {
                 <strong>ligada</strong>.
               </p>
             ) : (
-              <LastChange at={settings?.updated_at} />
+              <LastChange at={settings?.updated_at} by={settings?.updated_by} />
             )}
           </>
         )}

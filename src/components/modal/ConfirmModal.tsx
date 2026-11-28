@@ -15,6 +15,8 @@ export interface ConfirmReasonOptions {
   minLength?: number
   /** Pre-filled text, e.g. a note already written. */
   defaultValue?: string
+  /** Hard limit on the text, e.g. the API's 300 characters. */
+  maxLength?: number
 }
 
 export interface ConfirmOptions {
@@ -165,6 +167,7 @@ export function ConfirmModal({
               value={text}
               onChange={event => setText(event.target.value)}
               hint={reason.hint}
+              maxLength={reason.maxLength}
               error={
                 showReasonError
                   ? minLength <= 1

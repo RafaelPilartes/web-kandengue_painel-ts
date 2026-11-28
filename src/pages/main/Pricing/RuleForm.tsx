@@ -213,8 +213,13 @@ export function PricingRuleFormPage() {
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm(prev => ({ ...prev, [key]: value }))
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    // `noValidate` hides the browser's bubbles, not its number rules.
+    if (!e.currentTarget.checkValidity()) {
+      e.currentTarget.reportValidity()
+      return
+    }
     if (errors.length > 0) {
       showToast('error', 'A regra tem erros. Corrija-os antes de gravar.')
       return

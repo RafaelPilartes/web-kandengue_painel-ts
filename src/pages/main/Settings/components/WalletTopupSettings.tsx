@@ -196,7 +196,7 @@ export function WalletTopupSettings() {
 
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <LastChange at={walletTopup?.updated_at} />
+          <LastChange at={walletTopup?.updated_at} by={walletTopup?.updated_by} />
           {ibanMudou && (
             <span className="text-xs font-medium text-amber-600 dark:text-amber-400">
               O IBAN mudou: vai pedir confirmação.

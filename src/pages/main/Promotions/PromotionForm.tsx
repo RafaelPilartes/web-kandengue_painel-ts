@@ -182,6 +182,12 @@ export function PromotionFormPage() {
       // A API recusa o mesmo (e mais: percentagem fora de 1–100, tecto num
       // valor fixo, os dois interruptores de elegibilidade juntos). Fica aqui
       // para o erro mais comum não custar uma ida ao servidor.
+      // An Invalid Date serialises as null, which the API reads as 1970-01-01.
+      if (Number.isNaN(validFrom.getTime()) || Number.isNaN(validUntil.getTime())) {
+        setDateError('Indique as duas datas.')
+        setSubmitting(false)
+        return
+      }
       if (validUntil <= validFrom) {
         setDateError('A data de fim deve ser posterior à data de início.')
         setSubmitting(false)

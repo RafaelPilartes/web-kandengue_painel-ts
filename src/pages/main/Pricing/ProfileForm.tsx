@@ -63,7 +63,9 @@ const NOTE_REASON = {
   label: 'Nota para o registo (opcional)',
   hint: 'Fica no histórico de preços com o seu nome.',
   placeholder: 'ex.: subida acordada com a direcção a 20/11',
-  minLength: 0
+  minLength: 0,
+  // The API refuses a note longer than 300 characters.
+  maxLength: 300
 }
 
 function ActiveSwitch({
@@ -196,7 +198,9 @@ export function PricingProfileFormPage() {
     [savedInput, input]
   )
   // A new profile always has something to save; an existing one only when it differs.
-  const hasChanges = isEdit ? diff.length > 0 : true
+  // A profile marked for review can be confirmed without touching a number:
+  // saving is what removes the mark.
+  const hasChanges = isEdit ? diff.length > 0 || needsReview : true
   const effects = useMemo(
     () => (reviewOpen ? buildRideEffects(savedInput, input) : []),
     [reviewOpen, savedInput, input]
@@ -210,8 +214,10 @@ export function PricingProfileFormPage() {
     () => previewFare(input, { distance_km: previewKm, wait_minutes: previewWait, bandIndex }),
     [input, previewKm, previewWait, bandIndex]
   )
+  // A saved profile that is off sells nothing, so there is no "before" price.
+  const previousInactive = !!savedInput && !savedInput.active
   const previousTotal = useMemo(() => {
-    if (!savedInput) return null
+    if (!savedInput || !savedInput.active) return null
     const before = previewFare(savedInput, {
       distance_km: previewKm,
       wait_minutes: previewWait,
@@ -275,8 +281,14 @@ export function PricingProfileFormPage() {
     void performSave(typeof result === 'object' ? result.reason : '')
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    // `noValidate` keeps the browser's bubbles off the screen's own messages,
+    // but its number rules (integers in Kz, 0.1 steps in %) still apply.
+    if (!e.currentTarget.checkValidity()) {
+      e.currentTarget.reportValidity()
+      return
+    }
     if (errors.length > 0) {
       showToast('error', 'O perfil tem erros. Corrija-os antes de gravar.')
       return
@@ -429,6 +441,7 @@ export function PricingProfileFormPage() {
                       <FormField
                         label="Acaba às"
                         type="time"
+                        error={errorOf(bandFieldKey(i, 'hours'))}
                         value={band.end_time}
                         onChange={e => updateBand(i, { end_time: e.target.value })}
                       />
@@ -699,6 +712,7 @@ export function PricingProfileFormPage() {
             onBandChange={setPreviewBand}
             result={preview}
             previousTotal={previousTotal}
+            previousInactive={previousInactive}
             hasErrors={errors.length > 0}
             inactive={!form.active}
             surchargeCapPercent={surchargeCap}
@@ -723,7 +737,9 @@ export function PricingProfileFormPage() {
           <span className="text-sm text-gray-600 dark:text-gray-300" aria-live="polite">
             {!isEdit
               ? 'Perfil novo, por gravar.'
-              : hasChanges
+              : diff.length === 0 && needsReview
+                ? 'Preços por confirmar: grave para tirar a marca.'
+                : hasChanges
                 ? `${diff.length} ${diff.length === 1 ? 'alteração por gravar' : 'alterações por gravar'}`
                 : 'Nada para gravar.'}
           </span>
@@ -749,6 +765,7 @@ export function PricingProfileFormPage() {
           isOpen
           size="lg"
           title={`Rever alterações — ${humanName}`}
+          tone={requiresActivationConfirm ? 'danger' : 'primary'}
           confirmLabel={
             !isEdit
               ? 'Criar perfil'
@@ -769,6 +786,7 @@ export function PricingProfileFormPage() {
             effects={effects}
             bigChange={isEdit && hasBigChange(effects, diff)}
             needsReviewActivation={requiresActivationConfirm}
+            needsReview={needsReview}
           />
         </ConfirmModal>
       )}
