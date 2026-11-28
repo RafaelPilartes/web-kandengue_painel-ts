@@ -20,13 +20,12 @@ import { TableRowPromotion } from '@/components/table/TableRowPromotion'
 import { useTogglePromotion } from './useTogglePromotion'
 
 const columns: DataTableColumn[] = [
-  { key: 'code', header: 'Código', width: 'min-w-[8rem]' },
-  { key: 'type', header: 'Tipo', width: 'min-w-[8rem]' },
-  { key: 'value', header: 'Desconto', width: 'min-w-[6rem]' },
-  { key: 'usage', header: 'Utilizações', width: 'min-w-[6rem]' },
-  { key: 'validity', header: 'Validade', width: 'min-w-[12rem]' },
-  { key: 'status', header: 'Estado', width: 'min-w-[7rem]' },
-  { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[4rem]' }
+  { key: 'code', header: 'Código', width: 'min-w-[8rem]', mobile: 'title' },
+  { key: 'value', header: 'Desconto', width: 'min-w-[10rem]', mobile: 'meta' },
+  { key: 'usage', header: 'Utilizações', width: 'min-w-[6rem]', mobile: 'meta' },
+  { key: 'validity', header: 'Validade', width: 'min-w-[12rem]', mobile: 'meta' },
+  { key: 'status', header: 'Estado', width: 'min-w-[7rem]', mobile: 'meta' },
+  { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[4rem]', mobile: 'actions' }
 ]
 
 const statusOptions: { value: PromotionStatusFilter; label: string }[] = [
@@ -173,9 +172,6 @@ export function PromotionsPage() {
             rowItem={p}
             onView={code =>
               navigate(`${routsNameMain.promotions.viewStr}${code}`)
-            }
-            onEdit={code =>
-              navigate(`${routsNameMain.promotions.editStr}${code}`)
             }
             onToggle={item => void togglePromotion(item)}
           />
