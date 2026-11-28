@@ -4,7 +4,7 @@ import { useCursorList } from '@/hooks/useCursorList'
 import { SEARCH_MIN_LENGTH } from '@rafaelpilartes/kandengue-shared/functions'
 import { rideUseCase } from '@/domain/usecases/rideUseCase'
 import { RideEntity } from '@/core/entities/Ride'
-import type { FieldPath } from '@/core/interfaces/IBaseRepository'
+import type { ContainsClause, FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
 import { useEffect, useRef } from 'react'
 import { withAudit } from '@/observability/audit'
@@ -172,12 +172,15 @@ const RIDES_PAGE_SIZE = 20
 export function fetchRidesPage({
   filters,
   range,
+  contains,
   orderBy = 'created_at',
   limit = RIDES_PAGE_SIZE,
   after
 }: {
   filters?: Partial<RideEntity>
   range?: DateRange
+  /** `array-contains` on an array field of the ride. */
+  contains?: ContainsClause
   orderBy?: keyof RideEntity
   limit?: number
   after?: string
@@ -185,6 +188,7 @@ export function fetchRidesPage({
   return rideUseCase.executeGetPage({
     filters,
     range,
+    contains,
     orderBy,
     orderDirection: 'desc',
     limit,
@@ -192,15 +196,17 @@ export function fetchRidesPage({
   })
 }
 
-/** Cursor-paginated list of rides, newest first, by equality filters and range. */
+/** Cursor-paginated list of rides, newest first, by equality filters, range and array-contains. */
 export function useRidesList({
   filters,
   range,
+  contains,
   orderBy = 'created_at',
   enabled = true
 }: {
   filters?: Partial<RideEntity>
   range?: DateRange
+  contains?: ContainsClause
   orderBy?: keyof RideEntity
   enabled?: boolean
 } = {}) {
@@ -210,22 +216,31 @@ export function useRidesList({
       'list',
       filters,
       orderBy,
-      rangeKey(range)
+      rangeKey(range),
+      contains
     ],
-    fetchPage: after => fetchRidesPage({ filters, range, orderBy, after }),
+    fetchPage: after =>
+      fetchRidesPage({ filters, range, contains, orderBy, after }),
     enabled
   })
 }
 
-/** Total of rides matching the equality filters and range (one aggregate read). */
+/** Total of rides matching the equality filters, range and array-contains (one aggregate read). */
 export function useRidesCount(
   filters?: Partial<RideEntity>,
   range?: DateRange,
-  enabled = true
+  enabled = true,
+  contains?: ContainsClause
 ) {
   return useQuery({
-    queryKey: [firebaseCollections.rides.root, 'count', filters, rangeKey(range)],
-    queryFn: () => rideUseCase.executeCount({ filters, range }),
+    queryKey: [
+      firebaseCollections.rides.root,
+      'count',
+      filters,
+      rangeKey(range),
+      contains
+    ],
+    queryFn: () => rideUseCase.executeCount({ filters, range, contains }),
     staleTime: 1000 * 60,
     enabled
   })

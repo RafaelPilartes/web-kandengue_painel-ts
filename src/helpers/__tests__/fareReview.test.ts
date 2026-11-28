@@ -6,10 +6,8 @@ import {
   failedReservation,
   fareDistance,
   hasReviewFlag,
-  needsFareReview,
   promotionReservationMissing,
   signedDeviationPercent,
-  hasAnyReviewFlag,
   forcedCloseReason,
   reviewFlagExplanation,
   reviewFlagLabel
@@ -69,22 +67,6 @@ describe('closedFareV2', () => {
    */
   it('devolve null para uma tarifa V1, que não tem distance', () => {
     expect(closedFareV2(ride(fareV1))).toBeNull()
-  })
-})
-
-describe('needsFareReview', () => {
-  it('é verdade só quando o servidor marcou', () => {
-    expect(needsFareReview(ride(fareV2))).toBe(true)
-    expect(
-      needsFareReview(
-        ride({ ...fareV2, distance: { ...distance, review_required: false } })
-      )
-    ).toBe(false)
-  })
-
-  it('uma corrida sem tarifa ou com V1 nunca precisa de revisão', () => {
-    expect(needsFareReview(ride(undefined))).toBe(false)
-    expect(needsFareReview(ride(fareV1))).toBe(false)
   })
 })
 
@@ -424,25 +406,6 @@ describe('failedReservation', () => {
  * bloqueado.
  */
 describe('as marcas do servidor', () => {
-  it('qualquer marca põe a corrida na fila', () => {
-    for (const flag of [
-      'promotion_reservation_failed',
-      'driver_ended_early',
-      'force_completed',
-      'completed_location_mismatch',
-      'fare_estimated_fallback'
-    ]) {
-      expect(hasAnyReviewFlag({ review_flags: [flag] } as never), flag).toBe(
-        true
-      )
-    }
-  })
-
-  it('sem marcas, ou com a lista vazia, não entra por aqui', () => {
-    expect(hasAnyReviewFlag({} as never)).toBe(false)
-    expect(hasAnyReviewFlag({ review_flags: [] } as never)).toBe(false)
-  })
-
   it('as cinco marcas de hoje têm etiqueta em português', () => {
     expect(reviewFlagLabel('force_completed')).toBe(
       'Fecho forçado por um admin'
