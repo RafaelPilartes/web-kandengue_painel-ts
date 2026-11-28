@@ -9,19 +9,16 @@ import { ListPage } from '@/components/list/ListPage'
 import { DataTable, type DataTableColumn } from '@/components/list/DataTable'
 import { Button } from '@/components/ui/button'
 import { SearchField } from '@/components/ui/search-field'
-import { useConfirm } from '@/hooks/useConfirm'
-import { showToast } from '@/utils/toasts'
-import { mapFirebaseError } from '@/helpers/mapFirebaseError'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
 import { ModalCreateAdmin } from './components/ModalCreate'
 import { ModalEditAdmin } from './components/ModalEdit'
+import { AdminDetailDrawer } from './components/AdminDetailDrawer'
 
 // Interfaces
 import type { AdminInterface } from '@/interfaces/IAdmin'
 
 // ViewModel
 import {
-  useAdminsActions,
   useAdminsList,
   useAdminCount,
   useAdminSearch,
@@ -41,7 +38,6 @@ export function AdminPage() {
   // filters?: Partial<AdminEntity>
   const [filters, setFilters] = useState<Partial<AdminEntity>>()
 
-  const { deleteAdmin } = useAdminsActions()
   const list = useAdminsList({ filters, searchTerm: search.debounced })
   const { data: count, isError: countError, refetch: refetchCount } =
     useAdminCount(filters)
@@ -51,7 +47,6 @@ export function AdminPage() {
   const isLoadingAdmins = search.active ? found.isLoading : list.isLoading
   const isErrorAdmins = search.active ? found.isError : !!list.error && list.items.length === 0
   const retryAdmins = search.active ? found.refetch : list.refetch
-  const confirm = useConfirm()
 
   // Department and level live outside the lib 3.1 entity; read them from the API.
   const { byId: accessById } = useAdminDirectory()
@@ -67,6 +62,7 @@ export function AdminPage() {
   const [rowSelect, setRowSelect] = useState<AdminInterface | null>(null)
   const [modalCreateRowIsOpen, setModalCreateRowIsOpen] = useState(false)
   const [modalEditRowIsOpen, setModalEditRowIsOpen] = useState(false)
+  const [detailOpen, setDetailOpen] = useState(false)
 
   const breadcrumbs = [
     { label: 'Utilizadores' },
@@ -74,13 +70,11 @@ export function AdminPage() {
   ]
 
   const columns: DataTableColumn[] = [
-    { key: 'admin', header: 'Administrador', width: 'min-w-[16rem]' },
-    { key: 'contact', header: 'Contacto', width: 'min-w-[8rem]' },
-    { key: 'department', header: 'Departamento', width: 'min-w-[10rem]' },
-    { key: 'profile', header: 'Perfil', width: 'min-w-[7rem]' },
+    { key: 'admin', header: 'Administrador', width: 'min-w-[16rem]', mobile: 'title' },
+    { key: 'department', header: 'Departamento · Perfil', width: 'min-w-[11rem]' },
     { key: 'status', header: 'Estado da conta', width: 'min-w-[8rem]' },
-    { key: 'registeredAt', header: 'Registado em', width: 'min-w-[8rem]' },
-    { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[4rem]' }
+    { key: 'contact', header: 'Contacto', width: 'min-w-[8rem]' },
+    { key: 'registeredAt', header: 'Registado em', width: 'min-w-[8rem]', mobile: 'hide' }
   ]
 
   // Handle Select
@@ -95,38 +89,22 @@ export function AdminPage() {
     }
   }
 
-  // Abrir modal de edição
+  // Open the read-only detail
+  function openDetail(item: AdminInterface) {
+    setRowSelect(item)
+    setDetailOpen(true)
+  }
+
+  // Edit starts from the detail: close the drawer, open the modal
   function openModalEditRow(item: AdminInterface) {
     setRowSelect(item)
+    setDetailOpen(false)
     setModalEditRowIsOpen(true)
   }
 
   // Abrir modal de criação
   function openModalCreateRow() {
     setModalCreateRowIsOpen(true)
-  }
-
-  // Exclusão com confirmação
-  async function handleDeleteRow(item: AdminInterface) {
-    const confirmed = await confirm({
-      title: `Eliminar o administrador ${item.name}?`,
-      description:
-        'O administrador deixa de aparecer na lista. Esta acção não se pode desfazer.',
-      confirmLabel: 'Eliminar administrador',
-      tone: 'danger'
-    })
-    if (!confirmed) return
-
-    try {
-      await deleteAdmin.mutateAsync(item.id as string)
-      showToast('success', `Administrador ${item.name} eliminado.`)
-    } catch (error) {
-      const message = mapFirebaseError(error)
-      showToast(
-        'error',
-        `Não foi possível eliminar o administrador. ${String(message)}`
-      )
-    }
   }
 
   // Tabela
@@ -143,8 +121,7 @@ export function AdminPage() {
             )?.name
           }
           profileName={accessById.get(item.id as string)?.profile_name ?? undefined}
-          openModalEditRow={openModalEditRow}
-          handleDeleteRow={handleDeleteRow}
+          onOpen={openDetail}
         />
       )),
     [admins, accessById, departmentsById]
@@ -243,6 +220,22 @@ export function AdminPage() {
         <ModalCreateAdmin
           modalCreateRowIsOpen={modalCreateRowIsOpen}
           setModalCreateRowIsOpen={setModalCreateRowIsOpen}
+        />
+      )}
+      {detailOpen && rowSelect && (
+        <AdminDetailDrawer
+          admin={rowSelect}
+          access={accessById.get(rowSelect.id as string)}
+          departmentName={
+            departmentsById.get(
+              accessById.get(rowSelect.id as string)?.department_id ?? ''
+            )?.name
+          }
+          profileName={
+            accessById.get(rowSelect.id as string)?.profile_name ?? undefined
+          }
+          onClose={() => setDetailOpen(false)}
+          onEdit={openModalEditRow}
         />
       )}
       {modalEditRowIsOpen && rowSelect && (
