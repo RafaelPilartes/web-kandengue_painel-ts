@@ -77,9 +77,11 @@ function fromOptions(
   for (const [value, tone] of Object.entries(tones)) {
     const option = options.find(o => o.value === value)
     if (!option) {
-      throw new Error(`statusLabels: no option label for "${value}"`)
+      // Do not throw at import time: that would blank the whole panel. The
+      // statusLabels test still fails when a label is missing.
+      console.error(`statusLabels: no option label for "${value}"`)
     }
-    map[value] = { label: option.label, tone }
+    map[value] = { label: option?.label ?? '—', tone }
   }
   return map
 }

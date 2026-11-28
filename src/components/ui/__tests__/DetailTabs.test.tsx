@@ -44,4 +44,16 @@ describe('DetailTabs', () => {
     expect(screen.getByRole('tab', { name: /Corridas/ }).tabIndex).toBe(0)
     expect(screen.getByRole('tab', { name: /Dados/ }).tabIndex).toBe(-1)
   })
+
+  it('falls back to the first tab when defaultValue is unknown', () => {
+    render(<DetailTabs defaultValue="zzz" tabs={tabs} />)
+    expect(screen.getByRole('tab', { name: /Dados/ }).tabIndex).toBe(0)
+    expect(screen.getByRole('tab', { name: /Dados/ }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('tabpanel').textContent).toBe('conteúdo A')
+  })
+
+  it('makes the tabpanel focusable', () => {
+    render(<DetailTabs defaultValue="a" tabs={tabs} />)
+    expect(screen.getByRole('tabpanel').tabIndex).toBe(0)
+  })
 })

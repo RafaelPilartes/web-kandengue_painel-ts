@@ -25,8 +25,8 @@ export function EntityName({
   const name = entity && 'name' in entity ? entity.name : undefined
   return (
     <span className="inline-flex min-w-0 flex-col gap-1">
-      <span title={id && name ? id : undefined}>{name || MISSING}</span>
-      {showId && id && name && <CopyField value={id} />}
+      <span title={id || undefined}>{name || MISSING}</span>
+      {showId && id && <CopyField value={id} />}
     </span>
   )
 }

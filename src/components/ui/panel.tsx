@@ -24,7 +24,12 @@ export function Panel({
       )}
     >
       {(title || description || actions) && (
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div
+          className={cn(
+            'flex flex-wrap justify-between gap-3',
+            description ? 'items-start' : 'items-center'
+          )}
+        >
           {(title || description) && (
             <div className="flex min-w-0 flex-col gap-1">
               {title && (

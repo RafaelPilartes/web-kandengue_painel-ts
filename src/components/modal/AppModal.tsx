@@ -105,7 +105,9 @@ export interface AppModalProps {
   variant?: ModalVariant
   /** Rodapé fixo, fora da área que faz scroll. */
   footer?: ReactNode
-  children: ReactNode
+  /** Skips the body band when there is nothing to put in it (a plain confirm). */
+  hideBody?: boolean
+  children?: ReactNode
   className?: string
 }
 
@@ -127,6 +129,7 @@ export function AppModal({
   size = 'md',
   variant = 'drawer',
   footer,
+  hideBody = false,
   children,
   className
 }: AppModalProps) {
@@ -203,9 +206,11 @@ export function AppModal({
         </button>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-6 py-5">
-        {children}
-      </div>
+      {!hideBody && (
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-6 py-5">
+          {children}
+        </div>
+      )}
 
       {footer && (
         <footer className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-gray-200 bg-gray-50 px-6 py-4 dark:border-gray-700 dark:bg-baseBgDark/40">

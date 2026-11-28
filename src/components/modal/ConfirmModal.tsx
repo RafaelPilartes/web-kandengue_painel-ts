@@ -13,6 +13,8 @@ export interface ConfirmReasonOptions {
   placeholder?: string
   /** Minimum length of the trimmed text; defaults to 1 (non-empty). */
   minLength?: number
+  /** Pre-filled text, e.g. a note already written. */
+  defaultValue?: string
 }
 
 export interface ConfirmOptions {
@@ -32,10 +34,17 @@ export interface ConfirmOptions {
   size?: 'sm' | 'md' | 'lg'
 }
 
+/** Clicks on OK this soon after opening are ignored. */
+const OPEN_GUARD_MS = 300
+
 export type ConfirmResult = false | true | { reason: string }
 
 interface ConfirmModalProps extends ConfirmOptions {
   isOpen: boolean
+  /** Saving: disables the confirm button and ignores Enter / extra clicks. */
+  busy?: boolean
+  /** Shown above the buttons; the modal stays open so the admin can retry. */
+  error?: string
   onResolve: (result: ConfirmResult) => void
 }
 
@@ -46,6 +55,8 @@ interface ConfirmModalProps extends ConfirmOptions {
  */
 export function ConfirmModal({
   isOpen,
+  busy = false,
+  error,
   onResolve,
   title,
   description,
@@ -56,7 +67,7 @@ export function ConfirmModal({
   children,
   size = 'sm'
 }: ConfirmModalProps) {
-  const [text, setText] = useState('')
+  const [text, setText] = useState(reason?.defaultValue ?? '')
   const isDanger = tone === 'danger'
 
   const minLength = reason ? (reason.minLength ?? 1) : 0
@@ -66,9 +77,10 @@ export function ConfirmModal({
   // stays calm on first open.
   const showReasonError = reasonTooShort && text.length > 0
 
+  const openedAt = useRef(performance.now())
   const cancel = () => onResolve(false)
   const confirm = () => {
-    if (reasonTooShort) return
+    if (reasonTooShort || busy) return
     onResolve(reason ? { reason: trimmed } : true)
   }
 
@@ -95,7 +107,7 @@ export function ConfirmModal({
   useEffect(() => {
     if (!isOpen) return
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Enter') return
+      if (event.key !== 'Enter' || event.repeat || event.isComposing) return
       const tag = (event.target as HTMLElement | null)?.tagName
       if (tag === 'TEXTAREA' || tag === 'BUTTON') return
       event.preventDefault()
@@ -112,22 +124,31 @@ export function ConfirmModal({
       title={title}
       description={description}
       variant="center"
+      hideBody={!reason && !children}
       size={size}
       footer={
         <>
+          {error && (
+            <p
+              role="alert"
+              className="basis-full text-sm text-primary-300 dark:text-primary-100"
+            >
+              {error}
+            </p>
+          )}
           <Button variant="secondary" onClick={cancel} data-confirm-cancel>
             {cancelLabel}
           </Button>
           <Button
-            variant={isDanger ? 'danger' : 'primary'}
-            onClick={confirm}
-            disabled={reasonTooShort}
+            variant={isDanger ? 'dangerSolid' : 'primary'}
+            onClick={() => {
+              // A held-down Enter can "click" OK on every repeat right after opening.
+              if (performance.now() - openedAt.current < OPEN_GUARD_MS) return
+              confirm()
+            }}
+            loading={busy}
+            disabled={reasonTooShort || busy}
             data-confirm-ok
-            className={
-              isDanger
-                ? 'border-transparent bg-red-600 text-white hover:bg-red-700 dark:text-white dark:hover:bg-red-700'
-                : undefined
-            }
           >
             {confirmLabel}
           </Button>

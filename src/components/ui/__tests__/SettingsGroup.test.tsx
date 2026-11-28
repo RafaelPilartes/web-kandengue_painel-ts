@@ -47,4 +47,24 @@ describe('SettingsGroup', () => {
     expect(screen.getByText('Mais opções')).toBeTruthy()
     expect(container.querySelector('details')!.open).toBe(true)
   })
+
+  it('stays open once the error that opened it goes away', () => {
+    const group = (open: boolean) => (
+      <SettingsGroup title="T" advanced={{ defaultOpen: open, children: 'y' }}>x</SettingsGroup>
+    )
+    const { container, rerender } = render(group(true))
+    expect(container.querySelector('details')!.open).toBe(true)
+    rerender(group(false))
+    expect(container.querySelector('details')!.open).toBe(true)
+  })
+
+  it('opens when defaultOpen turns true later', () => {
+    const group = (open: boolean) => (
+      <SettingsGroup title="T" advanced={{ defaultOpen: open, children: 'y' }}>x</SettingsGroup>
+    )
+    const { container, rerender } = render(group(false))
+    expect(container.querySelector('details')!.open).toBe(false)
+    rerender(group(true))
+    expect(container.querySelector('details')!.open).toBe(true)
+  })
 })

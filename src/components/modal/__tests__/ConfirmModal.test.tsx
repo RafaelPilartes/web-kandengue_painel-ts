@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { StrictMode, useState } from 'react'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { MemoryRouter, Link } from 'react-router-dom'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { ConfirmModal } from '../ConfirmModal'
 
 let AppModal: typeof import('../AppModal').AppModal
 let resetScrollLockForTests: typeof import('../AppModal').resetScrollLockForTests
@@ -21,6 +23,7 @@ beforeAll(async () => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   cleanup()
   resetScrollLockForTests()
 })
@@ -59,6 +62,13 @@ function setup(options: Parameters<ReturnType<typeof useConfirm>>[0]) {
     </StrictMode>
   )
   fireEvent.click(screen.getByText('abrir'))
+  pastOpenGuard()
+}
+
+/** OK ignores clicks in the first 300 ms; tests skip ahead instead of waiting. */
+function pastOpenGuard() {
+  const real = performance.now.bind(performance)
+  vi.spyOn(performance, 'now').mockImplementation(() => real() + 1000)
 }
 
 const flush = () => act(async () => {})
@@ -156,5 +166,97 @@ describe('ConfirmModal', () => {
 
     fireEvent.click(screen.getByLabelText('Fechar'))
     expect(locked()).toBe(false)
+  })
+
+  it('does not render an empty body band for a plain confirm', () => {
+    setup({ title: 'Apagar?', description: 'Não se desfaz.', confirmLabel: 'Apagar' })
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.querySelector('.overflow-y-auto')).toBeNull()
+    expect(screen.getByText('Não se desfaz.')).toBeTruthy()
+    expect(screen.getByText('Apagar')).toBeTruthy()
+  })
+
+  it('keeps the body when there are children', () => {
+    setup({ title: 'Rever?', confirmLabel: 'Guardar', children: <p>diff</p> })
+    expect(screen.getByRole('dialog').querySelector('.overflow-y-auto')).not.toBeNull()
+  })
+
+  it('lets children use the router when the provider is inside it', () => {
+    function Opens() {
+      const confirm = useConfirm()
+      return (
+        <button type="button" onClick={() => void confirm({
+          title: 'Ver?', confirmLabel: 'Ver', children: <Link to="/x">ir</Link>
+        })}>abrir</button>
+      )
+    }
+    render(
+      <MemoryRouter>
+        <ConfirmProvider>
+          <Opens />
+        </ConfirmProvider>
+      </MemoryRouter>
+    )
+    fireEvent.click(screen.getByText('abrir'))
+    expect(screen.getByText('ir').getAttribute('href')).toBe('/x')
+  })
+
+  it('busy disables the confirm button and Enter does not resolve', () => {
+    const onResolve = vi.fn()
+    render(<ConfirmModal isOpen busy title="A gravar" confirmLabel="Guardar" onResolve={onResolve} />)
+    pastOpenGuard()
+    const ok = screen.getByText('Guardar').closest('button') as HTMLButtonElement
+    expect(ok.disabled).toBe(true)
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Enter' })
+    fireEvent.click(ok)
+    expect(onResolve).not.toHaveBeenCalled()
+  })
+
+  it('shows the error and stays open', () => {
+    const onResolve = vi.fn()
+    render(<ConfirmModal isOpen error="Falhou ao gravar." title="T" confirmLabel="Guardar" onResolve={onResolve} />)
+    expect(screen.getByRole('alert').textContent).toBe('Falhou ao gravar.')
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(onResolve).not.toHaveBeenCalled()
+  })
+
+  it('pre-fills the reason from defaultValue', () => {
+    render(
+      <ConfirmModal isOpen title="T" confirmLabel="Guardar" onResolve={() => {}}
+        reason={{ label: 'Nota para o registo', defaultValue: 'já escrita' }} />
+    )
+    expect((screen.getByLabelText('Nota para o registo') as HTMLTextAreaElement).value).toBe('já escrita')
+  })
+
+  it('ignores a repeated Enter', async () => {
+    setup({ title: 'Aprovar?', confirmLabel: 'Aprovar saque' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Enter', repeat: true })
+    await flush()
+    expect(lastResult).toBe('pending')
+  })
+
+  it('ignores a click on OK right after opening', () => {
+    const onResolve = vi.fn()
+    render(<ConfirmModal isOpen title="T" confirmLabel="Guardar" onResolve={onResolve} />)
+    fireEvent.click(screen.getByText('Guardar'))
+    expect(onResolve).not.toHaveBeenCalled()
+  })
+
+  it('a second request does not inherit the reason typed in the first', async () => {
+    function Two() {
+      const confirm = useConfirm()
+      return (
+        <>
+          <button type="button" onClick={() => void confirm({ title: 'Um', confirmLabel: 'A', reason: { label: 'Motivo um' } })}>um</button>
+          <button type="button" onClick={() => void confirm({ title: 'Dois', confirmLabel: 'B', reason: { label: 'Motivo dois' } })}>dois</button>
+        </>
+      )
+    }
+    render(<ConfirmProvider><Two /></ConfirmProvider>)
+    fireEvent.click(screen.getByText('um'))
+    fireEvent.change(screen.getByLabelText('Motivo um'), { target: { value: 'escrito' } })
+    fireEvent.click(screen.getByText('dois'))
+    await flush()
+    expect((screen.getByLabelText('Motivo dois') as HTMLTextAreaElement).value).toBe('')
   })
 })

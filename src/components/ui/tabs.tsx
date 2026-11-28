@@ -108,6 +108,9 @@ export function DetailTabs({
 }) {
   const [value, setValue] = React.useState(defaultValue)
   const baseId = React.useId()
+  // A `defaultValue` that is not in `tabs` falls back to the first tab, so
+  // one tab is always in the tab order.
+  const current = tabs.some(t => t.value === value) ? value : tabs[0]?.value
   const refs = React.useRef<Record<string, HTMLButtonElement | null>>({})
 
   const select = (next: string, focus = false) => {
@@ -144,7 +147,7 @@ export function DetailTabs({
         className="flex gap-2 overflow-x-auto border-b border-gray-200 dark:border-gray-700"
       >
         {tabs.map((tab, index) => {
-          const active = tab.value === value
+          const active = tab.value === current
           return (
             <button
               key={tab.value}
@@ -183,10 +186,11 @@ export function DetailTabs({
           role="tabpanel"
           id={`${baseId}-panel-${tab.value}`}
           aria-labelledby={`${baseId}-tab-${tab.value}`}
-          hidden={tab.value !== value}
+          hidden={tab.value !== current}
+          tabIndex={0}
           className="mt-4"
         >
-          {tab.value === value ? tab.content : null}
+          {tab.value === current ? tab.content : null}
         </div>
       ))}
     </div>

@@ -5,9 +5,13 @@ import { AiFillDelete } from 'react-icons/ai'
 import { BadgeSimple } from '../badge/BadgeSimple'
 import type { DriverInterface } from '../../interfaces/IDriver'
 import { getUserStatusLabel } from '../../utils/gettersLabels'
+import { STATUS } from '@/constants/statusLabels'
 import { ActionsMenu } from '../ActionsMenu'
 import { Eye } from 'lucide-react'
 import { formatDateTimeFromFirestore } from '@/utils/date'
+
+const getOnlineLabel = (online?: boolean) =>
+  STATUS.online[String(!!online)].label
 
 interface TableRowProps {
   rowItem: DriverInterface
@@ -55,7 +59,7 @@ const TableRow: React.FC<TableRowProps> = ({
       <td className="px-3 py-3 min-w-[6rem]">
         <BadgeSimple
           color={rowItem.is_online ? 'green' : 'blue'}
-          label={rowItem.is_online ? 'Online' : 'Offline'}
+          label={getOnlineLabel(rowItem.is_online)}
         />
       </td>
       <td className="px-3 py-3 min-w-[6rem]">

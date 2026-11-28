@@ -21,6 +21,8 @@ type Confirm = (options: ConfirmOptions) => Promise<ConfirmResult>
 const ConfirmContext = createContext<Confirm | null>(null)
 
 interface Pending {
+  /** One per request, so a second confirm never inherits the first one's text. */
+  id: number
   options: ConfirmOptions
   resolve: (result: ConfirmResult) => void
 }
@@ -30,13 +32,14 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<Pending | null>(null)
   const pendingRef = useRef<Pending | null>(null)
   const returnFocusTo = useRef<HTMLElement | null>(null)
+  const seq = useRef(0)
 
   const confirm = useCallback<Confirm>(options => {
     // A second request while one is open cancels the first.
     pendingRef.current?.resolve(false)
     returnFocusTo.current = document.activeElement as HTMLElement | null
     return new Promise<ConfirmResult>(resolve => {
-      const next = { options, resolve }
+      const next = { id: ++seq.current, options, resolve }
       pendingRef.current = next
       setPending(next)
     })
@@ -66,7 +69,10 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     <ConfirmContext.Provider value={confirm}>
       {children}
       {pending && (
-        <ConfirmModal isOpen {...pending.options} onResolve={settle} />
+        <ConfirmModal
+          key={pending.id}
+          isOpen
+          {...pending.options} onResolve={settle} />
       )}
     </ConfirmContext.Provider>
   )

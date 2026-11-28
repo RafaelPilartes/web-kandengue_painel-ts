@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useForm } from 'react-hook-form'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { FormField } from '../field'
+import { FormField, SelectField, TextAreaField } from '../field'
 
 afterEach(cleanup)
 
@@ -22,12 +22,23 @@ describe('FormField', () => {
     expect(screen.getByLabelText(/Seguro/).getAttribute('aria-invalid')).toBe('true')
   })
 
-  it('tells screen readers a field is required without blocking the browser', () => {
+  it('uses the native required attribute so the browser blocks submit', () => {
     render(<FormField label="Nome" required />)
-    const input = screen.getByLabelText(/Nome/)
-    expect(input.getAttribute('aria-required')).toBe('true')
-    expect(input.hasAttribute('required')).toBe(false)
+    const input = screen.getByLabelText(/Nome/) as HTMLInputElement
+    expect(input.required).toBe(true)
+    expect(input.matches(':invalid')).toBe(true)
     expect(screen.getByText('(obrigatório)')).toBeTruthy()
+  })
+
+  it('TextAreaField and SelectField are natively required too', () => {
+    render(
+      <>
+        <TextAreaField label="Nota" required />
+        <SelectField label="Tipo" required options={[{ value: 'a', label: 'A' }]} placeholder="Escolha" />
+      </>
+    )
+    expect((screen.getByLabelText(/Nota/) as HTMLTextAreaElement).required).toBe(true)
+    expect((screen.getByLabelText(/Tipo/) as HTMLSelectElement).required).toBe(true)
   })
 
   it('works with react-hook-form register, including number values', () => {

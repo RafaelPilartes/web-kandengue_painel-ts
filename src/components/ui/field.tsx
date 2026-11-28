@@ -68,7 +68,7 @@ type Common = {
   /** Help shown under the control. */
   hint?: string
   error?: string
-  /** Marks the field as required for screen readers; does not block the browser. */
+  /** Native `required`: the browser blocks submit and announces it. */
   required?: boolean
 }
 
@@ -100,7 +100,7 @@ export const FormField = forwardRef<
           ref={ref}
           id={fieldId}
           aria-invalid={!!error}
-          aria-required={required || undefined}
+          required={required}
           aria-describedby={describedBy}
           className={cn(fieldControl, className)}
           style={
@@ -141,7 +141,7 @@ export const TextAreaField = forwardRef<
       error={error}
       required={required}
     >
-      <textarea aria-required={required || undefined}
+      <textarea required={required}
         ref={ref}
         id={fieldId}
         aria-invalid={!!error}
@@ -176,7 +176,7 @@ export const SelectField = forwardRef<
         error={error}
         required={required}
       >
-        <select aria-required={required || undefined}
+        <select required={required}
           ref={ref}
           id={fieldId}
           aria-invalid={!!error}

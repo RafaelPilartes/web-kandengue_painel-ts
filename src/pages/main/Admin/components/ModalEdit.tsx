@@ -42,7 +42,7 @@ const formSchema = z.object({
   email: z.string().email('E-mail inválido'),
   phone: z.string().min(3, 'Telefone obrigatório'),
   status: z.enum(['active', 'inactive', 'pending'], {
-    error: () => ({ message: "Selecione 'Ativo', 'Inativo' ou 'Pendente'" })
+    error: () => ({ message: "Escolha 'Activo', 'Inactivo' ou 'Pendente'." })
   }),
   department_id: z.string().optional(),
   profile_id: z.string().optional(),
