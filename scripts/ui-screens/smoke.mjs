@@ -64,11 +64,6 @@ const ALLOW = {
       // failure is already reported once, with its URL, under `request`.
       match: /^Failed to load resource/,
       reason: 'duplicate of the `request` failure (the browser console only prints the status)'
-    },
-    {
-      // The panel's client-side audit writes (AuditService) hit `auditLogs`, which only the API may write.
-      match: /\[AuditService\] Failed to write audit log/,
-      reason: 'pre-existing: firestore.rules only lets the API write auditLogs (since 2026-09-17); the panel\'s client-side audit writes are denied — reported to Rafael, not changed in the UI phase'
     }
   ],
   request: [
