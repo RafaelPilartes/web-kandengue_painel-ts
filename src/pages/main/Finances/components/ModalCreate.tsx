@@ -1,30 +1,28 @@
 import { Button } from '@/components/ui/button'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 
 // Lib
-import { BeatLoader } from 'react-spinners'
-
 // Form
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 
 // ViewModels
 import { useWalletsActions } from '@/viewModels/WalletViewModel'
-import { useDriversViewModel } from '@/viewModels/DriverViewModel'
+import { driverUseCase } from '@/domain/usecases/driverUseCase'
 
 // Components
 import { AppModal } from '@/components/modal/AppModal'
 import { CustomInput } from '@/components/input/InputLabel'
 import { SelectCustomZod } from '@/components/selects/SelectCustomZod'
-import { SelectSearchableCustomZod } from '@/components/selects/SelectSearchableCustomZod'
+import { EntitySearchSelect } from '@/components/selects/EntitySearchSelect'
 
 // Types
 import type { modalCreateType } from '@/types/modal'
 
 // Utils
 import { showToast } from '@/utils/toasts'
-import { mapArrayToOptions } from '@/utils/arrays'
+import { findWalletOfDriver } from '../walletLookup'
 import { mapFirebaseError } from '@/helpers/mapFirebaseError'
 
 const walletStatusOptions = [
@@ -75,17 +73,8 @@ export function ModalCreateWallet({
   modalCreateRowIsOpen,
   setModalCreateRowIsOpen
 }: modalCreateType<any>) {
-  const { createWallet, fetchAllWalletsByField } = useWalletsActions()
+  const { createWallet, fetchOneWalletByField } = useWalletsActions()
   const [isSending, setIsSending] = useState(false)
-
-  const { drivers, isLoadingDrivers } = useDriversViewModel(
-    500,
-    undefined,
-    undefined,
-    { status: 'active' }
-  )
-
-  const driverOptions = useMemo(() => mapArrayToOptions(drivers), [drivers])
 
   const {
     control,
@@ -103,7 +92,8 @@ export function ModalCreateWallet({
   }
 
   async function handleSubmitForm(dataForm: formOutput) {
-    const driver = drivers.find(d => String(d.id) === dataForm.user_id)
+    // The select only carries the id; the wallet embeds the whole driver.
+    const driver = await driverUseCase.executeGetById(dataForm.user_id)
 
     if (!driver) {
       showToast('error', 'Motorista não encontrado. Recarregue a página.')
@@ -123,9 +113,9 @@ export function ModalCreateWallet({
     setIsSending(true)
 
     try {
-      const existing = await fetchAllWalletsByField('user.email', driver.email)
+      const existing = await findWalletOfDriver(fetchOneWalletByField, driver.id)
 
-      if (existing?.data[0]) {
+      if (existing) {
         showToast('error', 'O motorista selecionado já tem uma carteira criada!')
         return
       }
@@ -178,23 +168,21 @@ export function ModalCreateWallet({
         onSubmit={handleSubmit(handleSubmitForm)}
         className="flex w-full flex-col gap-6"
       >
-        {isLoadingDrivers ? (
-          <div className="flex w-full items-center gap-4">
-            <span className="text-sm text-gray-500 dark:text-gray-300">
-              A procurar motoristas…
-            </span>
-            <BeatLoader color="#e0212d" size={10} />
-          </div>
-        ) : (
-          <SelectSearchableCustomZod
-            name="user_id"
-            label="Motorista"
-            control={control}
-            error={errors.user_id}
-            options={driverOptions}
-            onOptionChange={() => {}}
-          />
-        )}
+        <Controller
+          name="user_id"
+          control={control}
+          render={({ field }) => (
+            <EntitySearchSelect
+              id="user_id"
+              label="Motorista"
+              entity="drivers"
+              filters={{ status: 'active' }}
+              value={field.value || null}
+              onChange={ids => field.onChange(ids[0] ?? '')}
+              error={errors.user_id?.message}
+            />
+          )}
+        />
 
         <CustomInput
           htmlFor="balance"

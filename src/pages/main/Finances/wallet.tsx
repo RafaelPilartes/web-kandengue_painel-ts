@@ -7,6 +7,7 @@ import swal from 'sweetalert'
 import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { InputWithButton } from '@/components/input/InputWithButton'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
+import { EntitySearchSelect } from '@/components/selects/EntitySearchSelect'
 import ExportToExcel from '@/components/ExportToExcel'
 import { ListFooter } from '@/components/ListFooter'
 
@@ -31,7 +32,17 @@ import { ModalViewWallet } from './components/ModalView'
 export function WalletsPage() {
   // Filtros
   const search = useSearchTerm()
-  const [filters, setFilters] = useState<Partial<WalletEntity>>()
+  const [statusFilter, setStatusFilter] = useState<Partial<WalletEntity>>()
+  const [personId, setPersonId] = useState<string | null>(null)
+  // The owner is stored in `user.id` (dotted key, hence the cast).
+  const filters = useMemo(
+    () =>
+      ({
+        ...statusFilter,
+        ...(personId ? { 'user.id': personId } : {})
+      }) as Partial<WalletEntity>,
+    [statusFilter, personId]
+  )
 
   const [modalViewTransactionsIsOpen, setModalViewTransactionsIsOpen] =
     useState<boolean>(false)
@@ -159,12 +170,22 @@ export function WalletsPage() {
             { value: 'blocked', label: 'Bloqueado' }
           ]}
           onOptionChange={e =>
-            setFilters(prev => ({
+            setStatusFilter(prev => ({
               ...prev,
               status: e as WalletEntity['status']
             }))
           }
         />
+
+        <div className="md:col-span-2">
+          <EntitySearchSelect
+            id="person-filter"
+            label="Filtrar por pessoa"
+            entity={['drivers', 'users']}
+            value={personId}
+            onChange={ids => setPersonId(ids[0] ?? null)}
+          />
+        </div>
       </div>
 
       {/* Ações */}
@@ -191,7 +212,7 @@ export function WalletsPage() {
         <div className="w-full max-w-sm">
           <InputWithButton
             onChange={e => search.setTerm(e.target.value)}
-            // Exact wallet id only. The filter by person is added by the EntitySearchSelect task.
+            // Exact wallet id only; the person filter is the select above.
             placeholder="Pesquisar pelo ID da carteira"
             icon={<IoSearchSharp size={20} />}
             onButtonClick={() => undefined} // the search runs as you type

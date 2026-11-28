@@ -1,9 +1,12 @@
 import { Button } from '@/components/ui/button'
 import { AppModal } from '@/components/modal/AppModal'
 // src/components/modals/ModalSendNotification.tsx
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
-import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
+import {
+  EntitySearchSelect,
+  type Entity
+} from '@/components/selects/EntitySearchSelect'
 import { SelectCustom } from '@/components/selects/SelectCustom'
 import type { NotificationCategory, NotificationType } from '@/types/enum'
 import { InputLabelSimple } from '@/components/input/InputLabelSimple'
@@ -12,12 +15,10 @@ import {
   notificationTypeOptions,
   notificationCategoryOptions
 } from '@/data/selectOption'
-import { useUsersViewModel } from '@/viewModels/UserViewModel'
-import { useDriversViewModel } from '@/viewModels/DriverViewModel'
-import { useAdminsViewModel } from '@/viewModels/AdminViewModel'
-import type { OptionType } from '@/types/option'
 import type { UserInterface } from '@/interfaces/IUser'
-import { mapUserToOptionsJson } from '@/utils/arrays'
+import { userUseCase } from '@/domain/usecases/userUseCase'
+import { driverUseCase } from '@/domain/usecases/driverUseCase'
+import { adminUseCase } from '@/domain/usecases/adminUseCase'
 import { showToast } from '@/utils/toasts' // se existir
 import { useNotificationsActions } from '@/viewModels/NotificationViewModel'
 import type { NotificationInterface } from '@/interfaces/INotification'
@@ -30,25 +31,33 @@ interface ModalSendNotificationProps {
   // onSend: UseMutationResult<NotificationEntity, Error, Omit<NotificationEntity, "id">, unknown>
 }
 
+/** The collection each notification category addresses. */
+const CATEGORY_ENTITY: Partial<Record<NotificationCategory, Entity>> = {
+  passenger: 'users',
+  driver: 'drivers',
+  admin: 'admins'
+}
+
+/** The payload carries the whole document, so it is read in full by id. */
+const loadFullEntity = (entity: Entity, id: string) =>
+  entity === 'users'
+    ? userUseCase.executeGetById(id)
+    : entity === 'drivers'
+      ? driverUseCase.executeGetById(id)
+      : adminUseCase.executeGetById(id)
+
 export function ModalSendNotification({
   isOpen,
   setIsOpen
 }: ModalSendNotificationProps) {
-  const { users, isLoadingUsers } = useUsersViewModel(5000)
-  const { drivers, isLoadingDrivers } = useDriversViewModel(5000)
-  const { admins, isLoadingAdmins } = useAdminsViewModel(5000)
-
   const [title, setTitle] = useState<string>('')
   const [message, setMessage] = useState<string>('')
   const [type, setType] = useState<NotificationType>('ride')
   const [category, setCategory] = useState<NotificationCategory>('all')
   const [specificUser, setSpecificUser] = useState<boolean>(false)
 
-  // Selected
-  const [selectedUser, setSelectedUser] = useState<UserInterface | undefined>()
-
-  // Options
-  const [rowsCategoryOption, setRowsCategoryOption] = useState<OptionType[]>([])
+  // Selected: only the id is kept; the full document is read when sending.
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
 
   const { createNotification } = useNotificationsActions()
 
@@ -60,8 +69,7 @@ export function ModalSendNotification({
     setType('ride')
     setCategory('all')
     setSpecificUser(false)
-    setSelectedUser(undefined)
-    setRowsCategoryOption([])
+    setSelectedUserId(null)
   }
 
   // Toggle specific user: se categoria é 'all', bloquear ativação
@@ -75,26 +83,14 @@ export function ModalSendNotification({
       return
     }
     setSpecificUser(value)
-    if (!value) {
-      setSelectedUser(undefined)
-      setRowsCategoryOption([])
-    }
+    if (!value) setSelectedUserId(null)
   }
 
-  // Quando o Select retorna um value (string JSON), converte para objeto
-  const handleUserSelect = (value: string) => {
-    if (!value) {
-      setSelectedUser(undefined)
-      return
-    }
-
-    try {
-      const obj = JSON.parse(value)
-      setSelectedUser(obj)
-    } catch (err) {
-      console.error('Erro ao parsear option selecionada:', err)
-      setSelectedUser(undefined)
-    }
+  // Changing the category invalidates the person picked for the old one.
+  const handleCategoryChange = (next: NotificationCategory) => {
+    setCategory(next)
+    setSelectedUserId(null)
+    if (next === 'all') setSpecificUser(false)
   }
 
   // Envio
@@ -103,7 +99,7 @@ export function ModalSendNotification({
       showToast?.('error', 'Preencha título e mensagem.')
       return
     }
-    if (specificUser && !selectedUser) {
+    if (specificUser && !selectedUserId) {
       showToast?.('error', 'Selecione um usuário específico.')
       return
     }
@@ -117,6 +113,18 @@ export function ModalSendNotification({
 
     const userRole =
       category === 'all' || category === 'admin' ? undefined : category
+
+    let selectedUser: UserInterface | undefined
+    if (specificUser && selectedUserId) {
+      const entity = CATEGORY_ENTITY[category]
+      selectedUser = entity
+        ? ((await loadFullEntity(entity, selectedUserId)) ?? undefined)
+        : undefined
+      if (!selectedUser) {
+        showToast?.('error', 'Não foi possível carregar o utilizador escolhido.')
+        return
+      }
+    }
 
     const payload: Omit<NotificationInterface, 'id'> = {
       title: title.trim(),
@@ -148,42 +156,6 @@ export function ModalSendNotification({
       showToast?.('error', 'Erro ao enviar notificação.')
     }
   }
-
-  // mostra estado de carregamento dos usuários para o select
-  const isLoadingAny = isLoadingUsers || isLoadingDrivers || isLoadingAdmins
-
-  // recalcula opções sempre que category / specificUser / lists mudam
-  useEffect(() => {
-    if (!specificUser) {
-      setRowsCategoryOption([])
-      setSelectedUser(undefined)
-      return
-    }
-
-    if (category === 'all') {
-      setSpecificUser(false)
-    }
-
-    // sempre limpar user selecionado ao trocar categoria
-    setSelectedUser(undefined)
-
-    switch (category) {
-      case 'admin':
-        setRowsCategoryOption(mapUserToOptionsJson(admins) || [])
-        break
-      case 'passenger':
-        setRowsCategoryOption(mapUserToOptionsJson(users) || [])
-        break
-      case 'driver':
-        setRowsCategoryOption(mapUserToOptionsJson(drivers) || [])
-        break
-      default:
-        // 'all' ou desconhecido -> limpa
-        setRowsCategoryOption([])
-        setSelectedUser(undefined)
-        break
-    }
-  }, [category, specificUser])
 
   return (
     <AppModal
@@ -241,7 +213,7 @@ export function ModalSendNotification({
                 label="Categoria"
                 options={notificationCategoryOptions}
                 selectedValue={category}
-                onChange={val => setCategory(val as NotificationCategory)}
+                onChange={val => handleCategoryChange(val as NotificationCategory)}
               />
             </div>
 
@@ -263,21 +235,17 @@ export function ModalSendNotification({
               </label>
             </div>
 
-            {specificUser && (
+            {specificUser && CATEGORY_ENTITY[category] && (
               <div className="w-full">
-                {isLoadingAny ? (
-                  <div>Carregando usuários...</div>
-                ) : (
-                  <SelectSearchableCustom
-                    name="user"
-                    label="Selecionar Usuário"
-                    defaultValue={
-                      selectedUser ? JSON.stringify(selectedUser) : ''
-                    }
-                    options={rowsCategoryOption}
-                    onOptionChange={handleUserSelect}
-                  />
-                )}
+                <EntitySearchSelect
+                  // A new category starts a new search.
+                  key={category}
+                  id="user"
+                  label="Selecionar Usuário"
+                  entity={CATEGORY_ENTITY[category]!}
+                  value={selectedUserId}
+                  onChange={ids => setSelectedUserId(ids[0] ?? null)}
+                />
               </div>
             )}
           </div>

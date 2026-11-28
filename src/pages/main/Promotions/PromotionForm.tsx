@@ -11,6 +11,7 @@ import { RIDE_TYPES, type RideType } from '@rafaelpilartes/kandengue-shared/enum
 import { RIDE_TYPE_LABELS } from '@rafaelpilartes/kandengue-shared/constants'
 import { usePromotionDetailViewModel, usePromotionsActions } from '@/viewModels/PromotionViewModel'
 import { showToast } from '@/utils/toasts'
+import { EntitySearchSelect } from '@/components/selects/EntitySearchSelect'
 
 /**
  * How a ride is paid for, in a promotion's rules.
@@ -131,7 +132,9 @@ export function PromotionFormPage() {
     usePromotionsActions()
 
   const [form, setForm] = useState<FormState>(emptyState)
-  const [csvText, setCsvText] = useState('')
+  // Ids allowed to use the promotion: picked in the select or pasted as a list.
+  const [allowedIds, setAllowedIds] = useState<string[]>([])
+  const [pasteText, setPasteText] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
@@ -229,24 +232,23 @@ export function PromotionFormPage() {
         showToast('success', 'Promoção criada')
       }
 
-      // CSV de utilizadores específicos
-      if (form.has_specific_users && csvText.trim()) {
-        const ids = parseCsvIds(csvText)
-        if (ids.length > 0) {
-          const result = await addAllowedUsersBulk.mutateAsync({
-            // Na edição o código é o do caminho; na criação é o do formulário.
-            code: isEdit ? codeParam! : code,
-            userIds: ids
-          })
-          // `added` e não `ids.length`: colar o mesmo CSV outra vez não dá
-          // acesso a ninguém, e o ecrã não pode dizer que deu.
-          showToast(
-            'success',
-            result.already_present > 0
-              ? `${result.added} utilizadores adicionados (${result.already_present} já estavam)`
-              : `${result.added} utilizadores adicionados`
-          )
-        }
+      // Utilizadores específicos (escolhidos ou colados)
+      // A pasted list not yet added with the button still counts.
+      const idsToAdd = [...new Set([...allowedIds, ...parseCsvIds(pasteText)])]
+      if (form.has_specific_users && idsToAdd.length > 0) {
+        const result = await addAllowedUsersBulk.mutateAsync({
+          // Na edição o código é o do caminho; na criação é o do formulário.
+          code: isEdit ? codeParam! : code,
+          userIds: idsToAdd
+        })
+        // `added` e não o tamanho da lista: repetir a mesma lista não dá
+        // acesso a ninguém, e o ecrã não pode dizer que deu.
+        showToast(
+          'success',
+          result.already_present > 0
+            ? `${result.added} utilizadores adicionados (${result.already_present} já estavam)`
+            : `${result.added} utilizadores adicionados`
+        )
       }
 
       navigate(routsNameMain.promotions.index)
@@ -496,21 +498,21 @@ export function PromotionFormPage() {
               {form.referral_enabled && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-2 animate-in fade-in slide-in-from-top-2">
                   <Field
-                    label="ID do Utilizador Proprietário (Owner)"
+                    label="Utilizador proprietário (Owner)"
+                    htmlFor="referral-owner"
                     required
                     className="md:col-span-2"
                   >
-                    <input
-                      type="text"
-                      value={form.referral_owner_user_id}
-                      onChange={e =>
+                    <EntitySearchSelect
+                      id="referral-owner"
+                      entity={['users', 'drivers']}
+                      value={form.referral_owner_user_id || null}
+                      onChange={ids =>
                         setForm({
                           ...form,
-                          referral_owner_user_id: e.target.value
+                          referral_owner_user_id: ids[0] ?? ''
                         })
                       }
-                      className={`${inputClasses} font-mono text-sm`}
-                      placeholder="Ex: firebase-uid-xyz"
                     />
                   </Field>
 
@@ -725,21 +727,49 @@ export function PromotionFormPage() {
 
               {form.has_specific_users && (
                 <div className="animate-in fade-in slide-in-from-top-2 mt-2">
-                  <Field label="Cole os IDs (separados por vírgula, espaço ou linha)">
-                    <textarea
-                      value={csvText}
-                      onChange={e => setCsvText(e.target.value)}
-                      rows={5}
-                      className={`${inputClasses} font-mono text-sm resize-y min-h-[120px]`}
-                      placeholder="uid1, uid2, uid3..."
+                  <Field label="Utilizadores permitidos" htmlFor="allowed-users">
+                    <EntitySearchSelect
+                      id="allowed-users"
+                      isMulti
+                      entity={['users', 'drivers']}
+                      value={allowedIds}
+                      onChange={ids => setAllowedIds(ids)}
                     />
                   </Field>
-                  {csvText.trim() && (
+                  {allowedIds.length > 0 && (
                     <p className="text-xs text-primary-600 dark:text-primary-400 mt-2 font-medium">
-                      {parseCsvIds(csvText).length} utilizador(es)
-                      identificado(s).
+                      {allowedIds.length} utilizador(es) identificado(s).
                     </p>
                   )}
+
+                  <details className="mt-4">
+                    <summary className="cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Colar lista de IDs
+                    </summary>
+                    <div className="mt-3 flex flex-col gap-2">
+                      <textarea
+                        value={pasteText}
+                        onChange={e => setPasteText(e.target.value)}
+                        rows={4}
+                        aria-label="Colar lista de IDs"
+                        className={`${inputClasses} font-mono text-sm resize-y min-h-[100px]`}
+                        placeholder="uid1, uid2, uid3..."
+                      />
+                      <button
+                        type="button"
+                        disabled={!pasteText.trim()}
+                        onClick={() => {
+                          setAllowedIds(prev => [
+                            ...new Set([...prev, ...parseCsvIds(pasteText)])
+                          ])
+                          setPasteText('')
+                        }}
+                        className="self-start rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                      >
+                        Adicionar à lista
+                      </button>
+                    </div>
+                  </details>
                 </div>
               )}
             </div>
@@ -782,18 +812,23 @@ function Section({
 
 function Field({
   label,
+  htmlFor,
   required,
   className = '',
   children
 }: {
   label: string
+  htmlFor?: string
   required?: boolean
   className?: string
   children: React.ReactNode
 }) {
   return (
     <div className={`flex flex-col gap-2 ${className}`}>
-      <label className="text-sm font-semibold text-gray-900 dark:text-gray-200 ml-1">
+      <label
+        htmlFor={htmlFor}
+        className="text-sm font-semibold text-gray-900 dark:text-gray-200 ml-1"
+      >
         {label}
         {required && <span className="text-red-500 ml-1 font-bold">*</span>}
       </label>

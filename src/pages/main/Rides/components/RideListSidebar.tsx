@@ -1,6 +1,10 @@
 import { InputWithButton } from '@/components/input/InputWithButton'
 import { LoadMore } from '@/components/LoadMore'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
+import {
+  EntitySearchSelect,
+  type PickedEntity
+} from '@/components/selects/EntitySearchSelect'
 import { rideStatusOptions } from '@/data/selectOption'
 import type { RideInterface } from '@/interfaces/IRide'
 import { colorRideStatus } from '@/utils/colorBy'
@@ -19,6 +23,9 @@ interface RideListSidebarProps {
   termForSearch: string
   setTermForSearch: (value: string) => void
   onFilterStatusChange: (status: string) => void
+  /** The person (passenger or driver) the list is filtered by, if any. */
+  person: PickedEntity | null
+  onPersonChange: (person: PickedEntity | null) => void
   /** Total matching the status filter; undefined while it is being counted. */
   totalCount: number | undefined
   /** An id search is active: one result at most, no next page. */
@@ -36,6 +43,8 @@ export function RideListSidebar({
   termForSearch,
   setTermForSearch,
   onFilterStatusChange,
+  person,
+  onPersonChange,
   totalCount,
   searching,
   hasMore,
@@ -62,6 +71,14 @@ export function RideListSidebar({
         label="Filtrar por Status"
         options={rideStatusOptions}
         onOptionChange={e => onFilterStatusChange(e as string)}
+      />
+
+      <EntitySearchSelect
+        id="person-filter"
+        label="Filtrar por pessoa"
+        entity={['users', 'drivers']}
+        value={person?.id ?? null}
+        onChange={(_ids, picked) => onPersonChange(picked[0] ?? null)}
       />
 
       <div className="flex-1 overflow-y-auto flex flex-col gap-3 pr-1">
