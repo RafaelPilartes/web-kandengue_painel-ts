@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Panel } from '@/components/ui/panel'
+import { StatCard } from '@/components/ui/stat-card'
 import { routsNameMain } from '@/constants/routsName'
 import type { WorkTask } from '@/modules/Api/rest/work.dao'
 import { useAdminStore } from '@/stores/userStore'
@@ -29,7 +30,7 @@ const DUE_SOON_DAYS = 7
 
 const dayLabel = (iso: string | null) => {
   if (!iso) return 'Sem prazo'
-  return new Date(iso).toLocaleDateString('pt-PT', {
+  return new Date(iso).toLocaleDateString('pt-AO', {
     day: '2-digit',
     month: 'short'
   })
@@ -111,34 +112,33 @@ export function MyWorkPanel() {
   }, [projects, mine, meId])
 
   return (
-    <Panel className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-dark dark:text-light">
-          O meu trabalho
-        </h2>
+    <Panel
+      title="O meu trabalho"
+      className="gap-5"
+      actions={
         <Link
           to={routsNameMain.work.tasks}
-          className="text-sm text-primary-200 hover:underline"
+          className="text-sm text-primary-300 hover:underline dark:text-primary-100"
         >
           Ver todas as tarefas
         </Link>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <CountTile
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard
           icon={<CheckCircle2 size={18} />}
           label="Tarefas abertas"
           value={totals ? totals.open : '—'}
           to={routsNameMain.work.tasks}
         />
-        <CountTile
+        <StatCard
           icon={<Timer size={18} />}
-          label="Atrasadas"
+          label="Tarefas atrasadas"
           value={totals ? totals.overdue : '—'}
           tone={totals && totals.overdue > 0 ? 'danger' : 'neutral'}
           to={routsNameMain.work.tasks}
         />
-        <CountTile
+        <StatCard
           icon={<FolderKanban size={18} />}
           label="Projectos"
           value={myProjects.length}
@@ -192,45 +192,6 @@ export function MyWorkPanel() {
         </div>
       )}
     </Panel>
-  )
-}
-
-function CountTile({
-  icon,
-  label,
-  value,
-  to,
-  tone = 'neutral'
-}: {
-  icon: React.ReactNode
-  label: string
-  value: number | string
-  to: string
-  tone?: 'neutral' | 'danger'
-}) {
-  return (
-    <Link
-      to={to}
-      className="flex items-center gap-3 rounded-lg border border-gray-200 p-4 transition-colors hover:border-primary-200 dark:border-gray-700"
-    >
-      <span
-        className={
-          tone === 'danger'
-            ? 'text-red-600 dark:text-red-400'
-            : 'text-gray-500 dark:text-gray-400'
-        }
-      >
-        {icon}
-      </span>
-      <span className="min-w-0">
-        <span className="block text-2xl font-semibold leading-none text-dark dark:text-light">
-          {value}
-        </span>
-        <span className="block text-xs text-gray-500 dark:text-gray-400">
-          {label}
-        </span>
-      </span>
-    </Link>
   )
 }
 

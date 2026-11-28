@@ -1,14 +1,5 @@
 // pages/home/Home.tsx
-import { Breadcrumbs } from "../../components/Breadcrumbs";
-import { routsNameMain } from "../../constants/routsName";
-import {
-  Users,
-  Truck,
-  CarFront,
-  CreditCard,
-  Crown,
-  Activity,
-} from "lucide-react";
+import { Users, Truck, CarFront, CreditCard } from "lucide-react";
 import { Bar, Line } from "react-chartjs-2";
 import {
   Chart as ChartJS,
@@ -21,6 +12,7 @@ import {
   ArcElement,
   PointElement,
   LineElement,
+  type ChartOptions,
 } from "chart.js";
 
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
@@ -51,11 +43,14 @@ import {
 import { monthSeries, rideTypeChartData } from "@/utils/dailyCharts";
 import { getRideStatusLabel } from "@/utils/gettersLabels";
 import { Spinner } from "phosphor-react";
-import { formatKwanza } from "@/utils/number";
+import { formatAmount, formatKwanza } from "@/utils/number";
 import { useAccess } from "@/hooks/useAccess";
 import { useAdminStore } from "@/stores/userStore";
 import { Panel } from "@/components/ui/panel";
-import { KpiValue, SummaryStatus } from "@/components/ui/summary-state";
+import { SummaryStatus } from "@/components/ui/summary-state";
+import { StatCard } from "@/components/ui/stat-card";
+import { PageHeader } from "@/components/ui/page-header";
+import { useChartOptions } from "@/hook/useChartTheme";
 import { greeting } from "./Home/greeting";
 import { messageOfTheDay } from "./Home/messages";
 import { MyWorkPanel } from "./Home/MyWorkPanel";
@@ -94,23 +89,12 @@ export function Home() {
   const { can } = useAccess();
   const admin = useAdminStore((s) => s.currentAdminData);
 
-  const itemsBreadcrumbs = [
-    { label: "Painel", to: routsNameMain.home },
-    { label: "Painel Administrativo" },
-  ];
-
   return (
     <div className="w-full h-full flex flex-col gap-6 overflow-x-hidden">
-      <Breadcrumbs items={itemsBreadcrumbs} />
-
-      <Panel className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold text-dark dark:text-light">
-          {greeting(admin?.name, admin?.gender, new Date())}
-        </h1>
-        <p className="text-sm text-gray-600 dark:text-gray-300">
-          {messageOfTheDay(admin?.id)}
-        </p>
-      </Panel>
+      <PageHeader
+        title={greeting(admin?.name, admin?.gender, new Date())}
+        description={messageOfTheDay(admin?.id)}
+      />
 
       <MyWorkPanel />
 
@@ -187,124 +171,73 @@ export function OperationOverview() {
 
   const defaultCenter: [number, number] = [-8.839988, 13.289437]; // Luanda, Angola
 
+  const chartKz = useChartOptions("kz");
+  const chartRides = useChartOptions("rides");
+  const count = (n: number | undefined) =>
+    n === undefined ? "—" : formatAmount(n, { decimals: 0 });
+
   return (
     <div className="w-full flex flex-col gap-6">
-      {/* Estatísticas - Layout Assimétrico */}
-      <div className="w-full grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Corridas - Card Grande (destaque principal) */}
-        <div className="lg:col-span-2 p-8 rounded-xl bg-gradient-to-br from-orange-50 to-orange-100 dark:from-orange-900/20 dark:to-orange-800/20 shadow-lg hover:shadow-xl transition-shadow border-l-4 border-orange-500">
-          <div className="flex items-start justify-between">
-            <div className="flex-1">
-              <div className="flex items-center gap-3 mb-2">
-                <CarFront
-                  size={28}
-                  className="text-orange-600 dark:text-orange-400"
-                />
-                <span className="text-sm font-medium text-orange-800 dark:text-orange-300 uppercase tracking-wide">
-                  Total de Corridas Completas
-                </span>
-              </div>
-              <div className="text-6xl font-bold text-orange-900 dark:text-orange-100 tracking-tight">
-                <KpiValue {...queryState(completedQuery)}>
-                  {completed?.n}
-                </KpiValue>
-              </div>
-              <p className="text-sm text-orange-700 dark:text-orange-400 mt-2">
-                Atividade total do sistema
-              </p>
-            </div>
-            <Activity
-              size={48}
-              className="text-orange-300 dark:text-orange-700 opacity-40"
-            />
-          </div>
-        </div>
-
-        {/* Receita - Card Destaque */}
-        <div className="p-6 rounded-xl bg-gradient-to-br from-amber-50 to-yellow-100 dark:from-amber-900/20 dark:to-yellow-800/20 shadow-lg hover:shadow-xl transition-shadow border-l-4 border-amber-500">
-          <div className="flex items-center gap-2 mb-3">
-            <CreditCard
-              size={20}
-              className="text-amber-600 dark:text-amber-400"
-            />
-            <span className="text-xs font-medium text-amber-800 dark:text-amber-300 uppercase tracking-wide">
-              Receita da empresa (concluídas)
-            </span>
-          </div>
-          <div className="text-3xl font-bold text-amber-900 dark:text-amber-100 tracking-tight">
-            <KpiValue {...queryState(completedQuery)}>
-              {completed ? formatKwanza(completed.revenue) : "—"}
-            </KpiValue>
-          </div>
-          <p className="text-xs text-amber-700 dark:text-amber-400 mt-2">
-            Parte da empresa nas corridas concluídas
-          </p>
-        </div>
-
-        {/* Usuários */}
-        <div className="p-6 rounded-xl bg-white dark:bg-gray-800 shadow-md hover:shadow-lg transition-shadow border-l-4 border-blue-500">
-          <div className="flex items-center gap-2 mb-3">
-            <Users size={20} className="text-blue-600 dark:text-blue-400" />
-            <span className="text-xs font-medium text-gray-700 dark:text-gray-300 uppercase tracking-wide">
-              Usuários
-            </span>
-          </div>
-          <div className="text-4xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">
-            <KpiValue {...queryState(users)}>{users.data ?? "—"}</KpiValue>
-          </div>
-        </div>
-
-        {/* Motoristas */}
-        <div className="lg:col-span-2 p-6 rounded-xl bg-white dark:bg-gray-800 shadow-md hover:shadow-lg transition-shadow border-l-4 border-emerald-500">
-          <div className="flex items-center gap-2 mb-3">
-            <Truck
-              size={20}
-              className="text-emerald-600 dark:text-emerald-400"
-            />
-            <span className="text-xs font-medium text-gray-700 dark:text-gray-300 uppercase tracking-wide">
-              Motoristas
-            </span>
-          </div>
-          <div className="text-4xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">
-            <KpiValue {...queryState(drivers)}>{drivers.data ?? "—"}</KpiValue>
-          </div>
-        </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          label="Corridas concluídas"
+          value={count(completed?.n)}
+          hint="Total desde o início"
+          icon={<CarFront size={20} />}
+          tone="brand"
+          query={queryState(completedQuery)}
+        />
+        <StatCard
+          label="Receita da empresa"
+          value={completed ? formatKwanza(completed.revenue) : "—"}
+          hint="Parte da empresa nas corridas concluídas"
+          icon={<CreditCard size={20} />}
+          query={queryState(completedQuery)}
+        />
+        <StatCard
+          label="Passageiros"
+          value={count(users.data)}
+          icon={<Users size={20} />}
+          query={queryState(users)}
+        />
+        <StatCard
+          label="Motoristas"
+          value={count(drivers.data)}
+          icon={<Truck size={20} />}
+          query={queryState(drivers)}
+        />
       </div>
 
-      {/* Top Motoristas */}
-      <div className="p-6 rounded-xl bg-white dark:bg-gray-800 shadow-md">
-        <h2 className="flex items-center gap-2 font-semibold text-lg text-gray-900 dark:text-gray-100 mb-4">
-          <Crown className="text-yellow-500" /> Top motoristas — últimos 30 dias
-        </h2>
+      <Panel title="Top motoristas" description="Últimos 30 dias, só dias já fechados.">
         {summaries.isError ? (
           <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-4">
             Não foi possível ler os resumos diários.
           </p>
         ) : isLoadingSummaries || isLoadingTopNames ? (
           <div className="flex justify-center py-8">
-            <Spinner size={28} className="text-blue-600 animate-spin" />
+            <Spinner size={28} className="text-primary-200 animate-spin" />
           </div>
         ) : topDrivers.length === 0 ? (
           <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-4">
             Sem dados nos dias fechados deste período.
           </p>
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col gap-2">
             {topDrivers.map((driver, i) => (
               <li
                 key={driver.driver_id}
-                className="flex justify-between items-center p-4 rounded-lg bg-gray-50 dark:bg-gray-700/50 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors border-l-4 border-yellow-500"
+                className="flex items-center justify-between gap-3 rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700"
               >
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center justify-center w-8 h-8 rounded-full bg-yellow-500 text-white font-bold text-sm">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-100 text-sm font-bold text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
                     {i + 1}
-                  </div>
-                  <span className="font-medium text-gray-900 dark:text-gray-100">
+                  </span>
+                  <span className="truncate font-medium text-dark dark:text-light">
                     {driversById.get(driver.driver_id)?.name ??
-                      driver.driver_id}
+                      "Motorista sem nome"}
                   </span>
                 </div>
-                <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                <span className="shrink-0 text-sm text-gray-600 dark:text-gray-300">
                   {driver.completed} corridas ·{" "}
                   {formatKwanza(driver.fare_total)} pagos
                 </span>
@@ -312,7 +245,7 @@ export function OperationOverview() {
             ))}
           </ul>
         )}
-      </div>
+      </Panel>
 
       {/* Gráficos */}
       <div className="flex flex-col gap-3">
@@ -326,52 +259,45 @@ export function OperationOverview() {
           gapWarning={summaryGapWarning(summaryGaps(docs, yearFrom, today))}
         />
         {!summaries.isError && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="p-6 rounded-xl bg-white dark:bg-gray-800 shadow-md">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
-              Corridas por Mês
-            </h3>
-            <Line
-              data={{
-                labels: ridesByMonth.labels,
-                datasets: [
-                  {
-                    label: "Corridas por mês",
-                    data: ridesByMonth.values,
-                    borderColor: "#3B82F6",
-                    backgroundColor: "rgba(59, 130, 246, 0.3)",
-                    tension: 0.4,
-                  },
-                ],
-              }}
-            />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <Panel title="Corridas por mês" description="Corridas concluídas, últimos 12 meses.">
+              <Line
+                options={chartRides as ChartOptions<"line">}
+                data={{
+                  labels: ridesByMonth.labels,
+                  datasets: [
+                    {
+                      label: "Corridas",
+                      data: ridesByMonth.values,
+                      borderColor: "#3B82F6",
+                      backgroundColor: "rgba(59, 130, 246, 0.3)",
+                      tension: 0.4,
+                    },
+                  ],
+                }}
+              />
+            </Panel>
+            <Panel title="Receita da empresa por mês" description="Em kwanzas (Kz), últimos 12 meses.">
+              <Bar
+                options={chartKz as ChartOptions<"bar">}
+                data={{
+                  labels: revenueByMonth.labels,
+                  datasets: [
+                    {
+                      label: "Receita da empresa",
+                      data: revenueByMonth.values,
+                      backgroundColor: "#10B981",
+                    },
+                  ],
+                }}
+              />
+            </Panel>
           </div>
-          <div className="p-6 rounded-xl bg-white dark:bg-gray-800 shadow-md">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
-              Receita da empresa por mês
-            </h3>
-            <Bar
-              data={{
-                labels: revenueByMonth.labels,
-                datasets: [
-                  {
-                    label: "Receita da empresa por mês (Kz)",
-                    data: revenueByMonth.values,
-                    backgroundColor: "#10B981",
-                  },
-                ],
-              }}
-            />
-          </div>
-        </div>
         )}
       </div>
 
       {/* Mapa dos motoristas */}
-      <div className="p-6 rounded-xl bg-white dark:bg-gray-800 shadow-md hover:shadow-lg transition-shadow">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
-          Localização dos Motoristas
-        </h3>
+      <Panel title="Localização dos motoristas" description="Posição dos motoristas nas corridas em curso.">
         <MapContainer
           center={
             driverLocations.length > 0 ? driverLocations[0] : defaultCenter
@@ -386,50 +312,48 @@ export function OperationOverview() {
             </Marker>
           ))}
         </MapContainer>
-      </div>
+      </Panel>
 
-      {/* Corridas em andamento */}
-      <div className="p-6 rounded-xl bg-white dark:bg-gray-800 shadow-md">
-        <h2 className="flex items-center gap-2 font-semibold text-lg text-gray-900 dark:text-gray-100 mb-4">
-          <Activity className="text-emerald-600" /> Corridas em Andamento
-          {activeCount !== undefined && (
-            <span className="text-sm font-normal text-gray-500 dark:text-gray-400">
-              ({activeCount})
-            </span>
-          )}
-        </h2>
+      {/* Corridas em curso */}
+      <Panel
+        title={
+          activeCount !== undefined
+            ? `Corridas em curso (${activeCount})`
+            : "Corridas em curso"
+        }
+      >
         {isLoadingActive ? (
           <div className="flex justify-center py-8">
-            <Spinner size={28} className="text-emerald-600 animate-spin" />
+            <Spinner size={28} className="text-primary-200 animate-spin" />
           </div>
         ) : activeRides.length === 0 ? (
           <div className="text-center py-8">
             <p className="text-sm text-gray-500 dark:text-gray-400">
-              Nenhuma corrida em andamento no momento.
+              Nenhuma corrida em curso neste momento.
             </p>
           </div>
         ) : (
           <>
             {activeCount !== undefined && activeCount > activeRides.length && (
-              <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
+              <p className="text-xs text-gray-500 dark:text-gray-400">
                 A mostrar {activeRides.length} de {activeCount} corridas.
               </p>
             )}
-            <ul className="flex flex-col gap-3">
+            <ul className="flex flex-col gap-2">
               {activeRides.map((r) => (
                 <li
                   key={r.id}
-                  className="flex justify-between items-center p-4 rounded-lg bg-gray-50 dark:bg-gray-700/50 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors border-l-4 border-emerald-500"
+                  className="flex items-center justify-between gap-3 rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700"
                 >
-                  <div>
-                    <p className="font-medium text-gray-900 dark:text-gray-100">
-                      Cliente: {r.user.name}
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-dark dark:text-light">
+                      Passageiro: {r.user.name}
                     </p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
-                      Motorista: {r.driver?.name || "N/A"}
+                    <p className="truncate text-xs text-gray-500 dark:text-gray-400">
+                      Motorista: {r.driver?.name || "Sem motorista"}
                     </p>
                   </div>
-                  <span className="text-sm font-medium text-emerald-600 dark:text-emerald-400 capitalize">
+                  <span className="shrink-0 text-sm font-medium text-emerald-700 dark:text-emerald-400">
                     {getRideStatusLabel(r.status)}
                   </span>
                 </li>
@@ -437,16 +361,13 @@ export function OperationOverview() {
             </ul>
           </>
         )}
-      </div>
+      </Panel>
 
-      {/* Distribuição de Tipos de Corrida */}
+      {/* Distribuição de tipos de corrida */}
       {!summaries.isError && (
-        <div className="p-6 rounded-xl bg-white dark:bg-gray-800 shadow-md">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
-            Distribuição de Tipos de Corrida
-          </h3>
-          <Bar data={ridesByType} />
-        </div>
+        <Panel title="Corridas por tipo de serviço" description="Corridas concluídas, últimos 12 meses.">
+          <Bar data={ridesByType} options={chartRides as ChartOptions<"bar">} />
+        </Panel>
       )}
     </div>
   );

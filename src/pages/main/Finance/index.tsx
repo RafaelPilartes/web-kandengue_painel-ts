@@ -11,6 +11,7 @@ import { ListFooter } from '@/components/ListFooter'
 import { AppModal } from '@/components/modal/AppModal'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
+import { StatCard } from '@/components/ui/stat-card'
 import { PageHeader } from '@/components/ui/page-header'
 import { Panel } from '@/components/ui/panel'
 import { Segmented } from '@/components/ui/segmented'
@@ -64,12 +65,11 @@ export function FinancePage() {
   return (
     <div className="w-full flex flex-col gap-6">
       <PageHeader
-        title="Centro Financeiro"
+        title="Relatórios financeiros"
         description="Totais do intervalo a partir dos resumos diários, e o extracto de corridas e carregamentos."
         breadcrumbs={[
-          { label: 'Início', to: '/' },
-          { label: 'Relatórios' },
-          { label: 'Financeiro e Contabilidade' }
+          { label: 'Financeiro' },
+          { label: 'Relatórios financeiros' }
         ]}
       />
 
@@ -214,9 +214,13 @@ function Cards({
   }
   if (query.error) {
     return (
-      <p role="alert" className="text-sm text-primary-300 dark:text-primary-100">
-        Não foi possível ler os totais. Tente outra vez.
-      </p>
+      <EmptyState
+        variant="error"
+        compact
+        title="Não foi possível ler os totais"
+        description="Os valores não estão disponíveis. Tente outra vez."
+        onRetry={query.refetch}
+      />
     )
   }
   const { cards } = query
@@ -242,6 +246,7 @@ function Cards({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard
           label="Total pago pelos clientes"
+          tone="brand"
           value={formatKwanza(cards.paid)}
           hint={
             cards.gross !== null
@@ -275,26 +280,6 @@ function Cards({
             ? updatedAtLabel(query.computedAt)
             : 'Ainda não há resumos calculados para este intervalo.'}
       </p>
-    </div>
-  )
-}
-
-function StatCard({
-  label,
-  value,
-  hint
-}: {
-  label: string
-  value: string
-  hint?: string
-}) {
-  return (
-    <div className="flex flex-col gap-1 rounded-md border border-gray-200 p-4 dark:border-gray-700">
-      <h3 className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
-        {label}
-      </h3>
-      <p className="text-2xl font-bold tabular-nums text-dark dark:text-light">{value}</p>
-      {hint && <p className="text-xs text-gray-500 dark:text-gray-400">{hint}</p>}
     </div>
   )
 }

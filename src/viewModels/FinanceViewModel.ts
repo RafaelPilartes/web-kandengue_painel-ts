@@ -176,6 +176,9 @@ export function useFinanceCards({
       ? personRides.isLoading || topupsLoading
       : summaries.isLoading,
     error: person ? personRides.error : summaries.error,
+    /** Reads the failed source again (the "Tentar de novo" button). */
+    refetch: () =>
+      void (person ? personRides.refetch() : summaries.refetch()),
     /** The summaries say when they were computed; a person's totals are live. */
     computedAt: person ? null : latestComputedAt(summaries.docs),
     /** Days of the range whose summary is missing or stale (null: none, or n/a). */
