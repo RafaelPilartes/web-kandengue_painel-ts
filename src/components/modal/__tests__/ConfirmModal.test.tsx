@@ -259,4 +259,46 @@ describe('ConfirmModal', () => {
     await flush()
     expect((screen.getByLabelText('Motivo dois') as HTMLTextAreaElement).value).toBe('')
   })
+
+  describe('reason presets', () => {
+    const presets = ['Foto desfocada', 'Documento fora da validade']
+    const reason = { label: 'Motivo da recusa', minLength: 5, presets }
+
+    it('a chip fills the empty textarea, which stays editable', async () => {
+      setup({ title: 'Recusar?', confirmLabel: 'Recusar', reason })
+      const textarea = screen.getByLabelText('Motivo da recusa') as HTMLTextAreaElement
+      fireEvent.click(screen.getByText('Foto desfocada'))
+      expect(textarea.value).toBe('Foto desfocada')
+      fireEvent.change(textarea, { target: { value: 'Foto desfocada, a matrícula não se lê' } })
+      fireEvent.click(screen.getByText('Recusar', { selector: 'button' }))
+      await flush()
+      expect(lastResult).toEqual({ reason: 'Foto desfocada, a matrícula não se lê' })
+    })
+
+    it('another chip replaces a preset but is appended to the admin\'s own text', () => {
+      setup({ title: 'Recusar?', confirmLabel: 'Recusar', reason })
+      const textarea = screen.getByLabelText('Motivo da recusa') as HTMLTextAreaElement
+      fireEvent.click(screen.getByText('Foto desfocada'))
+      fireEvent.click(screen.getByText('Documento fora da validade'))
+      expect(textarea.value).toBe('Documento fora da validade')
+      fireEvent.change(textarea, { target: { value: 'Verificar de novo' } })
+      fireEvent.click(screen.getByText('Foto desfocada'))
+      expect(textarea.value).toBe('Verificar de novo. Foto desfocada')
+    })
+
+    it('the minimum length still applies when the chip is shorter', () => {
+      setup({
+        title: 'Recusar?',
+        confirmLabel: 'Recusar',
+        reason: { label: 'Motivo da recusa', minLength: 20, presets: ['Curto'] }
+      })
+      fireEvent.click(screen.getByText('Curto'))
+      expect((screen.getByText('Recusar', { selector: 'button' }) as HTMLButtonElement).disabled).toBe(true)
+    })
+
+    it('renders no chips without presets', () => {
+      setup({ title: 'Recusar?', confirmLabel: 'Recusar', reason: { label: 'Motivo da recusa' } })
+      expect(screen.queryByRole('group', { name: 'Motivos frequentes' })).toBeNull()
+    })
+  })
 })

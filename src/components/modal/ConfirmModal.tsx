@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { AppModal } from '@/components/modal/AppModal'
 import { Button } from '@/components/ui/button'
 import { TextAreaField } from '@/components/ui/field'
+import { cn } from '@/lib/tailwind-merge'
 
 export interface ConfirmReasonOptions {
   /** "Motivo da recusa" */
@@ -17,6 +18,12 @@ export interface ConfirmReasonOptions {
   defaultValue?: string
   /** Hard limit on the text, e.g. the API's 300 characters. */
   maxLength?: number
+  /**
+   * Frequent reasons, shown as chips above the textarea. A click fills the
+   * textarea (or appends to what the admin already wrote); it stays editable
+   * and `minLength` still applies.
+   */
+  presets?: readonly string[]
 }
 
 export interface ConfirmOptions {
@@ -78,6 +85,17 @@ export function ConfirmModal({
   // Only show the error once the admin has typed something, so the hint
   // stays calm on first open.
   const showReasonError = reasonTooShort && text.length > 0
+
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const presets = reason?.presets
+  const pickPreset = (preset: string) => {
+    // Empty, or still just another preset: replace. Otherwise the admin has
+    // written something of their own, so the preset is added after it.
+    const replace = !trimmed || !!presets?.includes(trimmed)
+    const next = replace ? preset : `${trimmed}. ${preset}`
+    setText(reason?.maxLength ? next.slice(0, reason.maxLength) : next)
+    textareaRef.current?.focus()
+  }
 
   const openedAt = useRef(performance.now())
   const cancel = () => onResolve(false)
@@ -160,8 +178,33 @@ export function ConfirmModal({
       {(reason || children) && (
         <div className="flex flex-col gap-4">
           {children}
+          {reason && presets && presets.length > 0 && (
+            <div
+              role="group"
+              aria-label="Motivos frequentes"
+              className="flex flex-wrap gap-2"
+            >
+              {presets.map(preset => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => pickPreset(preset)}
+                  aria-pressed={trimmed === preset}
+                  className={cn(
+                    'rounded-full border px-3 py-1 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-200',
+                    trimmed === preset
+                      ? 'border-primary-200 bg-primary-50 text-primary-300 dark:bg-primary-900/40 dark:text-primary-100'
+                      : 'border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700'
+                  )}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+          )}
           {reason && (
             <TextAreaField
+              ref={textareaRef}
               label={reason.label}
               placeholder={reason.placeholder}
               value={text}
