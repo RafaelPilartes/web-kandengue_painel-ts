@@ -40,11 +40,6 @@ export function fareDistance(
   return closedFareV2(ride)?.distance ?? null
 }
 
-/** Esta corrida está marcada para revisão de tarifa? */
-export function needsFareReview(ride: Pick<RideEntity, 'fare'>): boolean {
-  return fareDistance(ride)?.review_required === true
-}
-
 /**
  * Quanto é que a distância cobrada se desviou da cotada, com sinal: positivo
  * quando se cobrou mais do que o estimado, negativo quando menos.
@@ -236,24 +231,6 @@ export function failedReservation(
     hasReviewFlag(ride, 'promotion_reservation_failed') ||
     promotionReservationMissing(ride)
   )
-}
-
-/**
- * Esta corrida foi marcada pelo servidor, por qualquer motivo?
- *
- * ⚠️ **Qualquer marca conta, e nunca se enumeram.** Das cinco marcas que a lib
- * tem, a fila lia **uma** (`promotion_reservation_failed`) — e as outras quatro
- * (`driver_ended_early`, `force_completed`, `completed_location_mismatch`,
- * `fare_estimated_fallback`) eram escritas pelo servidor e **não chegavam a
- * ecrã nenhum**. Uma corrida forçada a concluída por um admin ficava invisível.
- *
- * A pergunta aqui é "o servidor marcou isto?", não "qual das marcas é" — e é
- * por isso que é um teste de lista vazia e não uma lista de valores.
- */
-export function hasAnyReviewFlag(
-  ride: Pick<RideEntity, 'review_flags'>
-): boolean {
-  return (ride.review_flags ?? []).length > 0
 }
 
 /**

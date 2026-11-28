@@ -125,12 +125,6 @@ export const LIST_EXCEPTIONS: ListException[] = [
   // ── pending decisions and deploy-order fallbacks ──
   {
     rule: 'L4',
-    file: 'pages/main/Rides/FareReview/index.tsx',
-    match: 'rides.filter',
-    reason: "fare review tab counts filter the loaded pages: pending Rafael's P3 decision"
-  },
-  {
-    rule: 'L4',
     file: 'pages/main/Work/fallback.ts',
     match: 'total: tasks.length',
     reason: 'TEMPORARY deploy-order fallback while the API count endpoints answer 404: remove after the API with N15 is live'

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Spinner } from 'phosphor-react'
 import swal from 'sweetalert'
 import { CheckCircle2, Info, TicketPercent } from 'lucide-react'
@@ -7,13 +7,17 @@ import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { BadgeSimple } from '@/components/badge/BadgeSimple'
 import { FareReviewMap } from './FareReviewMap'
 
-import { useRidesActions, useRidesList } from '@/viewModels/RideViewModel'
-import { LoadMore } from '@/components/LoadMore'
+import {
+  useRidesActions,
+  useRidesCount,
+  useRidesList
+} from '@/viewModels/RideViewModel'
+import { ListFooter } from '@/components/ListFooter'
+import { KpiValue } from '@/components/ui/summary-state'
 import type { RideEntity } from '@/core/entities/Ride'
 import {
   compareQuotedToCharged,
   failedReservation,
-  hasAnyReviewFlag,
   forcedCloseReason,
   reviewFlagExplanation,
   reviewFlagLabel,
@@ -54,6 +58,18 @@ import { RIDE_TYPE_LABELS, VEHICLE_TYPE_LABELS } from '@rafaelpilartes/kandengue
  */
 type ReviewReasonFilter = 'all' | 'distance' | 'reservation' | 'flags'
 
+/**
+ * The value each filter looks for in `fare_review_reasons`. The server writes
+ * the array on every completed ride that needs review, and `'any'` is always in
+ * it, so "all" is one `array-contains` like the others.
+ */
+const REASON_VALUES: Record<ReviewReasonFilter, string> = {
+  all: 'any',
+  distance: 'distance',
+  reservation: 'reservation',
+  flags: 'flags'
+}
+
 const REASON_FILTERS: Array<{ key: ReviewReasonFilter; label: string }> = [
   { key: 'all', label: 'Todos os motivos' },
   { key: 'distance', label: 'Desvio de distância' },
@@ -72,56 +88,52 @@ export function FareReviewPage() {
   const [reason, setReason] = useState<ReviewReasonFilter>('all')
 
   /*
-   * One cursor list of completed rides, newest completion first, and the
-   * review flags sifted in memory over the LOADED pages.
+   * The queue is a server query: completed rides, optionally only the ones not
+   * yet reviewed, whose `fare_review_reasons` holds the chosen reason, newest
+   * completion first. The server writes `fare_review_reasons` and
+   * `fare_review_pending` on the ride when it closes it (and clears the
+   * pending flag on review), so no page has to be sifted in memory and the
+   * counts on the buttons are real totals.
    *
-   * Neither `fare.distance.review_required` nor `review_flags` is indexed, so
-   * they cannot be a `where`: the query is `status == 'completed'` ordered by
-   * `completed_at desc` (index (status, completed_at desc) exists). The flags
-   * are filtered over what is loaded — most completed rides carry none, so
-   * the admin may have to load more pages to reach older flagged rides, and
-   * the screen says so (see the caption under the list). This replaces the
-   * old 500-ride read, whose silent cut-off hid flagged rides past the 500th.
+   * Both fields are absent from the lib's `RideEntity` type, hence the cast.
    */
   const { markFareReviewed } = useRidesActions()
+  const queueFilters = (
+    onlyPending
+      ? { status: 'completed', fare_review_pending: true }
+      : { status: 'completed' }
+  ) as Partial<RideEntity>
   const list = useRidesList({
-    filters: { status: 'completed' } as Partial<RideEntity>,
+    filters: queueFilters,
+    contains: { field: 'fare_review_reasons', value: REASON_VALUES[reason] },
     orderBy: 'completed_at'
   })
-  const rides = list.items
+  const flagged = list.items
   const isLoadingRides = list.isLoading
 
-  const flagged = useMemo(() => {
-    const withReview = rides.filter(ride => {
-      const byDistance = fareDistance(ride)?.review_required === true
-      const byReservation = failedReservation(ride)
-      /*
-       * ⚠️ **Qualquer marca conta.** A fila lia o `review_required` e **uma**
-       * das cinco marcas da lib; as outras quatro eram escritas pelo servidor
-       * e não chegavam a ecrã nenhum — uma corrida forçada a concluída por um
-       * admin ficava invisível. Aqui a pergunta é "o servidor marcou isto?".
-       */
-      const byFlags = hasAnyReviewFlag(ride)
+  const allCount = useRidesCount(queueFilters, undefined, true, {
+    field: 'fare_review_reasons',
+    value: REASON_VALUES.all
+  })
+  const distanceCount = useRidesCount(queueFilters, undefined, true, {
+    field: 'fare_review_reasons',
+    value: REASON_VALUES.distance
+  })
+  const reservationCount = useRidesCount(queueFilters, undefined, true, {
+    field: 'fare_review_reasons',
+    value: REASON_VALUES.reservation
+  })
+  const flagsCount = useRidesCount(queueFilters, undefined, true, {
+    field: 'fare_review_reasons',
+    value: REASON_VALUES.flags
+  })
+  const counts = {
+    all: allCount,
+    distance: distanceCount,
+    reservation: reservationCount,
+    flags: flagsCount
+  }
 
-      if (reason === 'distance') return byDistance
-      if (reason === 'reservation') return byReservation
-      if (reason === 'flags') return byFlags
-      return byDistance || byReservation || byFlags
-    })
-
-    const visible = onlyPending
-      ? withReview.filter(ride => !ride.fare_reviewed_by)
-      : withReview
-
-    // As mais recentes primeiro: ao contrário da fila de viaturas, aqui o que
-    // interessa é o que acabou de acontecer.
-    return visible.sort(
-      (a, b) =>
-        (b.completed_at?.getTime() ?? 0) - (a.completed_at?.getTime() ?? 0)
-    )
-  }, [rides, onlyPending, reason])
-
-  /** Quantas há de cada motivo, para os botões do filtro não mentirem. */
   /*
    * With lib 3.0.0 installed, `RideReviewFlag` carries all five values and the
    * comparison is typed again — the `as string` casts that stood here while
@@ -179,28 +191,6 @@ export function FareReviewPage() {
       alive = false
     }
   }, [flagged, closeReasons])
-
-  const counts = useMemo(() => {
-    const pending = (ride: RideEntity) =>
-      !onlyPending || !ride.fare_reviewed_by
-
-    const distance = rides.filter(
-      r => pending(r) && fareDistance(r)?.review_required === true
-    ).length
-    const reservation = rides.filter(
-      r => pending(r) && failedReservation(r)
-    ).length
-    const flags = rides.filter(r => pending(r) && hasAnyReviewFlag(r)).length
-    const all = rides.filter(
-      r =>
-        pending(r) &&
-        (fareDistance(r)?.review_required === true ||
-          failedReservation(r) ||
-          hasAnyReviewFlag(r))
-    ).length
-
-    return { all, distance, reservation, flags }
-  }, [rides, onlyPending])
 
   const itemsBreadcrumbs = [
     { label: 'Início', to: '/' },
@@ -295,7 +285,13 @@ export function FareReviewPage() {
                 <span
                   className={`ml-2 text-xs ${active ? 'text-white/80' : 'text-gray-400'}`}
                 >
-                  {counts[f.key === 'all' ? 'all' : f.key]}
+                  <KpiValue
+                    isLoading={counts[f.key].isLoading}
+                    isError={counts[f.key].isError}
+                    onRetry={() => void counts[f.key].refetch()}
+                  >
+                    {counts[f.key].data}
+                  </KpiValue>
                 </span>
               </button>
             )
@@ -311,6 +307,10 @@ export function FareReviewPage() {
           />
           Mostrar só as que ainda não foram revistas
         </label>
+        <p className="text-xs text-gray-500 dark:text-gray-400">
+          Mostra as corridas concluídas que pedem revisão. A lista vem do
+          servidor.
+        </p>
       </div>
 
       {isLoadingRides ? (
@@ -546,17 +546,13 @@ export function FareReviewPage() {
       )}
 
       {!isLoadingRides && (
-        <div className="w-full flex flex-col items-center gap-1">
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Filtra as corridas carregadas — carregue mais para procurar mais
-            atrás.
-          </p>
-          <LoadMore
-            hasMore={!!list.hasNextPage}
-            loading={list.isFetchingNextPage}
-            onClick={() => list.fetchNextPage()}
-          />
-        </div>
+        <ListFooter
+          count={counts[reason].data}
+          searching={false}
+          hasMore={!!list.hasNextPage}
+          loadingMore={list.isFetchingNextPage}
+          onLoadMore={() => list.fetchNextPage()}
+        />
       )}
     </div>
   )
