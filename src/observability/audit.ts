@@ -5,6 +5,7 @@
 // `withAudit` é um decorador que os próprios usecases chamam para se
 // registarem. Convertê-lo poria a camada a depender de si mesma.
 import { FirebaseAuditLogDAO } from '@/modules/Api/firebase/auditLog.dao'
+import ApiDAO from '@/modules/Api/rest/Api.dao'
 import type {
   AuditLogInterface,
   AuditLogInput,
@@ -13,7 +14,14 @@ import type {
 import type { AdminInterface } from '@/interfaces/IAdmin'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
 
+// Reads (Registos, the per-target history) still go straight to Firestore;
+// writes go through the API, which sets the actor, time and IP itself.
 const auditLogDAO = new FirebaseAuditLogDAO()
+
+const AUDIT_EVENTS_URL = '/api/v1/admin/audit-events'
+// Same number as the API schema: a bigger snapshot would turn the whole event
+// into a 400, so it is replaced by a marker instead.
+const SNAPSHOT_MAX_BYTES = 32 * 1024
 
 function getSessionId(): string {
   let sessionId = sessionStorage.getItem('audit_session_id')
@@ -42,6 +50,14 @@ function stripSensitiveFields(data: any): any {
     return stripped
   }
   return data
+}
+
+// Dates -> ISO strings, class instances -> plain objects, undefined dropped.
+function toSnapshot(data: unknown): Record<string, unknown> | undefined {
+  if (data === null || data === undefined) return undefined
+  const plain = JSON.parse(JSON.stringify(stripSensitiveFields(data)))
+  const bytes = JSON.stringify(plain).length
+  return bytes <= SNAPSHOT_MAX_BYTES ? plain : { _omitted: 'too_large', bytes }
 }
 
 async function getSessionLocation(): Promise<AuditLocation | undefined> {
@@ -92,25 +108,6 @@ async function getSessionLocation(): Promise<AuditLocation | undefined> {
   })
 }
 
-function getIpAddress(): string {
-  // IP is best-effort on client-side; returns placeholder
-  return sessionStorage.getItem('audit_ip') || 'client'
-}
-
-async function fetchAndCacheIp(): Promise<void> {
-  try {
-    const res = await fetch('https://api.ipify.org?format=json', {
-      signal: AbortSignal.timeout(3000)
-    })
-    if (res.ok) {
-      const data = await res.json()
-      sessionStorage.setItem('audit_ip', data.ip)
-    }
-  } catch {
-    // best-effort
-  }
-}
-
 export class AuditService {
   private admin: AdminInterface | null = null
 
@@ -119,7 +116,7 @@ export class AuditService {
   }
 
   async initialize() {
-    await Promise.all([fetchAndCacheIp(), getSessionLocation()])
+    await getSessionLocation()
   }
 
   async log(input: AuditLogInput): Promise<void> {
@@ -131,45 +128,42 @@ export class AuditService {
     try {
       const location = await getSessionLocation()
 
-      const logEntry: Omit<AuditLogInterface, 'id'> = {
-        admin_id: this.admin.id || '',
-        admin_name: this.admin.name || '',
-        admin_email: this.admin.email || '',
-        admin_role: this.admin.role,
-
+      // The actor, the time, the IP and the user agent are NOT sent: the API
+      // takes them from the verified token and the request.
+      await ApiDAO.post(AUDIT_EVENTS_URL, {
         action: input.action,
         module: input.module,
         description: input.description,
-        severity: input.severity || 'info',
-
+        severity: input.severity,
         target_id: input.target_id,
         target_type: input.target_type,
         target_label: input.target_label,
-
-        previous_data: stripSensitiveFields(input.previous_data),
-        new_data: stripSensitiveFields(input.new_data),
+        previous_data: toSnapshot(input.previous_data),
+        new_data: toSnapshot(input.new_data),
         changed_fields: input.changed_fields,
-
-        ip_address: getIpAddress(),
-        user_agent: navigator.userAgent,
-        session_id: getSessionId(),
-        location,
-
         success: input.success ?? true,
         error_message: input.error_message,
-
-        created_at: new Date()
-      }
-
-      await auditLogDAO.create(logEntry)
+        session_id: getSessionId(),
+        location
+      })
     } catch (err) {
-      console.error('[AuditService] Failed to write audit log:', err)
+      // Never blocks the admin's action, but it is visible.
+      console.error('[AuditService] Failed to record audit event', err)
     }
   }
 
   async logLogin(success: boolean, email: string, errorMessage?: string) {
-    // For login, admin might not be set yet
-    const partial: AuditLogInput = {
+    // Without an admin session there is no token for the API to trust, so a
+    // failed login cannot be recorded from the browser.
+    if (!this.admin) {
+      console.warn(
+        '[AuditService] Login attempt not recorded (no admin session):',
+        email
+      )
+      return
+    }
+
+    await this.log({
       action: 'login',
       module: 'auth',
       description: success
@@ -180,44 +174,7 @@ export class AuditService {
       target_label: email,
       success,
       error_message: errorMessage
-    }
-
-    // If admin is not set (login attempt), create a minimal entry
-    if (!this.admin) {
-      try {
-        const location = await getSessionLocation()
-        const logEntry: Omit<AuditLogInterface, 'id'> = {
-          admin_id: 'unknown',
-          admin_name: email,
-          admin_email: email,
-          admin_role: 'general_management', // placeholder
-
-          action: partial.action,
-          module: partial.module,
-          description: partial.description,
-          severity: partial.severity || 'info',
-
-          target_type: partial.target_type,
-          target_label: partial.target_label,
-
-          ip_address: getIpAddress(),
-          user_agent: navigator.userAgent,
-          session_id: getSessionId(),
-          location,
-
-          success: partial.success ?? false,
-          error_message: partial.error_message,
-
-          created_at: new Date()
-        }
-        await auditLogDAO.create(logEntry)
-      } catch (err) {
-        console.error('[AuditService] Failed to log login attempt:', err)
-      }
-      return
-    }
-
-    await this.log(partial)
+    })
   }
 
   async logLogout() {
@@ -280,10 +237,11 @@ export async function withAudit<T>(
 ): Promise<T> {
   try {
     const result = await fn()
-    await auditService.log({ ...input, success: true })
+    // Not awaited: `log` never rejects, and the screen must not wait for it.
+    void auditService.log({ ...input, success: true })
     return result
   } catch (error: any) {
-    await auditService.log({
+    void auditService.log({
       ...input,
       success: false,
       severity: 'critical',
