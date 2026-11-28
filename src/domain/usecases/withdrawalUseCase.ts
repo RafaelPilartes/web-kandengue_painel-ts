@@ -11,8 +11,6 @@ import type {
 } from '@/core/interfaces/IBaseRepository'
 import type { WithdrawalStatus } from '@rafaelpilartes/kandengue-shared/types'
 
-// Default do DAO antigo — preservado aqui para o motor novo (que usa 50).
-const LEGACY_PAGE_SIZE = 50
 
 /**
  * Híbrido: lê do Firestore via `withdrawalRepository` (`ReadOnlyDAO`),
@@ -25,22 +23,6 @@ export class WithdrawalUseCase extends BaseUseCase {
 
   private get repository() {
     return ApiRepository.withdrawals
-  }
-
-  executeGetAll(
-    limit?: number,
-    offset?: number,
-    filters?: { status?: WithdrawalStatus; user_id?: string }
-  ): Promise<ListResponseType<WithdrawalRequestEntity[]>> {
-    return this.run('getAll', async () => {
-      const base = { filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
-      return this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_PAGE_SIZE,
-        after
-      })
-    })
   }
 
   /** One cursor page, straight from the repository (no offset shim). */

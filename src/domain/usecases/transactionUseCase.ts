@@ -8,31 +8,12 @@ import type {
   QueryOptions
 } from '@/core/interfaces/IBaseRepository'
 
-// Defaults do DAO antigo — preservados aqui para o motor novo (que usa 50).
-const LEGACY_PAGE_SIZE = 500
 
 export class TransactionUseCase extends BaseUseCase {
   protected readonly context = 'TransactionUseCase'
 
   private get repository() {
     return ApiRepository.transactions
-  }
-
-  executeGetAll(
-    limit?: number,
-    offset?: number,
-    searchTerm?: string,
-    filters?: Partial<TransactionEntity>
-  ): Promise<ListResponseType<TransactionEntity[]>> {
-    return this.run('getAll', async () => {
-      const base = { searchTerm, filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
-      return this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_PAGE_SIZE,
-        after
-      })
-    })
   }
 
   /** One cursor page, straight from the repository (no offset shim). */

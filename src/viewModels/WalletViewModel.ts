@@ -4,11 +4,8 @@ import { useCursorList } from '@/hooks/useCursorList'
 import { SEARCH_MIN_LENGTH } from '@rafaelpilartes/kandengue-shared/functions'
 import { walletUseCase } from '@/domain/usecases/walletUseCase'
 import { WalletEntity } from '@/core/entities/Wallet'
-import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
-import { useMemo } from 'react'
-import { toWalletExportRows } from '@/utils/exportRows'
 
 /**
  * Mutations, fetchers and helpers of wallets — no list query, so a caller
@@ -97,50 +94,6 @@ export function useWalletsActions() {
     createWallet,
     setWalletStatus,
     fetchWalletById
-  }
-}
-
-export function useWalletsViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
-  filters?: Partial<WalletEntity>
-) {
-  const actions = useWalletsActions()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de Carteiras */
-  const {
-    data: walletsResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<WalletEntity[]>>({
-    queryKey: [
-      firebaseCollections.wallets.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () => walletUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 1000 * 60 // cache 1min
-  })
-
-  const dataToExport = useMemo(
-    () => toWalletExportRows(walletsResponse?.data ?? []),
-    [walletsResponse?.data]
-  )
-
-  return {
-    ...actions,
-    wallets: walletsResponse?.data ?? [],
-    pagination: walletsResponse?.pagination,
-    isLoadingWallets: loading,
-    error,
-    refresh: refetch,
-    dataToExport
   }
 }
 

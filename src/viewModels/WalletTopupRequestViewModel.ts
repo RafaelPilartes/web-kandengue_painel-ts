@@ -4,12 +4,9 @@ import { useCursorList } from '@/hooks/useCursorList'
 import { SEARCH_MIN_LENGTH } from '@rafaelpilartes/kandengue-shared/functions'
 import { walletTopupRequestUseCase } from '@/domain/usecases/walletTopupRequestUseCase'
 import { WalletTopupRequestEntity } from '@/core/entities/WalletTopupRequest'
-import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
-import { useMemo } from 'react'
 import { withAudit } from '@/observability/audit'
-import { toWalletTopupRequestExportRows } from '@/utils/exportRows'
 
 /**
  * Mutations, fetchers and helpers of wallettopuprequests — no list query, so a caller
@@ -172,51 +169,6 @@ export function useWalletTopupRequestsActions() {
     fetchWalletTopupRequestById,
     approveTopup,
     rejectTopup
-  }
-}
-
-export function useWalletTopupRequestsViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
-  filters?: Partial<WalletTopupRequestEntity>
-) {
-  const actions = useWalletTopupRequestsActions()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de Carteiras */
-  const {
-    data: walletTopupRequestsResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<WalletTopupRequestEntity[]>>({
-    queryKey: [
-      firebaseCollections.requests.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () =>
-      walletTopupRequestUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 1000 * 60 // cache 1min
-  })
-
-  const dataToExport = useMemo(
-    () => toWalletTopupRequestExportRows(walletTopupRequestsResponse?.data ?? []),
-    [walletTopupRequestsResponse?.data]
-  )
-
-  return {
-    ...actions,
-    walletTopupRequests: walletTopupRequestsResponse?.data ?? [],
-    pagination: walletTopupRequestsResponse?.pagination,
-    isLoadingWalletTopupRequests: loading,
-    error,
-    refresh: refetch,
-    dataToExport
   }
 }
 

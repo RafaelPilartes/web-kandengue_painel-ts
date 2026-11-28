@@ -3,7 +3,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useCursorList } from '@/hooks/useCursorList'
 import { transactionUseCase } from '@/domain/usecases/transactionUseCase'
 import { TransactionEntity } from '@/core/entities/Transaction'
-import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
 import { withAudit } from '@/observability/audit'
@@ -130,45 +129,6 @@ export function useTransactionsActions() {
     updateTransaction,
     deleteTransaction,
     fetchTransactionById
-  }
-}
-
-export function useTransactionsViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
-  filters?: Partial<TransactionEntity>
-) {
-  const actions = useTransactionsActions()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de transações */
-  const {
-    data: transactionsResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<TransactionEntity[]>>({
-    queryKey: [
-      firebaseCollections.transactions.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () =>
-      transactionUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 1000 * 60 // cache 1min
-  })
-
-  return {
-    ...actions,
-    transactions: transactionsResponse?.data ?? [],
-    pagination: transactionsResponse?.pagination,
-    loading,
-    error,
-    refresh: refetch
   }
 }
 
