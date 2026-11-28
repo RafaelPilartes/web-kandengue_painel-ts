@@ -5,7 +5,6 @@ import {
   useParams
   // useNavigate
 } from 'react-router-dom'
-import { Spinner, Star } from 'phosphor-react'
 
 // Components do teu projeto (ajusta imports conforme necessário)
 import { Avatar } from '@/components/ui/avatar'
@@ -13,6 +12,13 @@ import { AppModal } from '@/components/modal/AppModal'
 import { Button } from '@/components/ui/button'
 import { TextAreaField, TextField } from '@/components/ui/field'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { DetailPage } from '@/components/ui/detail-page'
+import { StatCard } from '@/components/ui/stat-card'
+import { StatusBadge } from '@/components/ui/status-badge'
+import { Section } from '@/components/ui/panel'
+import { CopyField } from '@/components/CopyField'
+import { useConfirm } from '@/hooks/useConfirm'
+import { routsNameMain } from '@/constants/routsName'
 import {
   Car,
   Check,
@@ -21,8 +27,6 @@ import {
   Download,
   FileText,
   Hash,
-  Mail,
-  Phone,
   Wallet,
   Wallet2,
   XIcon
@@ -66,7 +70,6 @@ import {
 import { ListFooter } from '@/components/ListFooter'
 import { formatDateTimeFromFirestore } from '@/utils/date'
 import { formatMoney, formatKwanza } from '@/utils/number'
-import { Card } from '@/components/ui/card'
 import {
   useTransactionsCount,
   useTransactionsList
@@ -111,6 +114,10 @@ export function DriverViewPage() {
   // const navigate = useNavigate()
 
   const [isLoading, setIsLoading] = useState(true)
+  // The read failed (different from "no such driver"); `reloadKey` retries it.
+  const [loadError, setLoadError] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
+  const confirm = useConfirm()
 
   const {
     fetchDriverById,
@@ -567,6 +574,30 @@ export function DriverViewPage() {
    */
   const handleStatusChange = async (valueSelected: string) => {
     if (!valueSelected || !rowDataDriver) return
+    if (valueSelected === rowDataDriver.status) return
+
+    // The select is controlled by `rowDataDriver.status`, so leaving before the
+    // request puts it back on the previous value.
+    const from = getUserStatusLabel(rowDataDriver.status)
+    const to = getUserStatusLabel(valueSelected as DriverInterface['status'])
+    const consequence: Record<string, string> = {
+      active:
+        'A partir de agora pode receber corridas. Se faltar algum requisito, o servidor recusa e diz o que falta.',
+      inactive: 'Deixa de receber corridas até ser reactivado.',
+      banned:
+        'Deixa de receber corridas e não pode voltar a activar a conta sozinho.',
+      pending: 'Deixa de receber corridas até a conta ser revista.'
+    }
+    const confirmed = await confirm({
+      title: `Mudar o estado da conta de ${rowDataDriver.name} de ${from} para ${to}?`,
+      description: consequence[valueSelected],
+      confirmLabel: 'Mudar estado',
+      tone:
+        rowDataDriver.status === 'active' || valueSelected === 'banned'
+          ? 'danger'
+          : 'primary'
+    })
+    if (!confirmed) return
 
     try {
       setUpdatingStatus(true)
@@ -583,9 +614,7 @@ export function DriverViewPage() {
 
       showToast(
         'success',
-        `Status do motorista atualizado para - ${getUserStatusLabel(
-          valueSelected as DriverInterface['status']
-        )}`
+        `Estado da conta actualizado para ${to}.`
       )
     } catch (error) {
       /*
@@ -613,9 +642,10 @@ export function DriverViewPage() {
   useEffect(() => {
     const fetchData = async () => {
       setIsLoading(true)
+      setLoadError(false)
 
       if (!driverId) {
-        alert('Não foi fornecido id do motorista')
+        setIsLoading(false)
         return
       }
 
@@ -655,13 +685,14 @@ export function DriverViewPage() {
         }
       } catch (error) {
         console.error('Erro ao buscar dados:', error)
+        setLoadError(true)
       } finally {
         setIsLoading(false)
       }
     }
 
     fetchData()
-  }, [driverId])
+  }, [driverId, reloadKey])
 
   useEffect(() => {
     if (rowsDataDocuments) {
@@ -696,22 +727,37 @@ export function DriverViewPage() {
     }
   }, [rowsDataDocuments])
 
+  const driversList = {
+    backTo: routsNameMain.users.drivers.index,
+    backLabel: 'Motoristas',
+    notFoundTitle: 'Motorista não encontrado'
+  }
+
   if (isLoading) {
     return (
-      <div className="w-full min-h-[60vh] flex flex-row items-center justify-center gap-4">
-        <span className="text-2xl text-gray-700 dark:text-gray-200">
-          Carregando dados do motorista
-        </span>
-        <Spinner size={36} className="animate-spin text-primary-500" />
-      </div>
+      <DetailPage title="Motorista" {...driversList} loading>
+        {null}
+      </DetailPage>
     )
   }
 
-  if (!rowDataDriver) {
+  if (loadError) {
     return (
-      <div className="p-8 text-center text-sm text-gray-600 dark:text-gray-300">
-        Motorista não encontrado.
-      </div>
+      <DetailPage
+        title="Motorista"
+        {...driversList}
+        error={{ onRetry: () => setReloadKey(key => key + 1) }}
+      >
+        {null}
+      </DetailPage>
+    )
+  }
+
+  if (!driverId || !rowDataDriver) {
+    return (
+      <DetailPage title="Motorista" {...driversList} notFound>
+        {null}
+      </DetailPage>
     )
   }
 
@@ -865,99 +911,76 @@ export function DriverViewPage() {
     return actions
   }
 
-  return (
-    <div className="w-full flex flex-col gap-6">
+  const memberSince = formatDateTimeFromFirestore(
+    rowDataDriver.created_at as any
+  ).date
+  const ratingLabel =
+    typeof rowDataDriver.rating === 'number'
+      ? `Avaliação ${rowDataDriver.rating.toLocaleString('pt-AO', {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1
+        })}`
+      : 'Sem avaliação'
 
-      {/* Header */}
-      <div className="w-full flex items-center gap-4 border-b border-gray-400 dark:border-gray-600 pb-4 max-w-s-640:flex-col">
-        {/* Top */}
-        <div className="w-full flex items-center justify-between gap-6 max-w-s-520:flex-col max-w-s-520:gap-4">
-          {/* Avatar */}
-          <div className="">
-            <Avatar
-              src={rowDataDriver.photo}
-              fallback={rowDataDriver.name
-                .split(' ')
-                .map(n => n[0])
-                .slice(0, 2)
-                .join('')}
-              alt="Driver"
-              size="xl"
+  return (
+    <DetailPage
+      title={rowDataDriver.name}
+      {...driversList}
+      breadcrumbs={[
+        { label: 'Utilizadores' },
+        { label: 'Motoristas', to: routsNameMain.users.drivers.index },
+        { label: rowDataDriver.name }
+      ]}
+      status={
+        <>
+          <StatusBadge domain="online" value={!!rowDataDriver.is_online} />
+          <StatusBadge domain="account" value={rowDataDriver.status} />
+        </>
+      }
+      meta={
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <Avatar
+            src={rowDataDriver.photo}
+            fallback={rowDataDriver.name
+              .split(' ')
+              .map(n => n[0])
+              .slice(0, 2)
+              .join('')}
+            alt={rowDataDriver.name}
+            size="sm"
+          />
+          <span>{rowDataDriver.phone || '—'}</span>
+          <span aria-hidden="true">·</span>
+          <span>{rowDataDriver.email || '—'}</span>
+          <span aria-hidden="true">·</span>
+          <span>{ratingLabel}</span>
+          <span aria-hidden="true">·</span>
+          <span>Membro desde {memberSince}</span>
+        </span>
+      }
+      actions={
+        <>
+          {rowDataDriver.id && (
+            <CopyField icon={<Hash size={14} />} value={rowDataDriver.id} />
+          )}
+          <div className="w-44">
+            <SelectCustom
+              htmlFor="status"
+              selectedValue={rowDataDriver?.status || 'pending'}
+              label="Estado da conta"
+              options={userStatusOptions}
+              onChange={handleStatusChange}
+              isLoading={isUpdatingStatus}
             />
           </div>
-
-          {/* Content */}
-          <div className="w-full flex flex-col max-w-s-520:items-center">
-            {/* Name */}
-            <div className="w-full flex flex-row items-center gap-4 mb-4 max-w-s-640:gap-2 max-w-s-640:flex-col max-w-s-640:items-start max-w-s-640:mb-4 max-w-s-520:items-center">
-              <h2 className="text-2xl font-bold text-gray-800 dark:text-white">
-                {rowDataDriver.name}
-              </h2>
-
-              <div className="flex flex-wrap gap-2 justify-center items-center">
-                <span
-                  className={`px-2 py-0.5 rounded-md ${
-                    rowDataDriver.is_online
-                      ? 'bg-green-50 text-green-700 dark:bg-green-900/40'
-                      : 'bg-red-50 text-red-700 dark:bg-red-900/40'
-                  }`}
-                >
-                  {rowDataDriver.is_online ? 'Online' : 'Offline'}
-                </span>
-
-                <div className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-yellow-50 dark:bg-yellow-900/30 text-yellow-800 text-sm">
-                  <Star size={14} />{' '}
-                  <span className="ml-1 font-medium">
-                    {rowDataDriver.rating?.toFixed(1) || 'N/A'}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Contact */}
-            <div className="w-full text-xs flex flex-row flex-wrap gap-2 max-w-s-520:justify-center text-gray-600 dark:text-gray-300">
-              <div className="flex flex-row justify-start items-center gap-1">
-                <Hash size={14} /> {rowDataDriver.id || 'N/A'}
-              </div>
-              <span className="hidden text-sm xs:inline">|</span>
-              <div className="flex flex-row justify-start items-center gap-1">
-                <Phone size={14} /> {rowDataDriver.phone}
-              </div>
-              <span className="hidden text-sm xs:inline">|</span>
-              <div className="flex flex-row justify-start items-center gap-1">
-                <Mail size={14} /> {rowDataDriver.email}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Member */}
-        <div
-          className={`w-44 flex flex-col justify-center items-center py-2 px-3 text-xs font-normal rounded-full bg-red-200 text-red-600`}
-        >
-          Membro desde:
-          <span className="font-semibold">
-            {formatDateTimeFromFirestore(rowDataDriver.created_at as any).date}
-          </span>
-        </div>
-      </div>
-
-      <div className="w-full max-w-32 flex flex-col gap-4">
-        <SelectCustom
-          htmlFor="status"
-          selectedValue={rowDataDriver?.status || 'pending'}
-          label="Estado da conta"
-          options={userStatusOptions}
-          onChange={handleStatusChange}
-          isLoading={isUpdatingStatus}
-        />
-      </div>
-
+        </>
+      }
+    >
       {/* Serviços aprovados — só o admin escreve; o dispatch filtra por aqui */}
-      <div className="w-full flex flex-col gap-2 bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-lg p-4">
-        <span className="text-sm font-semibold text-gray-800 dark:text-gray-100">
-          Serviços aprovados
-        </span>
+      <Section
+        title="Serviços aprovados"
+        description="O motorista só recebe corridas dos serviços aprovados. Quem verifica os requisitos é o servidor: este ecrã mostra o que ele respondeu."
+      >
         <div className="flex flex-wrap gap-2">
           {RIDE_TYPES.map(service => {
             const approved = (rowDataDriver?.services ?? []).includes(service)
@@ -978,11 +1001,6 @@ export function DriverViewPage() {
             )
           })}
         </div>
-        <p className="text-xs text-gray-500 dark:text-gray-400">
-          O motorista só recebe corridas dos serviços aprovados. Quem verifica
-          os requisitos é o servidor — este ecrã mostra o que ele respondeu.
-        </p>
-
         {/*
           What is missing, as the API said it.
 
@@ -1006,7 +1024,7 @@ export function DriverViewPage() {
                 }}
                 className="text-xs text-amber-800 underline dark:text-amber-300"
               >
-                fechar
+                Fechar
               </button>
             </div>
 
@@ -1058,8 +1076,8 @@ export function DriverViewPage() {
             {missingNonManual.length > 0 ? (
               <p className="mt-3 text-xs text-amber-900 dark:text-amber-200">
                 Isto não se resolve daqui: o motorista tem de submeter o que
-                falta — ou carrega-o tu, no separador <strong>Documentos</strong>{' '}
-                — e depois aprova-se o documento.
+                falta, ou o documento pode ser carregado no separador{' '}
+                <strong>Documentos</strong>. Depois, aprova-se o documento.
               </p>
             ) : (
               <button
@@ -1078,43 +1096,59 @@ export function DriverViewPage() {
             )}
           </div>
         )}
-      </div>
+      </Section>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card
-          title="Saldo Carteira"
-          icon={<Wallet />}
+      {/* Summary cards: as many per row as fit, so five never leave one orphan. */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-4">
+        <StatCard
+          label="Saldo da carteira"
+          icon={<Wallet size={20} />}
           value={
-            rowDataWallet
-              ? formatKwanza(rowDataWallet?.balance as number)
-              : 'Sem carteira criada'
+            rowDataWallet ? formatKwanza(rowDataWallet.balance as number) : '—'
           }
+          hint={rowDataWallet ? undefined : 'Sem carteira criada'}
         />
-        <Card
-          title="Corridas Concluídas"
-          icon={<ClipboardList />}
-          value={`${totals.data?.n ?? '…'}`}
+        <StatCard
+          label="Corridas concluídas"
+          icon={<ClipboardList size={20} />}
+          value={totals.data?.n ?? '—'}
+          query={{
+            isLoading: totals.isLoading,
+            isError: totals.isError,
+            onRetry: () => void totals.refetch()
+          }}
         />
-        <Card
-          title="Veículos"
-          icon={<Car />}
-          value={
-            headerCounts.vehicles.data === undefined
-              ? '—'
-              : `${headerCounts.vehicles.data} disponíveis`
-          }
+        <StatCard
+          label="Veículos"
+          icon={<Car size={20} />}
+          value={`${headerCounts.vehicles.data} registados`}
+          query={{
+            isLoading: headerCounts.vehicles.isLoading,
+            isError: headerCounts.vehicles.isError,
+            onRetry: () => void headerCounts.vehicles.refetch()
+          }}
         />
-        <Card
-          title="Documentos"
-          icon={<FileText />}
-          value={
-            headerCounts.pendingDocuments.data === undefined
-              ? '—'
-              : `${headerCounts.pendingDocuments.data} Pendentes`
-          }
+        <StatCard
+          label="Documentos"
+          icon={<FileText size={20} />}
+          value={`${headerCounts.pendingDocuments.data} pendentes`}
+          tone={headerCounts.pendingDocuments.data ? 'warning' : 'neutral'}
+          query={{
+            isLoading: headerCounts.pendingDocuments.isLoading,
+            isError: headerCounts.pendingDocuments.isError,
+            onRetry: () => void headerCounts.pendingDocuments.refetch()
+          }}
         />
-        <Card title="Ganhos" icon={<Wallet2 />} value={totals.data ? formatKwanza(totals.data.driver) : '…'} />
+        <StatCard
+          label="Ganhos"
+          icon={<Wallet2 size={20} />}
+          value={totals.data ? formatKwanza(totals.data.driver) : '—'}
+          query={{
+            isLoading: totals.isLoading,
+            isError: totals.isError,
+            onRetry: () => void totals.refetch()
+          }}
+        />
       </div>
 
       {/* Main content: responsive grid */}
@@ -1704,6 +1738,6 @@ export function DriverViewPage() {
           )}
         </AppModal>
       )}
-    </div>
+    </DetailPage>
   )
 }
