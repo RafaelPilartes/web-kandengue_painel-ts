@@ -1,5 +1,7 @@
 // viewModels/DriverViewModel.ts
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useCursorList } from '@/hooks/useCursorList'
+import { SEARCH_MIN_LENGTH } from '@rafaelpilartes/kandengue-shared/functions'
 import type { SettableDriverStatus } from '@/core/interfaces/IAdminDriverRepository'
 import { driverUseCase } from '@/domain/usecases/driverUseCase'
 import { DriverEntity } from '@/core/entities/Driver'
@@ -293,4 +295,59 @@ export function useDriversOnlineRealtime() {
   }, [])
 
   return { drivers, isLoading }
+}
+
+const DRIVERS_PAGE_SIZE = 20
+
+/**
+ * Cursor-paginated list of drivers, newest first. `searchTerm` is the debounced
+ * term: while a search is active the list is not read (the search hook is).
+ */
+export function useDriversList({
+  filters,
+  searchTerm = '',
+  orderBy = 'created_at',
+  enabled = true
+}: {
+  filters?: Partial<DriverEntity>
+  searchTerm?: string
+  orderBy?: keyof DriverEntity
+  enabled?: boolean
+} = {}) {
+  const searching = searchTerm.trim().length >= SEARCH_MIN_LENGTH
+  return useCursorList<DriverEntity>({
+    queryKey: [firebaseCollections.drivers.root, 'list', filters, orderBy],
+    fetchPage: after =>
+      driverUseCase.executeGetPage({
+        filters,
+        orderBy,
+        orderDirection: 'desc',
+        limit: DRIVERS_PAGE_SIZE,
+        after
+      }),
+    enabled: enabled && !searching
+  })
+}
+
+/** Total of drivers matching the equality filters (one aggregate read). */
+export function useDriverCount(filters?: Partial<DriverEntity>) {
+  return useQuery({
+    queryKey: [firebaseCollections.drivers.root, 'count', filters],
+    queryFn: () => driverUseCase.executeCount({ filters }),
+    staleTime: 1000 * 60
+  })
+}
+
+/**
+ * Top 10 matches by exact id or prefix of name/phone/email. The caller passes
+ * the debounced term. Limitation: matching is by prefix, so a term that is the
+ * start of the first name (or of the phone/email) finds it, a later word does not.
+ */
+export function useDriverSearch(term: string, filters?: Partial<DriverEntity>) {
+  return useQuery({
+    queryKey: [firebaseCollections.drivers.root, 'search', term, filters],
+    queryFn: () => driverUseCase.executeSearch(term, { filters, limit: 10 }),
+    enabled: term.trim().length >= SEARCH_MIN_LENGTH,
+    staleTime: 30_000
+  })
 }
