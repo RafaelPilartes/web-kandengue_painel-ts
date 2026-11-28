@@ -147,6 +147,25 @@ export abstract class BaseFirebaseDAO<
       .map(([field, value]) => where(field, "==", value));
   }
 
+  /** True when `entity` satisfies every equality filter (dotted paths allowed). */
+  protected matchesFilters(entity: T, filters?: Partial<T>): boolean {
+    if (!filters) return true;
+    return Object.entries(filters)
+      .filter(([, value]) => value !== undefined && value !== "")
+      .every(([field, value]) => {
+        const actual = field
+          .split(".")
+          .reduce<unknown>(
+            (acc, key) =>
+              acc && typeof acc === "object"
+                ? (acc as Record<string, unknown>)[key]
+                : undefined,
+            entity,
+          );
+        return actual === value;
+      });
+  }
+
   /** `anyOf` (where 'in') and `range` (>= / <) as Firestore constraints. */
   protected clauseConstraints(q: {
     anyOf?: AggregateQuery<T>["anyOf"];
@@ -370,7 +389,10 @@ export abstract class BaseFirebaseDAO<
           : Promise.resolve([] as T[]),
       ]);
       const seen = new Set<string>();
-      return [...(byId ? [byId] : []), ...byPrefix].filter((e) =>
+      // The id hit is read by id, so it never went through the equality
+      // filters the prefix query applied: drop it when it falls outside them.
+      const idHit = byId && this.matchesFilters(byId, opts.filters) ? byId : null;
+      return [...(idHit ? [idHit] : []), ...byPrefix].filter((e) =>
         seen.has(e.id) ? false : (seen.add(e.id), true),
       );
     } catch (err) {

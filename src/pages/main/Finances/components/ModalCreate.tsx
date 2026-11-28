@@ -100,6 +100,16 @@ export function ModalCreateWallet({
       return
     }
 
+    // Defence in depth: the picker already filters on status, but an id can be
+    // pasted, and a wallet must never be created for a suspended/deleted driver.
+    if (driver.status !== 'active') {
+      showToast(
+        'error',
+        `O motorista ${driver.name ?? 'seleccionado'} não está activo. Só se cria carteira a motoristas activos.`
+      )
+      return
+    }
+
     if (!driver.firebase_uid || !driver.id) {
       showToast(
         'error',
