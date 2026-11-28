@@ -1,5 +1,6 @@
 import { BarChart3 } from 'lucide-react'
 import { useState } from 'react'
+import { DataRow, DataTable, type DataTableColumn } from '@/components/list/DataTable'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
 import { SelectField } from '@/components/ui/field'
@@ -14,6 +15,12 @@ const SEGMENTS = [
   ['review', 'Em revisão', 'bg-amber-500'],
   ['done', 'Feito', 'bg-emerald-500']
 ] as const
+
+const LOAD_COLUMNS: DataTableColumn[] = [
+  { key: 'person', header: 'Pessoa', mobile: 'title' },
+  { key: 'open', header: 'Em aberto', mobileLabel: true },
+  { key: 'overdue', header: 'Atrasadas', mobileLabel: true }
+]
 
 /** Where the work stands, per department and per person. Direction sees all; a manager their department. */
 export function WorkReportsPage() {
@@ -131,39 +138,30 @@ export function WorkReportsPage() {
                 Ninguém tem tarefas em aberto.
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm text-gray-600 dark:text-gray-300">
-                  <thead className="bg-gray-300/40 text-gray-700 dark:bg-gray-500/40 dark:text-gray-200">
-                    <tr>
-                      <th className="px-3 py-3 font-semibold">Pessoa</th>
-                      <th className="px-3 py-3 font-semibold">Em aberto</th>
-                      <th className="px-3 py-3 font-semibold">Atrasadas</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {report.by_assignee.map(a => (
-                      <tr
-                        key={a.admin_id}
-                        className="border-b border-gray-200 dark:border-gray-700"
-                      >
-                        <td className="px-3 py-3 font-medium text-dark dark:text-light">
-                          {a.name || ctx.adminName(a.admin_id)}
-                        </td>
-                        <td className="px-3 py-3">{a.open}</td>
-                        <td
-                          className={
-                            a.overdue
-                              ? 'px-3 py-3 font-medium text-red-600 dark:text-red-400'
-                              : 'px-3 py-3'
-                          }
-                        >
-                          {a.overdue}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable
+                columns={LOAD_COLUMNS}
+                caption="Carga por pessoa"
+                state={{ isLoading: false, isError: false, isEmpty: false }}
+                empty={{ title: 'Ninguém tem tarefas em aberto.' }}
+              >
+                {report.by_assignee.map(a => (
+                  <DataRow key={a.admin_id}>
+                    <td className="px-3 py-3 font-medium text-dark dark:text-light">
+                      {a.name || ctx.adminName(a.admin_id)}
+                    </td>
+                    <td className="px-3 py-3">{a.open}</td>
+                    <td
+                      className={
+                        a.overdue
+                          ? 'px-3 py-3 font-medium text-red-600 dark:text-red-400'
+                          : 'px-3 py-3'
+                      }
+                    >
+                      {a.overdue}
+                    </td>
+                  </DataRow>
+                ))}
+              </DataTable>
             )}
           </Panel>
         </>
