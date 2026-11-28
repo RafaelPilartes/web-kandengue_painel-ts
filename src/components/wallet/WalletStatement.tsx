@@ -8,7 +8,8 @@ import {
 } from '@rafaelpilartes/kandengue-shared/constants'
 import type { TransactionInterface } from '@/interfaces/ITransaction'
 import { formatDateTimeFromFirestore } from '@/utils/date'
-import { formatMoney } from '@/utils/number'
+import { formatKwanza } from '@/utils/number'
+import { DataTable, type DataTableColumn } from '@/components/list/DataTable'
 import { routsNameMain } from '@/constants/routsName'
 
 /**
@@ -25,11 +26,18 @@ import { routsNameMain } from '@/constants/routsName'
  */
 export function WalletStatement({
   transactions,
-  balance
+  balance,
+  isLoading = false,
+  isError = false,
+  onRetry
 }: {
   transactions: TransactionInterface[] | null
   /** Saldo actual da carteira, para reconstruir o saldo corrido. */
   balance?: number
+  /** The read of the movements, so the table shows its own loading and error. */
+  isLoading?: boolean
+  isError?: boolean
+  onRetry?: () => void
 }) {
   // Mais recente primeiro, e o saldo corrido calculado de trás para a frente
   // a partir do saldo actual.
@@ -52,39 +60,36 @@ export function WalletStatement({
     })
   }, [transactions, balance])
 
-  if (!linhas.length) {
-    return (
-      <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">
-        Nenhum movimento nesta carteira.
-      </p>
-    )
-  }
+  const columns: DataTableColumn[] = [
+    { key: 'date', header: 'Data' },
+    { key: 'movement', header: 'Movimento' },
+    { key: 'amount', header: 'Valor', align: 'right' },
+    ...(balance !== undefined
+      ? [{ key: 'balance', header: 'Saldo depois', align: 'right' as const }]
+      : [])
+  ]
 
   return (
-    <div className="w-full overflow-x-auto">
-      <table className="w-full text-sm text-left">
-        <thead className="text-xs text-gray-500 dark:text-gray-400">
-          <tr>
-            <th className="px-3 py-2">Data</th>
-            <th className="px-3 py-2">Movimento</th>
-            <th className="px-3 py-2 text-right">Valor</th>
-            {balance !== undefined && (
-              <th className="px-3 py-2 text-right">Saldo depois</th>
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {linhas.map(({ transaction, running }) => (
-            <Linha
-              key={transaction.id}
-              transaction={transaction}
-              running={running}
-              mostraSaldo={balance !== undefined}
-            />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      caption="Movimentos da carteira"
+      columns={columns}
+      state={{
+        isLoading,
+        isError,
+        onRetry,
+        isEmpty: !linhas.length
+      }}
+      empty={{ title: 'Nenhum movimento nesta carteira' }}
+    >
+      {linhas.map(({ transaction, running }) => (
+        <Linha
+          key={transaction.id}
+          transaction={transaction}
+          running={running}
+          mostraSaldo={balance !== undefined}
+        />
+      ))}
+    </DataTable>
   )
 }
 
@@ -103,7 +108,7 @@ function Linha({
   const rideId = transaction.reference_id
 
   return (
-    <tr className="border-b border-gray-100 dark:border-gray-700 align-top">
+    <tr className="align-top">
       <td className="px-3 py-3 whitespace-nowrap text-gray-700 dark:text-gray-200">
         {quando.date}
         <span className="block text-xs text-gray-500 dark:text-gray-400">
@@ -123,7 +128,7 @@ function Linha({
             {(['company', 'pension_fund', 'insurance'] as const)
               .map(
                 k =>
-                  `${COMMISSION_BREAKDOWN_LABELS[k]} ${formatMoney(breakdown[k] ?? 0)}`
+                  `${COMMISSION_BREAKDOWN_LABELS[k]} ${formatKwanza(breakdown[k] ?? 0)}`
               )
               .join('  ·  ')}
           </span>
@@ -147,7 +152,7 @@ function Linha({
         {rideId && transaction.category === 'ride_fee' && (
           <Link
             to={`${routsNameMain.rides.viewStr}${rideId}`}
-            className="inline-flex items-center gap-1 mt-1 text-xs text-blue-500 hover:text-blue-400"
+            className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary-300 hover:underline dark:text-primary-100"
           >
             Ver a corrida <ExternalLink size={11} />
           </Link>
@@ -161,7 +166,7 @@ function Linha({
             : 'text-red-600 dark:text-red-400'
         }`}
       >
-        {credito ? '+' : '−'} {formatMoney(transaction.amount)}
+        {credito ? '+' : '−'} {formatKwanza(transaction.amount)}
       </td>
 
       {mostraSaldo && (
@@ -172,7 +177,7 @@ function Linha({
               : 'text-gray-700 dark:text-gray-200'
           }`}
         >
-          {running === null ? '—' : formatMoney(running)}
+          {running === null ? '—' : formatKwanza(running)}
         </td>
       )}
     </tr>

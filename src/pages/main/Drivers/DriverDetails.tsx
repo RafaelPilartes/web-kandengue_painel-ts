@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { rideChargeOnScreen } from '@/helpers/fareReview'
-import swal from 'sweetalert'
 import {
   useParams
   // useNavigate
@@ -11,7 +10,9 @@ import { Avatar } from '@/components/ui/avatar'
 import { AppModal } from '@/components/modal/AppModal'
 import { Button } from '@/components/ui/button'
 import { TextAreaField, TextField } from '@/components/ui/field'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { DetailTabs } from '@/components/ui/tabs'
+import { DataTable } from '@/components/list/DataTable'
+import { EmptyState } from '@/components/ui/empty-state'
 import { DetailPage } from '@/components/ui/detail-page'
 import { StatCard } from '@/components/ui/stat-card'
 import { StatusBadge } from '@/components/ui/status-badge'
@@ -69,7 +70,7 @@ import {
 } from '@/viewModels/RideViewModel'
 import { ListFooter } from '@/components/ListFooter'
 import { formatDateTimeFromFirestore } from '@/utils/date'
-import { formatMoney, formatKwanza } from '@/utils/number'
+import { formatKwanza } from '@/utils/number'
 import {
   useTransactionsCount,
   useTransactionsList
@@ -80,17 +81,12 @@ import {
 } from '@/viewModels/WalletTopupRequestViewModel'
 import { showToast, showToastLoading, updateToast } from '@/utils/toasts'
 import {
-  getDocumentStatusLabel,
   getDocumentTypeLabel,
-  getRideStatusLabel,
   getUserStatusLabel,
-  getVehicleStatusLabel,
-  getWalletTopupMethodTypeLabel,
-  getWalletTopupStatusLabel
+  getWalletTopupMethodTypeLabel
 } from '@/utils/gettersLabels'
 import { ActionsMenu } from '@/components/ActionsMenu'
 import { IoColorPaletteSharp } from 'react-icons/io5'
-import { BadgeSimple } from '@/components/badge/BadgeSimple'
 import { mapFirebaseError } from '@/helpers/mapFirebaseError'
 import type { UserInterface } from '@/interfaces/IUser'
 import type { DocumentEntity } from '@/core/entities/Document'
@@ -320,14 +316,14 @@ export function DriverViewPage() {
     }
 
     if (vehicle.status == 'under_analysis' || vehicle.status == 'rejected') {
-      showToast('error', `Não é possível predefinir esse veiculo`)
+      showToast('error', 'Não é possível predefinir este veículo.')
       return
     }
 
     const isSelected = rowDataDriver.vehicle?.id === vehicle.id
 
     if (isSelected) {
-      showToast('info', `Este veiculo já foi predefinido`)
+      showToast('info', 'Este veículo já é o predefinido.')
       return
     }
 
@@ -343,7 +339,7 @@ export function DriverViewPage() {
         driver: dataToUpdate
       })
 
-      showToast('success', `Veiculo ${vehicle.brand}, definido com principal`)
+      showToast('success', `Veículo ${vehicle.brand} definido como principal.`)
 
       setRowDataDriver({
         ...rowDataDriver,
@@ -373,33 +369,21 @@ export function DriverViewPage() {
     let reason: string | undefined
 
     if (type === 'rejected') {
-      const willReject = await swal({
+      const decision = await confirm({
         title: `Recusar a viatura ${vehicle.plate}?`,
-        text: 'O motivo fica visível ao motorista na app.',
-        content: {
-          element: 'textarea',
-          attributes: {
-            placeholder: 'Motivo da recusa — o que o motorista tem de corrigir',
-            rows: 4,
-            id: 'driver-vehicle-rejection-reason'
-          }
-        },
-        buttons: ['Cancelar', 'Recusar'],
-        icon: 'warning',
-        dangerMode: true
+        description: 'O motivo fica visível ao motorista na app.',
+        confirmLabel: 'Recusar viatura',
+        tone: 'danger',
+        reason: {
+          label: 'Motivo da recusa',
+          placeholder: 'O que o motorista tem de corrigir',
+          hint: 'É isto que o motorista lê na app.',
+          minLength: 5
+        }
       })
 
-      if (!willReject) return
-
-      const textarea = document.getElementById(
-        'driver-vehicle-rejection-reason'
-      ) as HTMLTextAreaElement | null
-      reason = textarea?.value.trim()
-
-      if (!reason) {
-        showToast('error', 'É obrigatório indicar o motivo da recusa')
-        return
-      }
+      if (!decision || decision === true) return
+      reason = decision.reason
     }
 
     try {
@@ -476,7 +460,7 @@ export function DriverViewPage() {
     const { document, decision } = documentDecision
 
     if (decision === 'rejected' && rejectionReason.trim().length < 5) {
-      showToast('error', 'Escreve o motivo: é o que o motorista vê.')
+      showToast('error', 'Indique o motivo: é o que o motorista vê.')
       return
     }
 
@@ -502,13 +486,13 @@ export function DriverViewPage() {
     if (isRenewal && !expiresAt) {
       showToast(
         'error',
-        'Escolhe a validade nova: sem data, a renovação não muda nada.'
+        'Escolha a nova validade: sem data, a renovação não muda nada.'
       )
       return
     }
 
     const toastId = showToastLoading(
-      `${decision === 'approved' ? 'Aprovando' : 'Rejeitando'} documento`
+      `${decision === 'approved' ? 'A aprovar' : 'A recusar'} o documento`
     )
     try {
       setDecidingDocument(true)
@@ -1121,7 +1105,9 @@ export function DriverViewPage() {
         <StatCard
           label="Veículos"
           icon={<Car size={20} />}
-          value={`${headerCounts.vehicles.data} registados`}
+          value={`${headerCounts.vehicles.data} ${
+            headerCounts.vehicles.data === 1 ? 'registado' : 'registados'
+          }`}
           query={{
             isLoading: headerCounts.vehicles.isLoading,
             isError: headerCounts.vehicles.isError,
@@ -1131,7 +1117,9 @@ export function DriverViewPage() {
         <StatCard
           label="Documentos"
           icon={<FileText size={20} />}
-          value={`${headerCounts.pendingDocuments.data} pendentes`}
+          value={`${headerCounts.pendingDocuments.data} ${
+            headerCounts.pendingDocuments.data === 1 ? 'pendente' : 'pendentes'
+          }`}
           tone={headerCounts.pendingDocuments.data ? 'warning' : 'neutral'}
           query={{
             isLoading: headerCounts.pendingDocuments.isLoading,
@@ -1152,526 +1140,428 @@ export function DriverViewPage() {
       </div>
 
       {/* Main content: responsive grid */}
-      <div className="w-full grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="w-full grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Left/center: main tabs (span 2 on lg) */}
         <div className="lg:col-span-2 flex flex-col gap-4">
-          <div className="w-full bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-lg p-4">
-            <Tabs defaultValue="wallet" onValueChange={setActiveTab}>
-              <TabsList>
-                <TabsTrigger value="wallet">Carteira</TabsTrigger>
-                <TabsTrigger value="topups">Carregamentos</TabsTrigger>
-                <TabsTrigger value="rides">Corridas</TabsTrigger>
-                <TabsTrigger value="vehicles">Veículos</TabsTrigger>
-                <TabsTrigger value="docs">Documentos</TabsTrigger>
-                <TabsTrigger value="missions">Missões</TabsTrigger>
-              </TabsList>
-
-              {/* Carteira */}
-              <TabsContent value="wallet">
-                <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-md dark:border-gray-700">
-                  <h4 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
-                    Movimentos na Carteira
-                  </h4>
-                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    Os débitos de comissão mostram as três parcelas — empresa,
-                    fundo de pensões e seguro —, que é o que explica o valor.
-                    O saldo corrido é reconstruído a partir do saldo actual.
-                  </p>
-                  <div className="mt-4">
-                    <WalletStatement
-                      transactions={transactions.items}
-                      balance={rowDataWallet?.balance}
-                    />
-                    <ListFooter
-                      count={transactionsCount.data}
-                      searching={false}
-                      hasMore={!!transactions.hasNextPage}
-                      loadingMore={transactions.isFetchingNextPage}
-                      onLoadMore={() => transactions.fetchNextPage()}
-                    />
-                  </div>
-                </div>
-              </TabsContent>
-
-              {/* Carregamentos da carteira */}
-              <TabsContent value="topups">
-                <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-md dark:border-gray-700">
-                  <h4 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
-                    Carregamentos da Carteira
-                  </h4>
-                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    Os dois fluxos na mesma lista: as transferências que o
-                    painel confirma e os carregamentos por Unitel Money, que
-                    fecham pelo callback da operadora.
-                  </p>
-                  <div className="mt-4 overflow-x-auto">
-                    <table className="w-full text-sm text-left">
-                      <thead className="text-xs text-gray-500 dark:text-gray-400">
-                        <tr>
-                          <th className="px-3 py-2">Data</th>
-                          <th className="px-3 py-2">Valor</th>
-                          <th className="px-3 py-2">Método</th>
-                          <th className="px-3 py-2">Estado</th>
-                          <th className="px-3 py-2">Comprovativo</th>
-                          <th className="px-3 py-2">Motivo</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {topups.items.length ? (
-                          topups.items.map(topup => {
-                            const createdAt = formatDateTimeFromFirestore(
-                              topup.created_at
-                            )
-                            return (
-                              <tr
-                                key={topup.id}
-                                className="border-b border-gray-100 dark:border-gray-700"
-                              >
-                                <td className="px-3 py-2 text-gray-700 dark:text-gray-200 whitespace-nowrap">
-                                  {createdAt.date}
-                                  <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
-                                    {createdAt.time}
-                                  </span>
-                                </td>
-                                <td className="px-3 py-2 font-semibold">
-                                  {formatMoney(topup.amount)}
-                                </td>
-                                <td className="px-3 py-2 text-sm">
-                                  {getWalletTopupMethodTypeLabel(topup.method)}
-                                </td>
-                                <td className="px-3 py-2 text-sm">
-                                  <BadgeSimple
-                                    label={getWalletTopupStatusLabel(
-                                      topup.status
-                                    )}
-                                    color={
-                                      topup.status === 'approved' ||
-                                      topup.status === 'success'
-                                        ? 'green'
-                                        : topup.status === 'pending' ||
-                                          topup.status === 'processing'
-                                        ? 'yellow'
-                                        : 'red'
-                                    }
-                                  />
-                                </td>
-                                <td className="px-3 py-2">
-                                  {topup.proof_url ? (
-                                    <a
-                                      href={topup.proof_url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="text-blue-500 hover:text-blue-400 text-xs"
-                                    >
-                                      Abrir
-                                    </a>
-                                  ) : (
-                                    <span className="text-xs text-gray-400">
-                                      —
-                                    </span>
-                                  )}
-                                </td>
-                                {/* Para um rejeitado é o motivo que o admin
-                                    escreveu; para um falhado, o que a Unitel
-                                    devolveu. */}
-                                <td className="px-3 py-2 text-xs text-gray-600 dark:text-gray-300">
-                                  {topup.rejected_reason ??
-                                    topup.failure_message ??
-                                    '—'}
-                                </td>
-                              </tr>
-                            )
-                          })
-                        ) : (
-                          <tr>
-                            <td
-                              colSpan={6}
-                              className="text-center py-6 text-sm text-gray-500 dark:text-gray-400"
-                            >
-                              Nenhum carregamento
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                  <ListFooter
-                    count={topupsCount.data}
-                    searching={false}
-                    hasMore={!!topups.hasNextPage}
-                    loadingMore={topups.isFetchingNextPage}
-                    onLoadMore={() => topups.fetchNextPage()}
-                  />
-                </div>
-              </TabsContent>
-
-              {/* Corridas */}
-              <TabsContent value="rides">
-                <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-md  dark:border-gray-700">
-                  <h4 className="text-sm font-semibold">Lista de Corridas</h4>
-                  <div className="mt-3 overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead className="text-xs text-gray-500 dark:text-gray-400">
-                        <tr>
-                          <th className="px-3 py-2">#</th>
-                          <th className="px-3 py-2">Passageiro</th>
-                          <th className="px-3 py-2">Origem</th>
-                          <th className="px-3 py-2">Destino</th>
-                          <th className="px-3 py-2">Valor</th>
-                          <th className="px-3 py-2">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {rides.items.length ? (
-                          rides.items.map((ride, idx) => (
-                          <tr
-                            key={ride.id}
-                            className="border-b border-gray-100 dark:border-gray-700"
-                          >
-                            <td className="px-3 py-2 text-gray-700 dark:text-gray-200">
-                              {idx + 1}
-                            </td>
-                            <td className="px-3 py-2">{ride.user.name}</td>
-                            <td className="px-3 py-2">
-                              {ride.pickup.name ?? '-'}
-                            </td>
-                            <td className="px-3 py-2">
-                              {ride.dropoff.name ?? '-'}
-                            </td>
-                            <td className="px-3 py-2">
-                              {formatMoney(rideChargeOnScreen(ride).total)}
-                            </td>
-                            <td className="px-3 py-2">
-                              {getRideStatusLabel(ride.status)}
-                            </td>
-                          </tr>
-                          ))
-                        ) : (
-                          <tr>
-                            <td colSpan={6} className="text-center py-6">
-                              Nenhuma corrida encontrada.
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                  <ListFooter
-                    count={ridesCount.data}
-                    searching={false}
-                    hasMore={!!rides.hasNextPage}
-                    loadingMore={rides.isFetchingNextPage}
-                    onLoadMore={() => rides.fetchNextPage()}
-                  />
-                </div>
-              </TabsContent>
-
-              {/* Veículos */}
-              <TabsContent value="vehicles">
-                <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-md  dark:border-gray-700">
-                  <h4 className="text-sm font-semibold">Veículos</h4>
-                  <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {rowsDataVehicles?.map(vehicle => (
-                      <div
-                        key={vehicle.id}
-                        className={`p-4 flex flex-col gap-2 rounded-md border ${
-                          rowDataDriver.vehicle?.id === vehicle.id
-                            ? 'border-primary-400 ring-2 ring-primary-200/30'
-                            : 'border-gray-100 dark:border-gray-700'
-                        } bg-white dark:bg-gray-800`}
-                      >
-                        {/* Image */}
-                        <div className="h-28 w-full bg-gray-100 dark:bg-gray-700 rounded-md overflow-hidden flex items-center justify-center">
-                          <img
-                            src={vehicle.image}
-                            alt={vehicle.type}
-                            className="object-cover w-full h-full"
-                          />
-                        </div>
-
-                        {/* Content */}
-                        <div className="flex flex-col items-center justify-between">
-                          {/* Brand & Actions */}
-                          <div className="w-full flex flex-row items-center justify-between">
-                            {/* Brand */}
-                            <div className="w-full flex flex-col items-start gap-0">
-                              <div className="font-medium text-gray-900 dark:text-gray-100">
-                                {vehicle.brand} - {vehicle.model}
-                              </div>
-                              <div className="text-xs text-gray-500 dark:text-gray-400">
-                                Placa: {vehicle.plate}
-                              </div>
-                            </div>
-
-                            {/* Actions */}
-                            <div className="flex flex-row justify-start items-center gap-4">
-                              <ActionsMenu actions={actionsVehicle(vehicle)} />
-                            </div>
-                          </div>
-
-                          {/* Info */}
-                          <div className="w-full flex flex-col items-start justify-start gap-4">
-                            {/* Color */}
-                            <div className="w-full flex flex-row items-center justify-start">
-                              <IoColorPaletteSharp
-                                size={16}
-                                className="text-xs text-gray-500 dark:text-gray-400 mr-1"
-                              />
-
-                              <span className="text-xs text-gray-500 dark:text-gray-400 mr-1">
-                                Cor:{' '}
-                              </span>
-                              <span className="text-xs text-gray-400 dark:text-white">
-                                {vehicle.color}
-                              </span>
-                            </div>
-
-                            {/* Status */}
-                            <div
-                              className={`w-auto flex flex-col justify-center items-center py-1 px-3 text-xs font-normal rounded-full ${
-                                vehicle.status === 'validated'
-                                  ? 'bg-green-100 text-green-700'
-                                  : vehicle.status === 'rejected'
-                                    ? 'bg-red-200 text-red-700'
-                                    : 'bg-orange-100 text-orange-700'
-                              }`}
-                            >
-                              <span className="text-xs font-medium">
-                                {getVehicleStatusLabel(vehicle.status)}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
+          <Section>
+            <DetailTabs
+              defaultValue="wallet"
+              onValueChange={setActiveTab}
+              tabs={[
+                {
+                  value: 'wallet',
+                  label: 'Carteira',
+                  count: transactionsCount.data,
+                  content: (
+                    <div className="flex flex-col gap-3">
+                      <div>
+                        <h3 className="text-base font-semibold text-dark dark:text-light">
+                          Movimentos da carteira
+                        </h3>
+                        <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
+                          Os débitos de comissão mostram as três parcelas
+                          (empresa, fundo de pensões e seguro), que é o que
+                          explica o valor. O saldo corrido é reconstruído a
+                          partir do saldo actual.
+                        </p>
                       </div>
-                    )) || (
-                      <div className="text-sm text-gray-500">
-                        Nenhum veículo cadastrado
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </TabsContent>
-
-              {/* Documentos */}
-              <TabsContent value="docs">
-                <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-md  dark:border-gray-700">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h4 className="text-sm font-semibold">
-                      Documentos submetidos
-                    </h4>
-
-                    {/*
-                      ⚠️ **The insurance is submitted from here, on the
-                      driver's behalf.** There is no screen in their app that
-                      does it (the app gets one in phase 6), and without the
-                      policy no driver can be approved for Moto Táxi. The
-                      policy arrives out of band — WhatsApp, paper — and is
-                      uploaded here.
-                    */}
-                    <div className="flex items-center gap-2">
-                      <input
-                        ref={insuranceInputRef}
-                        type="file"
-                        accept="image/*,application/pdf"
-                        className="hidden"
-                        onChange={e => {
-                          const file = e.target.files?.[0]
-                          if (file) void handleSubmitInsurance(file)
-                        }}
+                      <WalletStatement
+                        transactions={transactions.items}
+                        balance={rowDataWallet?.balance}
+                        isLoading={transactions.isLoading}
+                        isError={!!transactions.error}
+                        onRetry={() => void transactions.refetch()}
                       />
-                      <button
-                        type="button"
-                        disabled={isSubmittingInsurance}
-                        onClick={() => insuranceInputRef.current?.click()}
-                        className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
-                      >
-                        {isSubmittingInsurance
-                          ? 'A submeter…'
-                          : 'Submeter seguro pelo motorista'}
-                      </button>
+                      <ListFooter
+                        count={transactionsCount.data}
+                        searching={false}
+                        hasMore={!!transactions.hasNextPage}
+                        loadingMore={transactions.isFetchingNextPage}
+                        onLoadMore={() => transactions.fetchNextPage()}
+                      />
                     </div>
-                  </div>
-                  <div className="mt-4 overflow-x-auto">
-                    <table className="w-full text-sm text-left">
-                      <thead className="text-xs text-gray-500 dark:text-gray-400">
-                        <tr>
-                          <th className="px-3 py-2">Id</th>
-                          <th className="px-3 py-2">Tipo</th>
-                          <th className="px-3 py-2">Status</th>
-                          {/*
-                            A validade, que é o que distingue um documento
-                            aprovado de um aprovado **caducado** — e um
-                            caducado parece aprovado em qualquer listagem.
-                          */}
-                          <th className="px-3 py-2">Validade</th>
-                          <th className="px-3 py-2">Data</th>
-                          <th className="px-3 py-2"></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {rowsDataDocuments?.length ? (
-                          rowsDataDocuments.map(doc => (
-                            <tr
-                              key={doc.id}
-                              className="border-b border-gray-100 dark:border-gray-700"
-                            >
-                              <td className="px-3 py-2 text-sm">{doc.id}</td>
-                              <td className="px-3 py-2 text-sm">
-                                {getDocumentTypeLabel(doc.type)}
+                  )
+                },
+                {
+                  value: 'topups',
+                  label: 'Carregamentos',
+                  count: topupsCount.data,
+                  content: (
+                    <div className="flex flex-col gap-3">
+                      <div>
+                        <h3 className="text-base font-semibold text-dark dark:text-light">
+                          Carregamentos da carteira
+                        </h3>
+                        <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
+                          Os dois fluxos na mesma lista: as transferências que
+                          o painel confirma e os carregamentos por Unitel
+                          Money, que fecham pelo retorno da operadora.
+                        </p>
+                      </div>
+                      <DataTable
+                        caption="Carregamentos da carteira"
+                        columns={[
+                          { key: 'date', header: 'Data' },
+                          { key: 'amount', header: 'Valor' },
+                          { key: 'method', header: 'Método' },
+                          { key: 'status', header: 'Estado' },
+                          { key: 'proof', header: 'Comprovativo' },
+                          { key: 'reason', header: 'Motivo' }
+                        ]}
+                        state={{
+                          isLoading: topups.isLoading,
+                          isError: !!topups.error,
+                          onRetry: () => void topups.refetch(),
+                          isEmpty: !topups.items.length
+                        }}
+                        empty={{ title: 'Nenhum carregamento' }}
+                      >
+                        {topups.items.map(topup => {
+                          const createdAt = formatDateTimeFromFirestore(
+                            topup.created_at
+                          )
+                          return (
+                            <tr key={topup.id}>
+                              <td className="px-3 py-3 whitespace-nowrap">
+                                {createdAt.date}
+                                <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
+                                  {createdAt.time}
+                                </span>
                               </td>
-                              <td className="px-3 py-2 text-sm text-gray-600 dark:text-gray-300">
-                                <BadgeSimple
-                                  color={
-                                    doc.status === 'approved'
-                                      ? 'green'
-                                      : doc.status === 'pending'
-                                        ? 'orange'
-                                        : 'red'
-                                  }
-                                  label={getDocumentStatusLabel(doc.status)}
+                              <td className="px-3 py-3 font-semibold whitespace-nowrap">
+                                {formatKwanza(topup.amount)}
+                              </td>
+                              <td className="px-3 py-3">
+                                {getWalletTopupMethodTypeLabel(topup.method)}
+                              </td>
+                              <td className="px-3 py-3">
+                                <StatusBadge
+                                  domain="walletTopup"
+                                  value={topup.status}
                                 />
                               </td>
-                              <td className="px-3 py-2 text-sm">
-                                {(() => {
-                                  const label = validityLabel(
-                                    doc as DocumentWithValidity
-                                  )
-                                  return (
-                                    <span
-                                      className={
-                                        label.expired
-                                          ? 'text-red-600 dark:text-red-400 font-medium'
-                                          : 'text-gray-600 dark:text-gray-300'
-                                      }
-                                    >
-                                      {label.text}
-                                    </span>
-                                  )
-                                })()}
+                              <td className="px-3 py-3">
+                                {topup.proof_url ? (
+                                  <a
+                                    href={topup.proof_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-xs font-medium text-primary-300 hover:underline dark:text-primary-100"
+                                  >
+                                    Abrir
+                                  </a>
+                                ) : (
+                                  <span className="text-xs text-gray-400">
+                                    —
+                                  </span>
+                                )}
                               </td>
-                              <td className="px-3 py-2 text-gray-700 dark:text-gray-200">
+                              {/* For a rejected top-up this is the reason the
+                                  admin wrote; for a failed one, what Unitel
+                                  returned. */}
+                              <td className="px-3 py-3 text-xs">
+                                {topup.rejected_reason ??
+                                  topup.failure_message ??
+                                  '—'}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </DataTable>
+                      <ListFooter
+                        count={topupsCount.data}
+                        searching={false}
+                        hasMore={!!topups.hasNextPage}
+                        loadingMore={topups.isFetchingNextPage}
+                        onLoadMore={() => topups.fetchNextPage()}
+                      />
+                    </div>
+                  )
+                },
+                {
+                  value: 'rides',
+                  label: 'Corridas',
+                  count: ridesCount.data,
+                  content: (
+                    <div className="flex flex-col gap-3">
+                      <h3 className="text-base font-semibold text-dark dark:text-light">
+                        Corridas do motorista
+                      </h3>
+                      <DataTable
+                        caption="Corridas do motorista"
+                        columns={[
+                          { key: 'n', header: '#' },
+                          { key: 'passenger', header: 'Passageiro' },
+                          { key: 'pickup', header: 'Origem' },
+                          { key: 'dropoff', header: 'Destino' },
+                          { key: 'amount', header: 'Valor' },
+                          { key: 'status', header: 'Estado' }
+                        ]}
+                        state={{
+                          isLoading: rides.isLoading,
+                          isError: !!rides.error,
+                          onRetry: () => void rides.refetch(),
+                          isEmpty: !rides.items.length
+                        }}
+                        empty={{ title: 'Nenhuma corrida encontrada' }}
+                      >
+                        {rides.items.map((ride, idx) => (
+                          <tr key={ride.id}>
+                            <td className="px-3 py-3">{idx + 1}</td>
+                            <td className="px-3 py-3">{ride.user.name}</td>
+                            <td className="px-3 py-3">
+                              {ride.pickup.name ?? '—'}
+                            </td>
+                            <td className="px-3 py-3">
+                              {ride.dropoff.name ?? '—'}
+                            </td>
+                            <td className="px-3 py-3 font-semibold whitespace-nowrap">
+                              {formatKwanza(rideChargeOnScreen(ride).total)}
+                            </td>
+                            <td className="px-3 py-3">
+                              <StatusBadge domain="ride" value={ride.status} />
+                            </td>
+                          </tr>
+                        ))}
+                      </DataTable>
+                      <ListFooter
+                        count={ridesCount.data}
+                        searching={false}
+                        hasMore={!!rides.hasNextPage}
+                        loadingMore={rides.isFetchingNextPage}
+                        onLoadMore={() => rides.fetchNextPage()}
+                      />
+                    </div>
+                  )
+                },
+                {
+                  value: 'vehicles',
+                  label: 'Veículos',
+                  count: headerCounts.vehicles.data,
+                  content: (
+                    <div className="flex flex-col gap-3">
+                      <h3 className="text-base font-semibold text-dark dark:text-light">
+                        Veículos
+                      </h3>
+                      {rowsDataVehicles?.length ? (
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                          {rowsDataVehicles.map(vehicle => (
+                            <div
+                              key={vehicle.id}
+                              className={`p-4 flex flex-col gap-2 rounded-md border ${
+                                rowDataDriver.vehicle?.id === vehicle.id
+                                  ? 'border-primary-400 ring-2 ring-primary-200/30'
+                                  : 'border-gray-100 dark:border-gray-700'
+                              } bg-white dark:bg-gray-800`}
+                            >
+                              {/* Image */}
+                              <div className="h-28 w-full bg-gray-100 dark:bg-gray-700 rounded-md overflow-hidden flex items-center justify-center">
+                                <img
+                                  src={vehicle.image}
+                                  alt={vehicle.type}
+                                  className="object-cover w-full h-full"
+                                />
+                              </div>
+
+                              {/* Content */}
+                              <div className="flex flex-col items-center justify-between gap-2">
+                                {/* Brand & Actions */}
+                                <div className="w-full flex flex-row items-center justify-between">
+                                  <div className="w-full flex flex-col items-start gap-0">
+                                    <div className="font-medium text-gray-900 dark:text-gray-100">
+                                      {vehicle.brand} - {vehicle.model}
+                                    </div>
+                                    <div className="text-xs text-gray-500 dark:text-gray-400">
+                                      Matrícula: {vehicle.plate}
+                                    </div>
+                                  </div>
+
+                                  <div className="flex flex-row justify-start items-center gap-4">
+                                    <ActionsMenu
+                                      actions={actionsVehicle(vehicle)}
+                                    />
+                                  </div>
+                                </div>
+
+                                {/* Info */}
+                                <div className="w-full flex flex-col items-start justify-start gap-2">
+                                  <div className="w-full flex flex-row items-center justify-start">
+                                    <IoColorPaletteSharp
+                                      size={16}
+                                      className="text-xs text-gray-500 dark:text-gray-400 mr-1"
+                                    />
+                                    <span className="text-xs text-gray-500 dark:text-gray-400 mr-1">
+                                      Cor:{' '}
+                                    </span>
+                                    <span className="text-xs text-gray-700 dark:text-gray-200">
+                                      {vehicle.color}
+                                    </span>
+                                  </div>
+
+                                  <StatusBadge
+                                    domain="vehicle"
+                                    value={vehicle.status}
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <EmptyState
+                          compact
+                          title="Nenhum veículo registado"
+                          description="O motorista ainda não registou nenhum veículo."
+                        />
+                      )}
+                    </div>
+                  )
+                },
+                {
+                  value: 'docs',
+                  label: 'Documentos',
+                  content: (
+                    <div className="flex flex-col gap-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-base font-semibold text-dark dark:text-light">
+                          Documentos submetidos
+                        </h3>
+
+                        {/*
+                          ⚠️ **The insurance is submitted from here, on the
+                          driver's behalf.** There is no screen in their app
+                          that does it (the app gets one in phase 6), and
+                          without the policy no driver can be approved for Moto
+                          Táxi. The policy arrives out of band — WhatsApp,
+                          paper — and is uploaded here.
+                        */}
+                        <div className="flex items-center gap-2">
+                          <input
+                            ref={insuranceInputRef}
+                            type="file"
+                            accept="image/*,application/pdf"
+                            className="hidden"
+                            onChange={e => {
+                              const file = e.target.files?.[0]
+                              if (file) void handleSubmitInsurance(file)
+                            }}
+                          />
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={isSubmittingInsurance}
+                            onClick={() => insuranceInputRef.current?.click()}
+                          >
+                            {isSubmittingInsurance
+                              ? 'A submeter…'
+                              : 'Submeter seguro pelo motorista'}
+                          </Button>
+                        </div>
+                      </div>
+                      <DataTable
+                        caption="Documentos submetidos"
+                        columns={[
+                          { key: 'type', header: 'Tipo' },
+                          { key: 'status', header: 'Estado' },
+                          // The expiry is what tells an approved document
+                          // from an approved EXPIRED one, which looks approved
+                          // in any listing.
+                          { key: 'validity', header: 'Validade' },
+                          { key: 'date', header: 'Submetido em' },
+                          {
+                            key: 'actions',
+                            header: 'Acções',
+                            srOnly: true,
+                            width: 'w-[4rem]'
+                          }
+                        ]}
+                        state={{
+                          isLoading: false,
+                          isError: false,
+                          isEmpty: !rowsDataDocuments?.length
+                        }}
+                        empty={{ title: 'Nenhum documento' }}
+                      >
+                        {rowsDataDocuments?.map(doc => {
+                          const label = validityLabel(
+                            doc as DocumentWithValidity
+                          )
+                          return (
+                            <tr key={doc.id}>
+                              <td
+                                className="px-3 py-3"
+                                title={`Código: ${doc.id}`}
+                              >
+                                {getDocumentTypeLabel(doc.type)}
+                              </td>
+                              <td className="px-3 py-3">
+                                <StatusBadge
+                                  domain="document"
+                                  value={doc.status}
+                                />
+                              </td>
+                              <td className="px-3 py-3">
+                                <span
+                                  className={
+                                    label.expired
+                                      ? 'text-red-600 dark:text-red-400 font-medium'
+                                      : undefined
+                                  }
+                                >
+                                  {label.text}
+                                </span>
+                              </td>
+                              <td className="px-3 py-3">
                                 {
                                   formatDateTimeFromFirestore(
                                     doc.created_at as any
                                   ).date
                                 }
                               </td>
-                              <td className="px-3 py-2 text-gray-700 dark:text-gray-200">
-                                {/* Actions */}
-                                <div className="flex flex-row justify-start items-center gap-4">
-                                  <ActionsMenu actions={actionsDocument(doc)} />
-                                </div>
+                              <td className="px-3 py-3">
+                                <ActionsMenu actions={actionsDocument(doc)} />
                               </td>
                             </tr>
-                          ))
-                        ) : (
-                          <tr>
-                            <td
-                              colSpan={5}
-                              className="text-center py-6 text-sm text-gray-500 dark:text-gray-400"
-                            >
-                              Nenhum documento
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </TabsContent>
-
-              {/* Missões */}
-              <TabsContent value="missions">
-                <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-md dark:border-gray-700">
-                  <DriverProgressTracker driver_id={driverId!} />
-                </div>
-              </TabsContent>
-            </Tabs>
-          </div>
+                          )
+                        })}
+                      </DataTable>
+                    </div>
+                  )
+                },
+                {
+                  value: 'missions',
+                  label: 'Missões',
+                  content: <DriverProgressTracker driver_id={driverId!} />
+                }
+              ]}
+            />
+          </Section>
         </div>
 
-        {/* Right column: perfil rápido e ações */}
+        {/* Right column: quick profile */}
         <aside className="flex flex-col gap-4">
-          {/* Resume */}
-          {/* <div className="w-full bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-lg p-4">
-            <div className="text-sm font-medium text-gray-800 dark:text-gray-100">
-              Resumo Rápido
-            </div>
-            <div className="mt-3 flex flex-col gap-2 text-sm text-gray-600 dark:text-gray-300">
-              <div>
-                <strong>Último acesso:</strong>{' '}
-              </div>
-              <div>
-                <strong>Nº de corridas:</strong>{' '}
-                {'driverMock.stats?.ridesCompleted ?? 0'}
-              </div>
-              <div>
-                <strong>Último pagamento:</strong>{' '}
-                {
-                  "driverMock.lastPayout ? formatCurrency(driverMock.lastPayout) : '-'"
-                }
-              </div>
-            </div>
-            <div className="mt-4 flex gap-2">
-              <Button
-                // size="sm"
-                onClick={() => alert('Enviar notificação')}
-              >
-                Notificar
-              </Button>
-              <Button
-                // size="sm"
-                onClick={() => alert('Bloquear motorista')}
-              >
-                Bloquear
-              </Button>
-            </div>
-          </div> */}
-
-          {/* Documents */}
-          <div className="w-full bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-lg p-4">
-            <div className="text-sm font-medium text-gray-800 dark:text-gray-100">
-              Documentos principais
-            </div>
-            <div className="mt-3 space-y-2 text-sm">
-              <div className="flex flex-row items-center justify-start gap-2">
-                Carta de condução:{' '}
-                {docDriverLicense ? (
-                  <span className="text-green-600 dark:text-green-400">
-                    ✓ Validado
-                  </span>
-                ) : (
-                  <span className="text-orange-600 dark:text-orange-400">
-                    ⏳ Pendente
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-row items-center justify-start gap-2">
-                BI Frente:{' '}
-                {docIdFront ? (
-                  <span className="text-green-600 dark:text-green-400">
-                    ✓ Validado
-                  </span>
-                ) : (
-                  <span className="text-orange-600 dark:text-orange-400">
-                    ⏳ Pendente
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-row items-center justify-start gap-2">
-                BI verso:{' '}
-                {docIdBack ? (
-                  <span className="text-green-600 dark:text-green-400">
-                    ✓ Validado
-                  </span>
-                ) : (
-                  <span className="text-orange-600 dark:text-orange-400">
-                    ⏳ Pendente
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
+          <Section title="Documentos principais">
+            <ul className="flex flex-col gap-3 text-sm text-gray-700 dark:text-gray-200">
+              {(
+                [
+                  ['Carta de condução', docDriverLicense],
+                  ['BI (frente)', docIdFront],
+                  ['BI (verso)', docIdBack]
+                ] as const
+              ).map(([label, doc]) => (
+                <li
+                  key={label}
+                  className="flex flex-row items-center justify-between gap-2"
+                >
+                  {label}
+                  <StatusBadge
+                    domain="document"
+                    value={doc ? 'approved' : 'pending'}
+                  />
+                </li>
+              ))}
+            </ul>
+          </Section>
         </aside>
       </div>
 

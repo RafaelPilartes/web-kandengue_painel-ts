@@ -43,7 +43,7 @@ export const DriverProgressTracker: React.FC<DriverProgressTrackerProps> = ({
       } else {
         showToast(
           'success',
-          `Progresso recalculado: ${result.changed} de ${result.missions} missão(ões) actualizada(s).`
+          `Progresso recalculado: ${result.changed} de ${result.missions} missões actualizadas.`
         )
       }
 
@@ -76,7 +76,7 @@ export const DriverProgressTracker: React.FC<DriverProgressTrackerProps> = ({
         type_paid
       })
       if (result.paid) {
-        showToast('success', 'Pagamento registrado com sucesso!')
+        showToast('success', 'Pagamento registado.')
       } else {
         showToast('info', 'Esta missão já tinha sido paga.')
       }
@@ -97,7 +97,7 @@ export const DriverProgressTracker: React.FC<DriverProgressTrackerProps> = ({
     <div className="flex flex-col gap-6">
       <div className="flex justify-between items-center">
         <h4 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
-          Progresso das Missões Ativas
+          Progresso das missões activas
         </h4>
         {can('manage_missions') && (
         <button
@@ -109,7 +109,7 @@ export const DriverProgressTracker: React.FC<DriverProgressTrackerProps> = ({
             size={14}
             className={recalculateProgress.isPending ? 'animate-spin' : ''}
           />
-          Recalcular Progresso
+          Recalcular progresso
         </button>
         )}
       </div>
@@ -117,7 +117,7 @@ export const DriverProgressTracker: React.FC<DriverProgressTrackerProps> = ({
       {activeMissions.length === 0 ? (
         <div className="bg-gray-50 dark:bg-gray-800/50 rounded-xl p-8 text-center border-2 border-dashed border-gray-200 dark:border-gray-700">
           <p className="text-gray-500 dark:text-gray-400">
-            Nenhuma missão ativa no momento.
+            Nenhuma missão activa neste momento.
           </p>
         </div>
       ) : (
