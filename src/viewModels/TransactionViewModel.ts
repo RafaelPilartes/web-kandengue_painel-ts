@@ -14,20 +14,6 @@ import { withAudit } from '@/observability/audit'
 export function useTransactionsActions() {
   const queryClient = useQueryClient()
 
-  /** Buscar lista de transações por field */
-  const fetchAllTransactionsByField = async (
-    field: FieldPath<TransactionEntity>,
-    value: any,
-    limit?: number
-  ) => {
-    try {
-      return await transactionUseCase.executeGetAllByField(field, value, limit)
-    } catch (err) {
-      console.error('Erro ao buscar transações por campo:', err)
-      return null
-    }
-  }
-
   /** Criar transação */
   const createTransaction = useMutation({
     mutationFn: (transaction: Omit<TransactionEntity, 'id'>) =>
@@ -122,7 +108,6 @@ export function useTransactionsActions() {
 
   return {
 
-    fetchAllTransactionsByField,
     fetchOneTransactionByField,
 
     createTransaction,

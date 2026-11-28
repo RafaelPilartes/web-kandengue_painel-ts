@@ -16,24 +16,6 @@ import { rangeKey, type DateRange } from '@/utils/dateRange'
 export function useWalletTopupRequestsActions() {
   const queryClient = useQueryClient()
 
-  /** Buscar lista de Carteiras por field */
-  const fetchAllWalletTopupRequestsByField = async (
-    field: FieldPath<WalletTopupRequestEntity>,
-    value: any,
-    limit?: number
-  ) => {
-    try {
-      return await walletTopupRequestUseCase.executeGetAllByField(
-        field,
-        value,
-        limit
-      )
-    } catch (err) {
-      console.error('Erro ao buscar solicitações por campo:', err)
-      return null
-    }
-  }
-
   /** Criar carteira */
   const createWalletTopupRequest = useMutation({
     mutationFn: (walletTopupRequest: Omit<WalletTopupRequestEntity, 'id'>) =>
@@ -161,7 +143,6 @@ export function useWalletTopupRequestsActions() {
 
   return {
 
-    fetchAllWalletTopupRequestsByField,
     fetchOneWalletTopupByField,
 
     createWalletTopupRequest,

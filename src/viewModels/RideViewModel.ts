@@ -10,6 +10,7 @@ import { useEffect, useRef } from 'react'
 import { withAudit } from '@/observability/audit'
 import { ACTIVE_RIDE_STATUSES } from '@/constants/rideStatus'
 import { rangeKey, type DateRange } from '@/utils/dateRange'
+import { ridePersonFilter } from '@/utils/personFilter'
 
 /**
  * Mutations, fetchers and helpers of rides — no list query, so a caller
@@ -17,20 +18,6 @@ import { rangeKey, type DateRange } from '@/utils/dateRange'
  */
 export function useRidesActions() {
   const queryClient = useQueryClient()
-
-  /** Buscar lista de corridas por field */
-  const fetchAllRidesByField = async (
-    field: FieldPath<RideEntity>,
-    value: any,
-    limit?: number
-  ) => {
-    try {
-      return await rideUseCase.executeGetAllByField(field, value, limit)
-    } catch (err) {
-      console.error('Erro ao buscar corridas por campo:', err)
-      return null
-    }
-  }
 
   /** Criar corrida */
   const createRide = useMutation({
@@ -222,7 +209,6 @@ export function useRidesActions() {
   return {
     markFareReviewed,
 
-    fetchAllRidesByField,
     fetchOneRideByField,
 
     createRide,
@@ -301,6 +287,49 @@ export function useRideIdSearch(term: string) {
     },
     enabled: id.length >= SEARCH_MIN_LENGTH && !id.includes('/'),
     staleTime: 30_000
+  })
+}
+
+/** Rides of one person (driver or passenger), as a filter the DAO understands. */
+export function personRidesFilter(
+  entity: 'drivers' | 'users',
+  id: string,
+  status?: RideEntity['status']
+): Partial<RideEntity> {
+  return { ...ridePersonFilter<RideEntity>({ entity, id }), ...(status && { status }) }
+}
+
+/** A driver's completed rides and what they earned: one aggregate read. */
+export function useDriverRideTotals(driverId: string | undefined) {
+  return useQuery({
+    queryKey: [firebaseCollections.rides.root, 'aggregate', 'driver', driverId],
+    queryFn: () =>
+      rideUseCase.executeAggregate(
+        { filters: personRidesFilter('drivers', driverId!, 'completed') },
+        {
+          n: { op: 'count' },
+          driver: { op: 'sum', field: 'fare.payouts.driver_earnings' }
+        }
+      ),
+    enabled: !!driverId,
+    staleTime: 60_000
+  })
+}
+
+/** A passenger's completed rides and what they spent: one aggregate read. */
+export function usePassengerRideTotals(userId: string | undefined) {
+  return useQuery({
+    queryKey: [firebaseCollections.rides.root, 'aggregate', 'passenger', userId],
+    queryFn: () =>
+      rideUseCase.executeAggregate(
+        { filters: personRidesFilter('users', userId!, 'completed') },
+        {
+          n: { op: 'count' },
+          spent: { op: 'sum', field: 'fare.total' }
+        }
+      ),
+    enabled: !!userId,
+    staleTime: 60_000
   })
 }
 

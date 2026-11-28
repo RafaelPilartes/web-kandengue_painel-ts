@@ -12,9 +12,14 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { ClipboardList, Mail, Phone, Wallet, XCircle } from 'lucide-react'
 import { RideDetailsDrawer } from './components/RideDetailsDrawer'
 import { useUsersActions } from '@/viewModels/UserViewModel'
-import { calculatePassengerExpenses } from '@/utils/rideTotals'
 import type { UserInterface } from '@/interfaces/IUser'
-import { useRidesActions } from '@/viewModels/RideViewModel'
+import {
+  personRidesFilter,
+  usePassengerRideTotals,
+  useRidesCount,
+  useRidesList
+} from '@/viewModels/RideViewModel'
+import { ListFooter } from '@/components/ListFooter'
 import type { RideInterface } from '@/interfaces/IRide'
 import { formatDateTimeFromFirestore } from '@/utils/date'
 import { formatMoney, formatKwanza } from '@/utils/number'
@@ -25,83 +30,76 @@ export function UserViewPage() {
   const { clientId } = useParams<{ clientId: string }>()
   // const navigate = useNavigate()
 
-  const [isLoading, setIsLoading] = useState(true)
-
   const { fetchUserById } = useUsersActions()
-  const { fetchAllRidesByField } = useRidesActions()
 
   // Data
   const [rowDataUser, setRowDataUser] = useState<UserInterface | null>(null)
-  const [rowsDataRides, setRowsDataRides] = useState<RideInterface[] | null>(
-    null
+  const [isLoading, setIsLoading] = useState(true)
+  const [missingId, setMissingId] = useState(false)
+
+  // Header totals: aggregate reads instead of counting loaded rides.
+  const totals = usePassengerRideTotals(clientId)
+  const canceledCount = useRidesCount(
+    clientId ? personRidesFilter('users', clientId, 'canceled') : undefined,
+    undefined,
+    !!clientId
   )
-  const [passengerExpenses, setPassengerExpenses] = useState<number>(0)
+
+  const ridesFilters = clientId ? personRidesFilter('users', clientId) : {}
+  const rides = useRidesList({ filters: ridesFilters, enabled: !!clientId })
+  const ridesCount = useRidesCount(ridesFilters, undefined, !!clientId)
 
   // Drawer state
   const [selectedRide, setSelectedRide] = useState<RideInterface | null>(null)
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
 
-  // Function
   useEffect(() => {
-    const fetchData = async () => {
-      setIsLoading(true)
-
-      if (!clientId) {
-        alert('Não foi fornecido id do motorista')
-        return
-      }
-
-      try {
-        // Executa ambas as requisições em paralelo
-        const [dataUser, dataRides] = await Promise.all([
-          fetchUserById(clientId),
-          fetchAllRidesByField('user.id', clientId, 5000)
-        ])
-
-        // Lida com User
-        if (!dataUser) {
-          console.error('Erro ao buscar motoristas')
-        } else {
-          setRowDataUser(dataUser)
-        }
-        // Lida com Rides
-        if (!dataRides) {
-          console.error('Erro ao buscar corridas')
-        } else {
-          setRowsDataRides(dataRides.data)
-        }
-      } catch (error) {
-        console.error('Erro ao buscar dados:', error)
-      } finally {
-        setIsLoading(false)
-      }
+    if (!clientId) {
+      setMissingId(true)
+      setIsLoading(false)
+      return
     }
 
-    fetchData()
-  }, [])
+    let cancelled = false
+    setMissingId(false)
+    setIsLoading(true)
+    setRowDataUser(null)
 
-  useEffect(() => {
-    if (rowsDataRides) {
-      const earnings = calculatePassengerExpenses(rowsDataRides)
-      setPassengerExpenses(earnings)
+    fetchUserById(clientId)
+      .then(dataUser => {
+        if (cancelled) return
+        if (!dataUser) console.error('Erro ao buscar passageiro')
+        else setRowDataUser(dataUser)
+      })
+      .catch(error => console.error('Erro ao buscar dados:', error))
+      .finally(() => {
+        if (!cancelled) setIsLoading(false)
+      })
+
+    return () => {
+      cancelled = true
     }
-  }, [rowsDataRides])
+    // `fetchUserById` is recreated on every render; the id is the real input.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clientId])
 
   if (isLoading) {
     return (
       <div className="w-full min-h-[60vh] flex flex-row items-center justify-center gap-4">
         <span className="text-2xl text-gray-700 dark:text-gray-200">
-          Carregando dados do motorista
+          Carregando dados do passageiro
         </span>
         <Spinner size={36} className="animate-spin text-primary-500" />
       </div>
     )
   }
 
-  if (!rowDataUser) {
+  if (missingId || !rowDataUser) {
     return (
       <div className="p-8 text-center text-sm text-gray-600 dark:text-gray-300">
-        Motorista não encontrado.
+        {missingId
+          ? 'Não foi fornecido o id do passageiro.'
+          : 'Passageiro não encontrado.'}
       </div>
     )
   }
@@ -171,17 +169,17 @@ export function UserViewPage() {
         <Card
           title="Total gasto com corridas"
           icon={<Wallet />}
-          value={formatKwanza(passengerExpenses as number)}
+          value={totals.data ? formatKwanza(totals.data.spent) : '…'}
         />
         <Card
           title="Corridas Concluídas"
           icon={<ClipboardList />}
-          value={`${rowsDataRides?.filter((r) => r.status === 'completed').length || 0}`}
+          value={`${totals.data?.n ?? '…'}`}
         />
         <Card
           title="Corridas Canceladas"
           icon={<XCircle className="text-red-500" />}
-          value={`${rowsDataRides?.filter((r) => r.status === 'canceled').length || 0}`}
+          value={`${canceledCount.data ?? '…'}`}
         />
       </div>
 
@@ -212,7 +210,8 @@ export function UserViewPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {rowsDataRides?.map((ride, idx) => (
+                        {rides.items.length ? (
+                          rides.items.map((ride, idx) => (
                           <tr
                             key={ride.id}
                             className="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800/50 cursor-pointer transition-colors"
@@ -238,7 +237,8 @@ export function UserViewPage() {
                               {getRideStatusLabel(ride.status)}
                             </td>
                           </tr>
-                        )) || (
+                          ))
+                        ) : (
                           <tr>
                             <td colSpan={6} className="text-center py-6">
                               Nenhuma corrida encontrada.
@@ -248,6 +248,13 @@ export function UserViewPage() {
                       </tbody>
                     </table>
                   </div>
+                  <ListFooter
+                    count={ridesCount.data}
+                    searching={false}
+                    hasMore={!!rides.hasNextPage}
+                    loadingMore={rides.isFetchingNextPage}
+                    onLoadMore={() => rides.fetchNextPage()}
+                  />
                 </div>
               </TabsContent>
             </Tabs>
