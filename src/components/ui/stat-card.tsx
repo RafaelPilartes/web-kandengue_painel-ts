@@ -25,7 +25,8 @@ export function StatCard({
   icon,
   tone = 'neutral',
   to,
-  query
+  query,
+  className: extraClassName
 }: {
   label: string
   value: ReactNode
@@ -34,6 +35,8 @@ export function StatCard({
   tone?: StatTone
   /** The whole card becomes a link. */
   to?: string
+  /** Extra classes on the card, e.g. a border when it sits inside a Panel. */
+  className?: string
   query?: { isLoading: boolean; isError: boolean; onRetry: () => void }
 }) {
   // A retry button cannot live inside a link, so a failed read drops the link.
@@ -41,7 +44,8 @@ export function StatCard({
   const className = cn(
     'flex w-full flex-col gap-1 rounded-md bg-light p-5 dark:bg-dark',
     asLink &&
-      'transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-200'
+      'transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-200',
+    extraClassName
   )
   const body = (
     <>

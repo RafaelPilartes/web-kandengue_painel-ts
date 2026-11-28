@@ -34,6 +34,8 @@ export function InputFloatingLabel({
               <input
                 {...field}
                 {...inputProps}
+                // No default value yet (login form): never hand React `undefined`.
+                value={field.value ?? ''}
                 className={cn(
                   `text-sm w-full ${
                     Icon ? 'ml-2' : 'ml-0'

@@ -49,7 +49,7 @@ export function AdminPage() {
 
   const admins = search.active ? (found.data ?? []) : list.items
   const isLoadingAdmins = search.active ? found.isLoading : list.isLoading
-  const isErrorAdmins = search.active ? found.isError : !!list.error
+  const isErrorAdmins = search.active ? found.isError : !!list.error && list.items.length === 0
   const retryAdmins = search.active ? found.refetch : list.refetch
   const confirm = useConfirm()
 
@@ -203,6 +203,7 @@ export function AdminPage() {
             searchResults={admins.length}
             hasMore={!!list.hasNextPage}
             loadingMore={list.isFetchingNextPage}
+            loadError={!search.active && !!list.error && list.items.length > 0}
             onLoadMore={() => list.fetchNextPage()}
           />
         }

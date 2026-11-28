@@ -78,7 +78,7 @@ export function validityLabel(
   if (!doc.expires_at) return { text: 'sem validade', expired: false }
   const expired = isExpired(doc, now)
   return {
-    text: `${expired ? 'caducou' : 'válido até'} ${dayInLuanda(doc.expires_at)}`,
+    text: `${expired ? 'caducou' : 'válido até'} ${dayInLuanda(doc.expires_at).split('-').reverse().join('/')}`,
     expired
   }
 }

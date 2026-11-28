@@ -126,12 +126,14 @@ export function MyWorkPanel() {
     >
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard
+          className="border border-gray-200 dark:border-gray-700"
           icon={<CheckCircle2 size={18} />}
           label="Tarefas abertas"
           value={totals ? totals.open : '—'}
           to={routsNameMain.work.tasks}
         />
         <StatCard
+          className="border border-gray-200 dark:border-gray-700"
           icon={<Timer size={18} />}
           label="Tarefas atrasadas"
           value={totals ? totals.overdue : '—'}
@@ -139,6 +141,7 @@ export function MyWorkPanel() {
           to={routsNameMain.work.tasks}
         />
         <StatCard
+          className="border border-gray-200 dark:border-gray-700"
           icon={<FolderKanban size={18} />}
           label="Projectos"
           value={myProjects.length}

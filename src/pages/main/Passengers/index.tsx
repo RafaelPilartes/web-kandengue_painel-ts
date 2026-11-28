@@ -52,7 +52,7 @@ export function UserPage() {
 
   const users = search.active ? (found.data ?? []) : list.items
   const isLoadingUsers = search.active ? found.isLoading : list.isLoading
-  const isErrorUsers = search.active ? found.isError : !!list.error
+  const isErrorUsers = search.active ? found.isError : !!list.error && list.items.length === 0
   const retryUsers = search.active ? found.refetch : list.refetch
   const confirm = useConfirm()
 
@@ -196,6 +196,7 @@ export function UserPage() {
             searchResults={users.length}
             hasMore={!!list.hasNextPage}
             loadingMore={list.isFetchingNextPage}
+            loadError={!search.active && !!list.error && list.items.length > 0}
             onLoadMore={() => list.fetchNextPage()}
           />
         }

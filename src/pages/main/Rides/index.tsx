@@ -76,7 +76,7 @@ export function RidesPage() {
 
   const rides = search.active ? (found.data ?? []) : list.items
   const isLoadingRides = search.active ? found.isLoading : list.isLoading
-  const isErrorRides = search.active ? found.isError : !!list.error
+  const isErrorRides = search.active ? found.isError : !!list.error && list.items.length === 0
   const retryRides = search.active ? found.refetch : list.refetch
 
   // The ride named in the URL, when there is one.
@@ -96,6 +96,13 @@ export function RidesPage() {
     showToast('error', 'Corrida não encontrada.')
     navigate(routsNameMain.rides.index, { replace: true })
   }, [notFound, navigate])
+
+  const detailFailed = !!deliveryId && detail.isError
+  useEffect(() => {
+    if (!detailFailed) return
+    showToast('error', 'Não foi possível abrir a corrida. Tente de novo.')
+    navigate(routsNameMain.rides.index, { replace: true })
+  }, [detailFailed, navigate])
 
   const breadcrumbs = [{ label: 'Corridas' }, { label: 'Todas' }]
 
@@ -212,6 +219,7 @@ export function RidesPage() {
             searchResults={rides.length}
             hasMore={!!list.hasNextPage}
             loadingMore={list.isFetchingNextPage}
+            loadError={!search.active && !!list.error && list.items.length > 0}
             onLoadMore={() => list.fetchNextPage()}
           />
         }

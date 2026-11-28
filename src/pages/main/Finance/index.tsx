@@ -200,6 +200,9 @@ export function FinancePage() {
 
 type CardsQuery = ReturnType<typeof useFinanceCards>
 
+/** The cards sit inside a Panel of the same background: the border keeps them visible. */
+const CARD_BORDER = 'border border-gray-200 dark:border-gray-700'
+
 function Cards({
   query,
   person,
@@ -245,6 +248,7 @@ function Cards({
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard
+          className={CARD_BORDER}
           label="Total pago pelos clientes"
           tone="brand"
           value={formatKwanza(cards.paid)}
@@ -254,11 +258,12 @@ function Cards({
               : undefined
           }
         />
-        <StatCard label="Receita da empresa" value={formatKwanza(cards.company)} />
-        <StatCard label="Ganhos dos motoristas" value={formatKwanza(cards.driver)} />
-        <StatCard label="Fundo de pensão" value={formatKwanza(cards.pension)} />
-        <StatCard label="Corridas concluídas" value={count(cards.ridesCompleted)} />
+        <StatCard className={CARD_BORDER} label="Receita da empresa" value={formatKwanza(cards.company)} />
+        <StatCard className={CARD_BORDER} label="Ganhos dos motoristas" value={formatKwanza(cards.driver)} />
+        <StatCard className={CARD_BORDER} label="Fundo de pensão" value={formatKwanza(cards.pension)} />
+        <StatCard className={CARD_BORDER} label="Corridas concluídas" value={count(cards.ridesCompleted)} />
         <StatCard
+          className={CARD_BORDER}
           label="Carregamentos"
           value={topups}
           hint={

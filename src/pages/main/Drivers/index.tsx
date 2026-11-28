@@ -52,7 +52,7 @@ export function DriverPage() {
 
   const drivers = search.active ? (found.data ?? []) : list.items
   const isLoadingDrivers = search.active ? found.isLoading : list.isLoading
-  const isErrorDrivers = search.active ? found.isError : !!list.error
+  const isErrorDrivers = search.active ? found.isError : !!list.error && list.items.length === 0
   const retryDrivers = search.active ? found.refetch : list.refetch
   const confirm = useConfirm()
 
@@ -202,6 +202,7 @@ export function DriverPage() {
             searchResults={drivers.length}
             hasMore={!!list.hasNextPage}
             loadingMore={list.isFetchingNextPage}
+            loadError={!search.active && !!list.error && list.items.length > 0}
             onLoadMore={() => list.fetchNextPage()}
           />
         }

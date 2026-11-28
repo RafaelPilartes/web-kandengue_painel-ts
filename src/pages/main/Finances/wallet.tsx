@@ -79,7 +79,7 @@ export function WalletsPage() {
 
   const wallets = search.active ? (found.data ?? []) : list.items
   const isLoadingWallets = search.active ? found.isLoading : list.isLoading
-  const isErrorWallets = search.active ? found.isError : !!list.error
+  const isErrorWallets = search.active ? found.isError : !!list.error && list.items.length === 0
   const retryWallets = search.active ? found.refetch : list.refetch
 
   // Estados para modais
@@ -232,6 +232,7 @@ export function WalletsPage() {
             searchResults={wallets.length}
             hasMore={!!list.hasNextPage}
             loadingMore={list.isFetchingNextPage}
+            loadError={!search.active && !!list.error && list.items.length > 0}
             onLoadMore={() => list.fetchNextPage()}
           />
         }

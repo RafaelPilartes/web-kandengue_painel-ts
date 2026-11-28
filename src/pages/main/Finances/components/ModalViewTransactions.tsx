@@ -69,7 +69,7 @@ export function ModalViewTransactions({
             />
           ))}
         </div>
-      ) : list.error ? (
+      ) : list.error && transactions.length === 0 ? (
         <EmptyState
           variant="error"
           compact
@@ -90,6 +90,7 @@ export function ModalViewTransactions({
             searching={false}
             hasMore={!!list.hasNextPage}
             loadingMore={list.isFetchingNextPage}
+            loadError={!!list.error && transactions.length > 0}
             onLoadMore={() => list.fetchNextPage()}
           />
         </div>

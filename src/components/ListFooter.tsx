@@ -10,6 +10,8 @@ interface ListFooterProps {
   searchResults?: number;
   hasMore: boolean;
   loadingMore: boolean;
+  /** The last request failed while rows were already on screen: say so, keep the rows. */
+  loadError?: boolean;
   onLoadMore: () => void;
 }
 
@@ -22,6 +24,7 @@ export function ListFooter({
   searchResults = 0,
   hasMore,
   loadingMore,
+  loadError = false,
   onLoadMore,
 }: ListFooterProps) {
   const totalLabel =
@@ -36,6 +39,11 @@ export function ListFooter({
             : `${searchResults} resultados da pesquisa`
           : totalLabel}
       </p>
+      {!searching && loadError && (
+        <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+          Não foi possível carregar mais resultados. Tente de novo.
+        </p>
+      )}
       {!searching && (
         <LoadMore
           hasMore={hasMore}

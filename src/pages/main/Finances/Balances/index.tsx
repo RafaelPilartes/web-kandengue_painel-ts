@@ -40,6 +40,7 @@ export function BalancesPage() {
     scanLimit,
     minimo,
     isLoading,
+    isError,
     refetch
   } = useLowBalanceViewModel()
 
@@ -72,18 +73,18 @@ export function BalancesPage() {
           label="Abaixo do mínimo"
           value={`${emFalta.length} de ${total} carteiras`}
           tone={emFalta.length > 0 ? 'warning' : 'neutral'}
-          query={{ isLoading, isError: false, onRetry: () => void refetch() }}
+          query={{ isLoading, isError, onRetry: () => void refetch() }}
         />
         <StatCard
           label="Com saldo negativo"
           value={`${negativas} ${negativas === 1 ? 'carteira' : 'carteiras'}`}
           tone={negativas > 0 ? 'danger' : 'neutral'}
-          query={{ isLoading, isError: false, onRetry: () => void refetch() }}
+          query={{ isLoading, isError, onRetry: () => void refetch() }}
         />
         <StatCard
           label="Falta carregar, ao todo"
           value={formatKwanza(somaEmFalta)}
-          query={{ isLoading, isError: false, onRetry: () => void refetch() }}
+          query={{ isLoading, isError, onRetry: () => void refetch() }}
         />
       </div>
 
@@ -106,7 +107,7 @@ export function BalancesPage() {
           caption="Motoristas com o saldo abaixo do mínimo"
           state={{
             isLoading,
-            isError: false,
+            isError,
             isEmpty: emFalta.length === 0
           }}
           empty={{

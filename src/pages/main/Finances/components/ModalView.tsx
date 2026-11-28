@@ -69,7 +69,7 @@ export function ModalViewWallet({
         <div>
           <dt className="mb-1 text-sm text-gray-500 dark:text-gray-400">Moeda</dt>
           <dd className="text-dark dark:text-light">
-            {CURRENCY_LABELS[baseInfo.currency] ?? '—'}
+            {CURRENCY_LABELS[baseInfo.currency] ?? baseInfo.currency ?? '—'}
           </dd>
         </div>
       </dl>

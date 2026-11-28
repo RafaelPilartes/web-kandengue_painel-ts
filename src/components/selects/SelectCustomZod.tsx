@@ -49,7 +49,7 @@ export function SelectCustomZod({
             error={error?.message}
             value={field.value ?? ''}
             disabled={isDisabled}
-            placeholder="Selecione uma opção"
+            placeholder="Seleccione uma opção"
             options={options}
             onChange={e => {
               field.onChange(e.target.value) // updates the form value

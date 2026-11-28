@@ -50,7 +50,7 @@ export function SelectSearchableCustom({
         options={options}
         isDisabled={isDisabled}
         classNamePrefix="react-select"
-        placeholder="Selecione"
+        placeholder="Seleccione"
         isSearchable
         isClearable
         value={selectedOption}
