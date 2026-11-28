@@ -1,5 +1,5 @@
 import { useParams } from 'react-router-dom'
-import { Check, X, DollarSign } from 'lucide-react'
+import { DollarSign } from 'lucide-react'
 import { routsNameMain } from '@/constants/routsName'
 import {
   useWithdrawalDetailViewModel,
@@ -16,9 +16,10 @@ import { Section } from '@/components/ui/panel'
 import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { DataTable, type DataTableColumn } from '@/components/list/DataTable'
+import { ReviewDecisionBar } from '@/components/review/ReviewDecisionBar'
+import { WITHDRAWAL_REJECTION_PRESETS } from '@/constants/reviewReasons'
 
 const earningColumns: DataTableColumn[] = [
-  { key: 'promotion', header: 'Promoção', width: 'min-w-[8rem]' },
   { key: 'ride', header: 'Corrida', width: 'min-w-[6rem]' },
   { key: 'type', header: 'Tipo de recompensa', width: 'min-w-[8rem]' },
   { key: 'amount', header: 'Valor', width: 'min-w-[7rem]' },
@@ -44,14 +45,6 @@ export function WithdrawalDetailsPage() {
   const handleApprove = async () => {
     if (!withdrawal) return
     const amount = formatKwanza(withdrawal.total_amount)
-    const holder = withdrawal.payment_details.account_holder
-    const confirmed = await confirm({
-      title: `Aprovar o saque de ${amount} para ${holder}?`,
-      description:
-        'Depois de aprovado, o saque fica pronto para ser pago ao titular da conta.',
-      confirmLabel: 'Aprovar saque'
-    })
-    if (!confirmed) return
 
     try {
       const result = await approve.mutateAsync(withdrawal.id)
@@ -67,25 +60,13 @@ export function WithdrawalDetailsPage() {
     }
   }
 
-  const handleReject = async () => {
+  const handleReject = async (reason: string) => {
     if (!withdrawal) return
-    const amount = formatKwanza(withdrawal.total_amount)
-    const result = await confirm({
-      title: `Rejeitar o saque de ${amount}?`,
-      description: 'Os ganhos incluídos voltam a “pendente”.',
-      confirmLabel: 'Rejeitar saque',
-      tone: 'danger',
-      reason: {
-        label: 'Motivo da rejeição',
-        placeholder: 'Ex.: dados bancários inválidos…'
-      }
-    })
-    if (typeof result !== 'object') return
 
     try {
       const outcome = await reject.mutateAsync({
         id: withdrawal.id,
-        reason: result.reason
+        reason
       })
       if (outcome.changed) {
         showToast(
@@ -199,21 +180,38 @@ export function WithdrawalDetailsPage() {
             </Section>
 
             <Section
-              title="Acções"
+              title="Decisão"
               description={
                 withdrawal.status === 'pending'
                   ? 'Aprove o saque antes de o marcar como pago.'
                   : undefined
               }
             >
-              <div className="flex flex-col gap-2">
-                <Button
-                  icon={<Check size={16} aria-hidden="true" />}
-                  disabled={!canApprove || submitting}
-                  onClick={() => void handleApprove()}
-                >
-                  Aprovar saque
-                </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {(canApprove || canReject) && (
+                  <ReviewDecisionBar
+                    decision={{
+                      approveLabel: 'Aprovar saque',
+                      rejectLabel: 'Rejeitar saque',
+                      approveConfirm: {
+                        title: `Aprovar o saque de ${formatKwanza(withdrawal.total_amount)} para ${withdrawal.payment_details.account_holder}?`,
+                        description:
+                          'Depois de aprovado, o saque fica pronto para ser pago ao titular da conta.'
+                      },
+                      approveDisabled: !canApprove,
+                      rejectConfirm: {
+                        title: `Rejeitar o saque de ${formatKwanza(withdrawal.total_amount)}?`,
+                        description: 'Os ganhos incluídos voltam a “pendente”.'
+                      },
+                      reasonHint:
+                        'Fica no registo do painel; o utilizador não o vê na app.',
+                      presets: WITHDRAWAL_REJECTION_PRESETS,
+                      onApprove: handleApprove,
+                      onReject: handleReject,
+                      isPending: submitting
+                    }}
+                  />
+                )}
                 <Button
                   variant="secondary"
                   icon={<DollarSign size={16} aria-hidden="true" />}
@@ -221,14 +219,6 @@ export function WithdrawalDetailsPage() {
                   onClick={() => void handleMarkAsPaid()}
                 >
                   Marcar como pago
-                </Button>
-                <Button
-                  variant="danger"
-                  icon={<X size={16} aria-hidden="true" />}
-                  disabled={!canReject || submitting}
-                  onClick={() => void handleReject()}
-                >
-                  Rejeitar saque
                 </Button>
               </div>
             </Section>
@@ -250,7 +240,6 @@ export function WithdrawalDetailsPage() {
             >
               {earnings.map(e => (
                 <tr key={e.id} className="transition-colors">
-                  <td className="px-3 py-3 font-mono text-xs">{e.promotion_id}</td>
                   <td className="px-3 py-3">
                     <CopyIdButton value={e.ride_id} label="ID da corrida" />
                   </td>
