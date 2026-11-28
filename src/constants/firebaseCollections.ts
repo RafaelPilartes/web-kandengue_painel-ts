@@ -191,5 +191,12 @@ export const firebaseCollections = {
   pricingAuditLogs: {
     root: 'pricingAuditLogs',
     single: (logId: string) => `pricingAuditLogs/${logId}`
+  },
+
+  // Daily summaries written by a server function; admin read-only. The
+  // document id is the Luanda day, 'YYYY-MM-DD'.
+  metricsDaily: {
+    root: 'metrics_daily',
+    single: (day: string) => `metrics_daily/${day}`
   }
 }

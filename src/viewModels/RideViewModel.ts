@@ -4,19 +4,11 @@ import { useCursorList } from '@/hooks/useCursorList'
 import { SEARCH_MIN_LENGTH } from '@rafaelpilartes/kandengue-shared/functions'
 import { rideUseCase } from '@/domain/usecases/rideUseCase'
 import { RideEntity } from '@/core/entities/Ride'
-import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
-import { useEffect, useMemo, useRef } from 'react'
-import type { BreakdownType, RideFareInterface } from '@/interfaces/IRideFare'
-import type { PayoutsType } from '@/types/ride'
+import { useEffect, useRef } from 'react'
 import { withAudit } from '@/observability/audit'
-import { toRideExportRows } from '@/utils/exportRows'
-import {
-  calculateCompanyProfit,
-  calculateDriverEarnings,
-  calculatePassengerExpenses
-} from '@/utils/rideTotals'
+import { ACTIVE_RIDE_STATUSES } from '@/constants/rideStatus'
 
 /**
  * Mutations, fetchers and helpers of rides — no list query, so a caller
@@ -236,127 +228,12 @@ export function useRidesActions() {
     updateRide,
     deleteRide,
     fetchRideById,
-    calculateCompanyProfit,
-    calculateDriverEarnings,
-    calculatePassengerExpenses,
 
     // REALTIME
     listenRideRealtime,
     listenByField,
     listenAllByField,
     listenAll
-  }
-}
-
-export function useRidesViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
-  filters?: Partial<RideEntity>
-) {
-  const actions = useRidesActions()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de corridas */
-  const {
-    data: ridesResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<RideEntity[]>>({
-    queryKey: [
-      firebaseCollections.rides.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () => rideUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 60_000 // cache 1min
-  })
-
-  const dataToExport = useMemo(
-    () => toRideExportRows(ridesResponse?.data ?? []),
-    [ridesResponse?.data]
-  )
-
-  const metrics = useMemo(() => {
-    const totalRides = ridesResponse?.data.length ?? 0
-    let completed = 0
-    let canceled = 0
-    let totalRevenue = 0
-    let totalDistance = 0
-    let sumBaseFare = 0
-    let sumDistanceCost = 0
-    let sumWaitCost = 0
-    let sumInsurance = 0
-    let sumDiscount = 0
-    let sumDriverEarnings = 0
-    let sumCompanyEarnings = 0
-    let sumPensionFund = 0
-
-    if (ridesResponse?.data) {
-      for (const rideFor of ridesResponse?.data) {
-        const fare = rideFor.fare ?? ({} as RideFareInterface)
-        const breakdown = fare.breakdown ?? ({} as BreakdownType)
-        const payouts = fare.payouts ?? ({} as PayoutsType)
-
-        // totals
-        const totalFor = Number(fare.total ?? 0)
-        totalRevenue += totalFor
-
-        totalDistance += Number(rideFor.distance ?? 0)
-
-        sumBaseFare += Number(breakdown.base_fare ?? 0)
-        sumDistanceCost += Number(breakdown.distance_cost ?? 0)
-        sumWaitCost += Number(breakdown.wait_cost ?? 0)
-        sumInsurance += Number(breakdown.insurance_fee ?? 0)
-        sumDiscount += Number(breakdown.discount ?? 0)
-
-        sumDriverEarnings += Number(payouts.driver_earnings ?? 0)
-        sumCompanyEarnings += Number(payouts.company_earnings ?? 0)
-        sumPensionFund += Number(payouts.pension_fund ?? 0)
-
-        if (rideFor.status === 'completed') completed++
-        if (rideFor.status === 'canceled') canceled++
-      }
-    }
-
-    const avgTicket = totalRides === 0 ? 0 : totalRevenue / totalRides
-    const avgDistance = totalRides === 0 ? 0 : totalDistance / totalRides
-
-    return {
-      totalRides,
-      completed,
-      canceled,
-      totalRevenue,
-      avgTicket,
-      avgDistance,
-      breakdownTotals: {
-        base: sumBaseFare,
-        distance: sumDistanceCost,
-        wait: sumWaitCost,
-        insurance: sumInsurance,
-        discount: sumDiscount
-      },
-      payoutsTotals: {
-        driver: sumDriverEarnings,
-        company: sumCompanyEarnings,
-        pension: sumPensionFund
-      }
-    }
-  }, [ridesResponse])
-
-  return {
-    ...actions,
-    rides: ridesResponse?.data ?? [],
-    pagination: ridesResponse?.pagination,
-    isLoadingRides: loading,
-    error,
-    refresh: refetch,
-    ridesMetrics: metrics,
-    dataToExport
   }
 }
 
@@ -409,5 +286,79 @@ export function useRideIdSearch(term: string) {
     },
     enabled: id.length >= SEARCH_MIN_LENGTH && !id.includes('/'),
     staleTime: 30_000
+  })
+}
+
+const ACTIVE_RIDES_ANY_OF = {
+  field: 'status',
+  values: ACTIVE_RIDE_STATUSES
+} as const
+
+/** Rides under way right now (one count read). */
+export function useActiveRidesCount() {
+  return useQuery({
+    queryKey: [firebaseCollections.rides.root, 'count', 'active'],
+    queryFn: () => rideUseCase.executeCount({ anyOf: ACTIVE_RIDES_ANY_OF }),
+    staleTime: 60_000
+  })
+}
+
+/** How many completed rides there are and what they earned the company. */
+export function useCompletedRidesSummary() {
+  return useQuery({
+    queryKey: [firebaseCollections.rides.root, 'aggregate', 'completed'],
+    queryFn: () =>
+      rideUseCase.executeAggregate(
+        { filters: { status: 'completed' } },
+        {
+          n: { op: 'count' },
+          revenue: { op: 'sum', field: 'fare.payouts.company_earnings' }
+        }
+      ),
+    staleTime: 60_000
+  })
+}
+
+const ACTIVE_RIDES_LIST_LIMIT = 50
+
+/** The rides under way, capped; the total is `useActiveRidesCount`. */
+export function useActiveRides() {
+  return useQuery({
+    queryKey: [firebaseCollections.rides.root, 'active-list'],
+    queryFn: async () =>
+      (
+        await rideUseCase.executeGetPage({
+          anyOf: ACTIVE_RIDES_ANY_OF,
+          limit: ACTIVE_RIDES_LIST_LIMIT
+        })
+      ).data,
+    staleTime: 60_000
+  })
+}
+
+const PICKUPS_LIMIT = 500
+
+/**
+ * The latest pickups created in `[gte, lt)`, newest first and capped at 500.
+ * A capped one-shot read for a map, not a list: there is no "load more".
+ */
+export function useRidePickups(range: { gte: Date; lt: Date }) {
+  return useQuery({
+    queryKey: [
+      firebaseCollections.rides.root,
+      'pickups',
+      range.gte.getTime(),
+      range.lt.getTime()
+    ],
+    queryFn: async () =>
+      (
+        await rideUseCase.executeGetPage({
+          range: { field: 'created_at', ...range },
+          orderBy: 'created_at',
+          orderDirection: 'desc',
+          limit: PICKUPS_LIMIT
+        })
+      ).data,
+    staleTime: 60_000
   })
 }

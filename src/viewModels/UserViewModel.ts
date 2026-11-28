@@ -4,12 +4,9 @@ import { useCursorList } from '@/hooks/useCursorList'
 import { SEARCH_MIN_LENGTH } from '@rafaelpilartes/kandengue-shared/functions'
 import { userUseCase } from '@/domain/usecases/userUseCase'
 import { UserEntity } from '@/core/entities/User'
-import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
-import { useMemo } from 'react'
 import { withAudit } from '@/observability/audit'
-import { toUserExportRows } from '@/utils/exportRows'
 
 /**
  * Mutations, fetchers and helpers of users — no list query, so a caller
@@ -172,50 +169,6 @@ export function useUsersActions() {
   }
 }
 
-export function useUsersViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
-  filters?: Partial<UserEntity>
-) {
-  const actions = useUsersActions()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de usuários */
-  const {
-    data: usersResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<UserEntity[]>>({
-    queryKey: [
-      firebaseCollections.users.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () => userUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 1000 * 60 // cache 1min
-  })
-
-  const dataToExport = useMemo(
-    () => toUserExportRows(usersResponse?.data ?? []),
-    [usersResponse?.data]
-  )
-
-  return {
-    ...actions,
-    users: usersResponse?.data ?? [],
-    pagination: usersResponse?.pagination,
-    isLoadingUsers: loading,
-    error,
-    refresh: refetch,
-    dataToExport
-  }
-}
-
 const USERS_PAGE_SIZE = 20
 
 /**
@@ -253,6 +206,24 @@ export function useUserCount(filters?: Partial<UserEntity>) {
   return useQuery({
     queryKey: [firebaseCollections.users.root, 'count', filters],
     queryFn: () => userUseCase.executeCount({ filters }),
+    staleTime: 1000 * 60
+  })
+}
+
+/**
+ * Users that are not deleted: all minus the deleted. Not `status != 'deleted'`,
+ * which would drop the documents that have no `status` field.
+ */
+export function useActiveUserCount() {
+  return useQuery({
+    queryKey: [firebaseCollections.users.root, 'count', 'not-deleted'],
+    queryFn: async () => {
+      const [all, deleted] = await Promise.all([
+        userUseCase.executeCount(),
+        userUseCase.executeCount({ filters: { status: 'deleted' } })
+      ])
+      return all - deleted
+    },
     staleTime: 1000 * 60
   })
 }
