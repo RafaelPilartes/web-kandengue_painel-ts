@@ -5,7 +5,6 @@ import type {
 import { Link } from 'react-router-dom'
 import { AlertTriangle, Info } from 'lucide-react'
 import { FormField } from '@/components/ui/field'
-import { Segmented } from '@/components/ui/segmented'
 import { formatKwanza } from '@/utils/number'
 import type { SimulationResult } from '@/utils/simulateFare'
 import { cn } from '@/lib/tailwind-merge'
@@ -137,9 +136,9 @@ export function FarePreview({
   waitMinutes,
   onDistanceChange,
   onWaitChange,
-  bands,
-  bandIndex,
-  onBandChange,
+  time,
+  onTimeChange,
+  appliedBandLabel,
   result,
   previousTotal,
   previousInactive = false,
@@ -152,9 +151,11 @@ export function FarePreview({
   waitMinutes: number
   onDistanceChange: (value: number) => void
   onWaitChange: (value: number) => void
-  bands: { label: string; index: number }[]
-  bandIndex: number
-  onBandChange: (index: number) => void
+  /** Local time of the ride, `HH:mm`, in the profile's time zone. */
+  time: string
+  onTimeChange: (value: string) => void
+  /** The band that time falls in; `null` when no band covers it. */
+  appliedBandLabel: string | null
   result: SimulationResult
   /** The saved profile's total for the same ride; `null` for a new profile. */
   previousTotal: number | null
@@ -184,7 +185,7 @@ export function FarePreview({
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 xl:grid-cols-1 2xl:grid-cols-3">
         <FormField
           label="Distância"
           unit="km"
@@ -203,16 +204,23 @@ export function FarePreview({
           value={waitMinutes}
           onChange={e => onWaitChange(Number(e.target.value))}
         />
-      </div>
-
-      {bands.length > 1 && (
-        <Segmented
-          label="Parte do dia"
-          value={String(bandIndex)}
-          onChange={value => onBandChange(Number(value))}
-          options={bands.map(b => ({ value: String(b.index), label: b.label }))}
+        <FormField
+          label="Hora da corrida"
+          type="time"
+          value={time}
+          onChange={e => onTimeChange(e.target.value)}
         />
-      )}
+      </div>
+      <p className="-mt-2 text-sm text-gray-600 dark:text-gray-300">
+        {appliedBandLabel ? (
+          <>
+            Aplica-se:{' '}
+            <strong className="text-dark dark:text-light">{appliedBandLabel}</strong>
+          </>
+        ) : (
+          'Nenhuma faixa cobre esta hora.'
+        )}
+      </p>
 
       {hasErrors ? (
         <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-200">

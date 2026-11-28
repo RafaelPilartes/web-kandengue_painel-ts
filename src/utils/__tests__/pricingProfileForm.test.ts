@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import type { PricingProfileView } from '@/core/interfaces/IPricingRepository'
 import {
   BIG_CHANGE_PERCENT,
+  bandCoverage,
+  bandIndexAtMinute,
   bandName,
+  bandOrder,
+  bandTitle,
+  coverageProblems,
+  firstGap,
   buildProfileDiff,
   buildRideEffects,
   changePercent,
@@ -225,5 +231,107 @@ describe('mapProfileError', () => {
 
   it('passes an unknown message through with no field', () => {
     expect(mapProfileError('algo novo')).toEqual({ field: null, message: 'algo novo' })
+  })
+})
+
+describe('band coverage', () => {
+  const band = (start_time: string, end_time: string) => ({
+    start_time,
+    end_time,
+    base_fare: 1,
+    price_per_km: 1,
+    price_per_minute: 1,
+    wait_time_free_minutes: 0
+  })
+
+  it('draws a full cover as bands only, a midnight crossing as two stretches', () => {
+    const segments = bandCoverage(saved.rate_bands)
+    expect(segments.every(s => s.kind === 'band')).toBe(true)
+    expect(segments.map(s => [s.start, s.end, s.bands[0]])).toEqual([
+      [0, 6 * 60 + 30, 1],
+      [6 * 60 + 30, 17 * 60 + 31, 0],
+      [17 * 60 + 31, 1440, 1]
+    ])
+    expect(coverageProblems(saved.rate_bands)).toEqual({ gaps: [], overlaps: [] })
+  })
+
+  it('finds hours without a band and the first gap, wrapping midnight', () => {
+    const bands = [band('06:00', '20:00')]
+    const { gaps, overlaps } = coverageProblems(bands)
+    expect(overlaps).toEqual([])
+    expect(gaps.map(g => [g.start, g.end])).toEqual([
+      [0, 360],
+      [1200, 1440]
+    ])
+    expect(firstGap(bands)).toEqual({ start: '20:00', end: '06:00' })
+    expect(firstGap(saved.rate_bands)).toBeNull()
+  })
+
+  it('finds overlapping hours', () => {
+    const bands = [band('06:00', '20:00'), band('18:00', '06:00')]
+    const { gaps, overlaps } = coverageProblems(bands)
+    expect(gaps).toEqual([])
+    expect(overlaps.map(o => [o.start, o.end, o.bands])).toEqual([[1080, 1200, [0, 1]]])
+  })
+
+  it('treats equal start and end as the whole day, as the lib does', () => {
+    expect(bandCoverage([band('00:00', '00:00')])).toHaveLength(1)
+  })
+
+  it('names the usual pair Dia/Noite and any other band by its hours', () => {
+    expect(bandTitle(saved.rate_bands, 0)).toBe('Dia')
+    expect(bandTitle([band('06:00', '20:00'), band('20:00', '06:00'), band('00:00', '00:00')], 0)).toBe(
+      'Faixa 06:00–20:00'
+    )
+  })
+
+  it('sorts by start time without touching the order that is written', () => {
+    const bands = [band('20:00', '06:00'), band('06:00', '20:00')]
+    expect(bandOrder(bands)).toEqual([1, 0])
+    expect(bands[0]!.start_time).toBe('20:00')
+  })
+
+  it('finds the band of a minute with the lib resolver', () => {
+    expect(bandIndexAtMinute(saved.rate_bands, 12 * 60)).toBe(0)
+    expect(bandIndexAtMinute(saved.rate_bands, 23 * 60)).toBe(1)
+    expect(bandIndexAtMinute([band('06:00', '20:00')], 3 * 60)).toBeNull()
+  })
+})
+
+describe('band diff', () => {
+  const extra = {
+    start_time: '12:00',
+    end_time: '13:00',
+    base_fare: 900,
+    price_per_km: 220,
+    price_per_minute: 60,
+    wait_time_free_minutes: 3
+  }
+
+  it('lists an added band with its hours and values', () => {
+    const rows = buildProfileDiff(saved, { ...saved, rate_bands: [...saved.rate_bands, extra] })
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ kind: 'new', before: 'Faixa nova' })
+    expect(rows[0]!.label).toContain('12:00 → 13:00')
+    expect(rows[0]!.after).toContain('900')
+    expect(rows[0]!.after).toContain('220')
+  })
+
+  it('lists a removed middle band only, not every band after it', () => {
+    const three = { ...saved, rate_bands: [saved.rate_bands[0]!, extra, saved.rate_bands[1]!] }
+    const rows = buildProfileDiff(three, saved)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ kind: 'removed', after: 'Faixa removida' })
+  })
+
+  it('reads an hours edit as one band changed', () => {
+    const rows = buildProfileDiff(saved, withBand({ end_time: '18:00' }, 0))
+    expect(rows.some(r => r.label.endsWith('Horas') && r.after === '06:30 → 18:00')).toBe(true)
+    expect(rows.some(r => r.kind === 'removed' || r.kind === 'new')).toBe(false)
+  })
+
+  it('writes an unchanged form byte for byte', () => {
+    expect(formToInput(profileToForm(PROFILE))).toEqual(saved)
+    expect(buildProfileDiff(saved, formToInput(profileToForm(PROFILE)))).toEqual([])
   })
 })

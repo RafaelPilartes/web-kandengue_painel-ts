@@ -155,6 +155,121 @@ export function bandHours(band: RateBandInterface): string {
   return `${band.start_time} → ${band.end_time}`
 }
 
+/**
+ * The name shown to the admin: "Dia" / "Noite" for the usual pair, otherwise
+ * "Faixa 06:00–20:00". Bands have no stored name; this is derived from hours.
+ */
+export function bandTitle(bands: RateBandInterface[], index: number): string {
+  const named = bandName(bands, index)
+  const band = bands[index]
+  if (!named.startsWith('Faixa') || !band) return named
+  return `Faixa ${band.start_time}–${band.end_time}`
+}
+
+/** The indexes of `bands`, earliest start first (the order is display-only). */
+export function bandOrder(bands: RateBandInterface[]): number[] {
+  const start = (b: RateBandInterface) => {
+    try {
+      return parseClockTime(b.start_time as Parameters<typeof parseClockTime>[0])
+    } catch {
+      return Number.MAX_SAFE_INTEGER
+    }
+  }
+  return bands.map((_, i) => i).sort((a, b) => start(bands[a]!) - start(bands[b]!) || a - b)
+}
+
+const MINUTES_PER_DAY = 24 * 60
+
+export function minutesToClock(minute: number): string {
+  const m = ((Math.round(minute) % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+}
+
+/** A run of minutes `[start, end)` of one day covered by the same bands. */
+export type CoverageSegment = {
+  start: number
+  end: number
+  /** Indexes of the bands covering it: none = gap, more than one = overlap. */
+  bands: number[]
+  kind: 'band' | 'gap' | 'overlap'
+}
+
+/**
+ * Which bands cover each minute of the day, as runs. A band that crosses
+ * midnight shows up as two segments. The window logic is the lib's own
+ * (`resolveRateBand` on a one-band list), so this never disagrees with it.
+ */
+export function bandCoverage(bands: RateBandInterface[]): CoverageSegment[] {
+  const covering: number[][] = Array.from({ length: MINUTES_PER_DAY }, () => [])
+  bands.forEach((band, i) => {
+    for (let m = 0; m < MINUTES_PER_DAY; m++) {
+      try {
+        resolveRateBand([band], { day_of_week: 1, minute_of_day: m })
+        covering[m]!.push(i)
+      } catch {
+        // not covered by this band (or hours not valid yet)
+      }
+    }
+  })
+  const segments: CoverageSegment[] = []
+  let from = 0
+  for (let m = 1; m <= MINUTES_PER_DAY; m++) {
+    const same =
+      m < MINUTES_PER_DAY && covering[m]!.join(',') === covering[from]!.join(',')
+    if (same) continue
+    const list = covering[from]!
+    segments.push({
+      start: from,
+      end: m,
+      bands: list,
+      kind: list.length === 0 ? 'gap' : list.length === 1 ? 'band' : 'overlap'
+    })
+    from = m
+  }
+  return segments
+}
+
+/** The hours of the first uncovered stretch (wrapping midnight), or `null`. */
+export function firstGap(bands: RateBandInterface[]): { start: string; end: string } | null {
+  const gaps = bandCoverage(bands).filter(s => s.kind === 'gap')
+  if (gaps.length === 0) return null
+  const first = gaps[0]!
+  const last = gaps[gaps.length - 1]!
+  // A gap touching both ends of the day is one stretch across midnight.
+  if (gaps.length > 1 && first.start === 0 && last.end === MINUTES_PER_DAY) {
+    return { start: minutesToClock(last.start), end: minutesToClock(first.end) }
+  }
+  return { start: minutesToClock(first.start), end: minutesToClock(first.end) }
+}
+
+/** Overlapping and uncovered stretches, for the text under the 24 h bar. */
+export function coverageProblems(bands: RateBandInterface[]): {
+  gaps: CoverageSegment[]
+  overlaps: CoverageSegment[]
+} {
+  const segments = bandCoverage(bands)
+  return {
+    gaps: segments.filter(s => s.kind === 'gap'),
+    overlaps: segments.filter(s => s.kind === 'overlap')
+  }
+}
+
+/** The band at `minute` of the day, or `null` when none (or several: the first wins as in the lib). */
+export function bandIndexAtMinute(bands: RateBandInterface[], minute: number): number | null {
+  const index = bandIndexAt(bands, minute)
+  return index === -1 ? null : index
+}
+
+/** "750 Kz · 200 Kz/km · 50 Kz/min · 5 min grátis", for cards and the review. */
+export function bandValues(band: RateBandInterface): string {
+  return [
+    formatWithUnit(band.base_fare, 'Kz'),
+    formatWithUnit(band.price_per_km, 'Kz/km'),
+    formatWithUnit(band.price_per_minute, 'Kz/min'),
+    `${formatWithUnit(band.wait_time_free_minutes, 'min')} grátis`
+  ].join(' · ')
+}
+
 /* ───────────────────────────── labels ───────────────────────────── */
 
 type Unit = 'Kz' | 'Kz/km' | 'Kz/min' | '%' | 'min'
@@ -281,17 +396,42 @@ export function buildProfileDiff(
     })
   }
 
-  // Bands, by position. The name comes from the new list when it has the band.
-  const count = Math.max(before.rate_bands.length, after.rate_bands.length)
-  for (let i = 0; i < count; i++) {
-    const was = before.rate_bands[i]
-    const now = after.rate_bands[i]
+  /*
+   * Bands are paired by their hours first, so removing or adding one does not
+   * read as "every band changed". What is left over is paired in order (an
+   * hours edit), and the rest is added or removed.
+   */
+  const hoursKey = (b: RateBandInterface) => `${b.start_time}|${b.end_time}`
+  const pairs: { was?: RateBandInterface; now?: RateBandInterface; wasIndex: number; nowIndex: number }[] = []
+  const freeBefore = before.rate_bands.map((_, i) => i)
+  const freeAfter: number[] = []
+  after.rate_bands.forEach((now, nowIndex) => {
+    const hit = freeBefore.findIndex(i => hoursKey(before.rate_bands[i]!) === hoursKey(now))
+    if (hit === -1) {
+      freeAfter.push(nowIndex)
+      return
+    }
+    const wasIndex = freeBefore.splice(hit, 1)[0]!
+    pairs.push({ was: before.rate_bands[wasIndex], now, wasIndex, nowIndex })
+  })
+  const leftover = Math.max(freeBefore.length, freeAfter.length)
+  for (let k = 0; k < leftover; k++) {
+    const wasIndex = freeBefore[k] ?? -1
+    const nowIndex = freeAfter[k] ?? -1
+    pairs.push({
+      was: wasIndex === -1 ? undefined : before.rate_bands[wasIndex],
+      now: nowIndex === -1 ? undefined : after.rate_bands[nowIndex],
+      wasIndex,
+      nowIndex
+    })
+  }
+  for (const { was, now, wasIndex, nowIndex } of pairs) {
     if (was && !now) {
       rows.push({
-        key: `band-${i}`,
-        label: bandName(before.rate_bands, i),
-        before: bandHours(was),
-        after: 'Removida',
+        key: `band-removed-${wasIndex}`,
+        label: `${bandTitle(before.rate_bands, wasIndex)} (${bandHours(was)})`,
+        before: bandValues(was),
+        after: 'Faixa removida',
         percent: null,
         kind: 'removed',
         suspicious: false,
@@ -301,10 +441,10 @@ export function buildProfileDiff(
     }
     if (!was && now) {
       rows.push({
-        key: `band-${i}`,
-        label: bandName(after.rate_bands, i),
-        before: 'Não existia',
-        after: bandHours(now),
+        key: `band-added-${nowIndex}`,
+        label: `${bandTitle(after.rate_bands, nowIndex)} (${bandHours(now)})`,
+        before: 'Faixa nova',
+        after: bandValues(now),
         percent: null,
         kind: 'new',
         suspicious: false,
@@ -313,10 +453,10 @@ export function buildProfileDiff(
       continue
     }
     if (!was || !now) continue
-    const name = bandName(after.rate_bands, i)
+    const name = bandTitle(after.rate_bands, nowIndex)
     if (was.start_time !== now.start_time || was.end_time !== now.end_time) {
       rows.push({
-        key: `band-${i}-hours`,
+        key: `band-${nowIndex}-hours`,
         label: `${name} · Horas`,
         before: bandHours(was),
         after: bandHours(now),
@@ -330,7 +470,7 @@ export function buildProfileDiff(
       if (was[field.key] !== now[field.key]) {
         rows.push(
           numberRow(
-            `band-${i}-${field.key}`,
+            `band-${nowIndex}-${field.key}`,
             `${name} · ${field.label}`,
             field.unit,
             was[field.key],
