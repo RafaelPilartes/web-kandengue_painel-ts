@@ -87,6 +87,30 @@ export function useWorkBoard(filters: WorkTaskFilters, enabled = true) {
   } satisfies Record<WorkTaskStatus, WorkTasksState>
 }
 
+/**
+ * What the tasks screen and the project page both show: the board (a page per
+ * column) or the list (one page), plus the server's totals. Only the visible
+ * view reads, so switching view costs one request set, not both.
+ */
+export function useTaskViews(filters: WorkTaskFilters, view: 'board' | 'list') {
+  const board = useWorkBoard(filters, view === 'board')
+  const list = useWorkTasks(filters, view === 'list')
+  const counts = useWorkTaskCounts(filters)
+  const columns = Object.values(board)
+  const loaded =
+    view === 'board' ? columns.flatMap(c => c.tasks) : list.tasks
+  return {
+    board,
+    list,
+    counts,
+    /** Everything the visible view has loaded, for finding the open task. */
+    loaded,
+    isLoading:
+      view === 'board' ? columns.some(c => c.isLoading) : list.isLoading,
+    isError: view === 'board' ? columns.some(c => c.isError) : list.isError
+  }
+}
+
 /** Places `task` before `beforeId` (null: at the end) of `status`, renumbering like the server does. */
 export function moveLocally(
   tasks: WorkTask[],
