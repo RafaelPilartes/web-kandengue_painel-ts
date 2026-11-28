@@ -7,6 +7,7 @@ import swal from 'sweetalert'
 import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { InputWithButton } from '@/components/input/InputWithButton'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
+import { EntitySearchSelect } from '@/components/selects/EntitySearchSelect'
 import ExportToExcel from '@/components/ExportToExcel'
 import { ListFooter } from '@/components/ListFooter'
 
@@ -32,9 +33,17 @@ export function WalletTopupRequestsPage() {
   const search = useSearchTerm()
   // A fila é a dos pedidos por decidir. Ver os já decididos é um clique no
   // filtro; abrir o ecrã na lista toda escondia o trabalho que falta fazer.
-  const [filters, setFilters] = useState<Partial<WalletTopupRequestInterface>>({
+  const [statusFilter, setStatusFilter] = useState<
+    Partial<WalletTopupRequestInterface>
+  >({
     status: 'pending'
   })
+  // `user_id` holds the driver's document id, so only drivers are offered.
+  const [driverId, setDriverId] = useState<string | null>(null)
+  const filters = useMemo(
+    () => ({ ...statusFilter, ...(driverId ? { user_id: driverId } : {}) }),
+    [statusFilter, driverId]
+  )
 
   // Estados para modais
   const [rowSelect, setRowSelect] =
@@ -217,12 +226,22 @@ export function WalletTopupRequestsPage() {
           onOptionChange={e => {
             // `''` é "Todos": tem de limpar o filtro, não filtrar por
             // `status: ''`, que não devolve documento nenhum.
-            setFilters(prev => ({
+            setStatusFilter(prev => ({
               ...prev,
               status: (e || undefined) as WalletTopupRequestInterface['status']
             }))
           }}
         />
+
+        <div className="md:col-span-2">
+          <EntitySearchSelect
+            id="person-filter"
+            label="Filtrar por pessoa"
+            entity="drivers"
+            value={driverId}
+            onChange={ids => setDriverId(ids[0] ?? null)}
+          />
+        </div>
       </div>
 
       {/* Ações */}
