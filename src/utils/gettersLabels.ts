@@ -17,7 +17,8 @@ import {
   userStatusOptions,
   vehicleStatusOptions,
   vehicleTypeOptions,
-  walletTopupMethodOptions
+  walletTopupMethodOptions,
+  walletTopupStatusOptions
 } from '../data/selectOption'
 import type {
   AdminRole,
@@ -48,20 +49,9 @@ export const getRequestStatusLabel = (value: RequestStatus): string => {
   return found ? found.label : value
 }
 
-const walletTopupStatusLabels: Record<WalletTopupStatus, string> = {
-  pending: 'Pendente',
-  processing: 'Processando',
-  approved: 'Aprovado',
-  rejected: 'Rejeitado',
-  success: 'Sucesso',
-  failed: 'Falhou',
-  cancelled: 'Cancelado',
-  timeout: 'Sem resposta',
-  reversed: 'Estornado'
-}
-
 export const getWalletTopupStatusLabel = (value: WalletTopupStatus): string => {
-  return walletTopupStatusLabels[value] ?? value
+  const found = walletTopupStatusOptions.find(option => option.value === value)
+  return found ? found.label : value
 }
 
 export const getWalletTopupMethodTypeLabel = (

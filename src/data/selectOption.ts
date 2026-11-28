@@ -5,11 +5,11 @@ import { RIDE_TYPE_LABELS, VEHICLE_TYPE_LABELS } from '@rafaelpilartes/kandengue
 export const genderOptions: OptionType[] = [
   { value: 'male', label: 'Masculino' },
   { value: 'female', label: 'Feminino' },
-  { value: 'other', label: 'Other' }
+  { value: 'other', label: 'Outro' }
 ]
 export const statusOptions: OptionType[] = [
-  { value: 'inactive', label: 'Inativo' },
-  { value: 'active', label: 'Ativo' },
+  { value: 'inactive', label: 'Inactivo' },
+  { value: 'active', label: 'Activo' },
   { value: 'pending', label: 'Pendente' }
 ]
 
@@ -17,6 +17,18 @@ export const requestStatusOptions: OptionType[] = [
   { value: 'pending', label: 'Pendente' },
   { value: 'approved', label: 'Aprovado' },
   { value: 'rejected', label: 'Rejeitado' }
+]
+
+export const walletTopupStatusOptions: OptionType[] = [
+  { value: 'pending', label: 'Pendente' },
+  { value: 'processing', label: 'Em processamento' },
+  { value: 'approved', label: 'Aprovado' },
+  { value: 'rejected', label: 'Rejeitado' },
+  { value: 'success', label: 'Sucesso' },
+  { value: 'failed', label: 'Falhou' },
+  { value: 'cancelled', label: 'Cancelado' },
+  { value: 'timeout', label: 'Sem resposta' },
+  { value: 'reversed', label: 'Estornado' }
 ]
 
 export const TransactionTypeOptions: OptionType[] = [
@@ -39,8 +51,8 @@ export const paymentMethodOptions: OptionType[] = [
 ]
 
 export const userStatusOptions: OptionType[] = [
-  { value: 'inactive', label: 'Inativo' },
-  { value: 'active', label: 'Ativo' },
+  { value: 'inactive', label: 'Inactivo' },
+  { value: 'active', label: 'Activo' },
   { value: 'pending', label: 'Pendente' },
   { value: 'banned', label: 'Banido' }
 ]
@@ -71,8 +83,8 @@ export const notificationCategoryOptions: OptionType[] = [
 export const documentTypeOptions: OptionType[] = [
   { value: 'driver_license', label: 'Carta de condução' },
   { value: 'id_front', label: 'BI frente' },
-  { value: 'id_back', label: 'BI Verso' },
-  { value: 'vehicle_ownership', label: 'Titulo de propriedade' },
+  { value: 'id_back', label: 'BI verso' },
+  { value: 'vehicle_ownership', label: 'Título de propriedade' },
   { value: 'vehicle_booklet', label: 'Livrete' },
   /*
    * Insurance entered the lib's `DocumentType` in 2.12.0 and is a Moto Táxi
@@ -81,7 +93,7 @@ export const documentTypeOptions: OptionType[] = [
    * independent review of phase 4.
    */
   { value: 'insurance', label: 'Seguro' },
-  { value: 'other', label: 'Offline' }
+  { value: 'other', label: 'Outro' }
 ]
 
 export const documentStatusOptions: OptionType[] = [
@@ -146,19 +158,19 @@ export const weekdayOptions: OptionType[] = [
   { value: 'wednesday', label: 'Quarta-feira' },
   { value: 'thursday', label: 'Quinta-feira' },
   { value: 'friday', label: 'Sexta-feira' },
-  { value: 'saturday', label: 'Sabado' },
+  { value: 'saturday', label: 'Sábado' },
   { value: 'sunday', label: 'Domingo' }
 ]
 
 export const rideStatusOptions: OptionType[] = [
-  { value: 'idle', label: 'Procurando Motorista' },
+  { value: 'idle', label: 'A procurar motorista' },
   { value: 'pending', label: 'Pendente' },
-  { value: 'driver_on_the_way', label: 'Motorista a Caminho' },
-  { value: 'arrived_pickup', label: 'Chegou no Pick-up' },
-  { value: 'picked_up', label: 'Pegou o Passageiro' },
-  { value: 'arrived_dropoff', label: 'Chegou no Drop-off' },
-  { value: 'completed', label: 'Completo' },
-  { value: 'canceled', label: 'Cancelado' }
+  { value: 'driver_on_the_way', label: 'Motorista a caminho' },
+  { value: 'arrived_pickup', label: 'Chegou ao local de recolha' },
+  { value: 'picked_up', label: 'Passageiro a bordo' },
+  { value: 'arrived_dropoff', label: 'Chegou ao destino' },
+  { value: 'completed', label: 'Concluída' },
+  { value: 'canceled', label: 'Cancelada' }
 ]
 export const rideTypeOptions: OptionType[] = RIDE_TYPES.map(value => ({
   value,
