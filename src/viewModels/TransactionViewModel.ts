@@ -1,5 +1,6 @@
 // viewModels/TransactionViewModel.ts
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useCursorList } from '@/hooks/useCursorList'
 import { transactionUseCase } from '@/domain/usecases/transactionUseCase'
 import { TransactionEntity } from '@/core/entities/Transaction'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
@@ -169,4 +170,43 @@ export function useTransactionsViewModel(
     error,
     refresh: refetch
   }
+}
+
+const TRANSACTIONS_PAGE_SIZE = 20
+
+/** Cursor-paginated list of transactions, newest first, by equality filters. */
+export function useTransactionsList({
+  filters,
+  orderBy = 'created_at',
+  enabled = true
+}: {
+  filters?: Partial<TransactionEntity>
+  orderBy?: keyof TransactionEntity
+  enabled?: boolean
+} = {}) {
+  return useCursorList<TransactionEntity>({
+    queryKey: [firebaseCollections.transactions.root, 'list', filters, orderBy],
+    fetchPage: after =>
+      transactionUseCase.executeGetPage({
+        filters,
+        orderBy,
+        orderDirection: 'desc',
+        limit: TRANSACTIONS_PAGE_SIZE,
+        after
+      }),
+    enabled
+  })
+}
+
+/** Total of transactions matching the equality filters (one aggregate read). */
+export function useTransactionsCount(
+  filters?: Partial<TransactionEntity>,
+  enabled = true
+) {
+  return useQuery({
+    queryKey: [firebaseCollections.transactions.root, 'count', filters],
+    queryFn: () => transactionUseCase.executeCount({ filters }),
+    staleTime: 1000 * 60,
+    enabled
+  })
 }
