@@ -1,5 +1,7 @@
 // viewModels/AdminViewModel.ts
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useCursorList } from '@/hooks/useCursorList'
+import { SEARCH_MIN_LENGTH } from '@rafaelpilartes/kandengue-shared/functions'
 import { AppError } from '@/domain/errors/AppError'
 import { adminUseCase } from '@/domain/usecases/adminUseCase'
 import { AdminEntity } from '@/core/entities/Admin'
@@ -192,4 +194,59 @@ export function useAdminsViewModel(
     refresh: refetch,
     dataToExport
   }
+}
+
+const ADMINS_PAGE_SIZE = 20
+
+/**
+ * Cursor-paginated list of admins, newest first. `searchTerm` is the debounced
+ * term: while a search is active the list is not read (the search hook is).
+ */
+export function useAdminsList({
+  filters,
+  searchTerm = '',
+  orderBy = 'created_at',
+  enabled = true
+}: {
+  filters?: Partial<AdminEntity>
+  searchTerm?: string
+  orderBy?: keyof AdminEntity
+  enabled?: boolean
+} = {}) {
+  const searching = searchTerm.trim().length >= SEARCH_MIN_LENGTH
+  return useCursorList<AdminEntity>({
+    queryKey: [firebaseCollections.admins.root, 'list', filters, orderBy],
+    fetchPage: after =>
+      adminUseCase.executeGetPage({
+        filters,
+        orderBy,
+        orderDirection: 'desc',
+        limit: ADMINS_PAGE_SIZE,
+        after
+      }),
+    enabled: enabled && !searching
+  })
+}
+
+/** Total of admins matching the equality filters (one aggregate read). */
+export function useAdminCount(filters?: Partial<AdminEntity>) {
+  return useQuery({
+    queryKey: [firebaseCollections.admins.root, 'count', filters],
+    queryFn: () => adminUseCase.executeCount({ filters }),
+    staleTime: 1000 * 60
+  })
+}
+
+/**
+ * Top 10 matches by exact id or prefix of name/phone/email. The caller passes
+ * the debounced term. Limitation: matching is by prefix, so a term that is the
+ * start of the first name (or of the phone/email) finds it, a later word does not.
+ */
+export function useAdminSearch(term: string, filters?: Partial<AdminEntity>) {
+  return useQuery({
+    queryKey: [firebaseCollections.admins.root, 'search', term, filters],
+    queryFn: () => adminUseCase.executeSearch(term, { filters, limit: 10 }),
+    enabled: term.trim().length >= SEARCH_MIN_LENGTH,
+    staleTime: 30_000
+  })
 }
