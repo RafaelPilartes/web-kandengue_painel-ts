@@ -8,46 +8,43 @@ import { Spinner } from 'phosphor-react'
 import TableRow from '@/components/table/TableRowApplication'
 import { Breadcrumbs } from '@/components/Breadcrumbs'
 import ExportToExcel from '@/components/ExportToExcel'
-import { Pagination } from '@/components/Pagination'
+import { ListFooter } from '@/components/ListFooter'
 import { InputWithButton } from '@/components/input/InputWithButton'
-import { SelectCustom } from '@/components/selects/SelectCustom'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
 
 // Data
 import { routsNameMain } from '@/constants/routsName'
 import {
-  rowPerPageOptions,
   applicationStatusOptions
 } from '@/data/selectOption'
 
 // ViewModel
-import { useApplicationsViewModel } from '@/viewModels/ApplicationViewModel'
+import {
+  useApplicationsActions,
+  useApplicationsList,
+  useApplicationCount,
+  useApplicationSearch
+} from '@/viewModels/ApplicationViewModel'
+import { useSearchTerm } from '@/hooks/useSearchTerm'
+import { toApplicationExportRows } from '@/utils/exportRows'
 import type { ApplicationEntity } from '@/core/entities/Application'
 
 export function ApplicationPage() {
   const navigate = useNavigate()
 
   // Filtros
-  const [termForSearch, setTermForSearch] = useState<string>('')
+  const search = useSearchTerm()
 
   const [filters, setFilters] = useState<Partial<ApplicationEntity>>()
 
-  // Paginação
-  const [currentPage, setCurrentPage] = useState(0) // página atual (0-based)
-  const [docsPerPage, setDocsPerPage] = useState(8) // limite por página
+  const { deleteApplication } = useApplicationsActions()
+  const list = useApplicationsList({ filters, searchTerm: search.debounced })
+  const { data: count } = useApplicationCount(filters)
+  const found = useApplicationSearch(search.active ? search.debounced : '', filters)
 
-  const {
-    applications,
-    pagination,
-    isLoadingApplications,
-    deleteApplication,
-    dataToExport
-  } = useApplicationsViewModel(
-    docsPerPage,
-    currentPage * docsPerPage,
-    termForSearch,
-    filters
-  )
+  const applications = search.active ? (found.data ?? []) : list.items
+  const isLoadingApplications = search.active ? found.isLoading : list.isLoading
+  const dataToExport = useMemo(() => toApplicationExportRows(applications), [applications])
 
   // Consts
   const namePageUppercase = 'Candidaturas'
@@ -74,14 +71,8 @@ export function ApplicationPage() {
         status: valueSelected as ApplicationEntity['status']
       }))
     }
-    setCurrentPage(0) // sempre resetar para página inicial ao filtrar
   }
 
-  // Change rows per page
-  const handleSelectChange = (value: number) => {
-    const rowsPerPage = value === -1 ? 8 : value
-    setDocsPerPage(rowsPerPage)
-  }
 
   // Abrir página de detalhe
   const openPageViewRow = (id: string) => {
@@ -156,10 +147,11 @@ export function ApplicationPage() {
 
         <div className="w-full max-w-sm">
           <InputWithButton
-            onChange={e => setTermForSearch(e.target.value)}
-            placeholder="Pesquisar pelo email..."
+            onChange={e => search.setTerm(e.target.value)}
+            // Prefix search: matches the start of the name, phone, email or the exact ID.
+            placeholder="Pesquisar por nome, telefone, email ou ID"
             icon={<IoSearchSharp size={20} />}
-            onButtonClick={() => setCurrentPage(0)} // resetar página ao buscar
+            onButtonClick={() => undefined} // the search runs as you type
           />
         </div>
       </div>
@@ -205,42 +197,14 @@ export function ApplicationPage() {
             </tbody>
           </table>
 
-          {/* Footer da tabela */}
-          <div className="pt-4 flex flex-row max-w-s-960:flex-col justify-between items-center max-w-s-960:items-start gap-1 max-w-s-960:gap-3">
-            <p className="text-xs flex flex-row gap-1 whitespace-nowrap">
-              Mostrando
-              <strong>
-                {applications?.length ? currentPage * docsPerPage + 1 : 0}
-              </strong>
-              a
-              <strong>
-                {currentPage * docsPerPage + (applications?.length ?? 0)}
-              </strong>
-              de
-              <strong>{pagination?.count ?? 0}</strong> {namePageLowercase}
-            </p>
-
-            <div className="flex flex-row justify-center items-center gap-4 mb-3 max-w-s-640:flex-wrap">
-              <div className="flex flex-row max-w-s-640:w-full max-w-s-640:flex-col justify-center items-center gap-4 mb-3 max-w-s-640:flex-wrap">
-                <span className="">Registos por página: </span>
-
-                <span className="max-w-24">
-                  <SelectCustom
-                    options={rowPerPageOptions}
-                    selectedValue={docsPerPage}
-                    onChange={value => handleSelectChange(Number(value))}
-                    padding="2"
-                  />
-                </span>
-              </div>
-              <Pagination
-                currentPage={currentPage}
-                totalDocs={pagination?.count ?? 0}
-                docsPerPage={docsPerPage}
-                onPageChange={setCurrentPage}
-              />
-            </div>
-          </div>
+          <ListFooter
+            count={count}
+            searching={search.active}
+            searchResults={applications.length}
+            hasMore={!!list.hasNextPage}
+            loadingMore={list.isFetchingNextPage}
+            onLoadMore={() => list.fetchNextPage()}
+          />
         </div>
       </div>
     </div>
