@@ -172,7 +172,7 @@ export function TaskChecklist({ task }: { task: WorkTask }) {
       {canEdit && (
         <form
           onSubmit={addStep}
-          className="flex flex-col gap-2 rounded-lg border border-gray-200 p-2 sm:flex-row sm:items-center dark:border-gray-600"
+          className="flex flex-col gap-2 rounded-lg border border-gray-300 bg-light p-2 sm:flex-row sm:items-center dark:border-gray-600 dark:bg-baseBgDark"
         >
           <label className="sr-only" htmlFor={`new-step-${task.id}`}>
             Novo passo

@@ -39,7 +39,7 @@ export function DatePickerCustom({
         onChange={handleDateChange}
         className={`sm:w-auto p-${
           padding ? padding : '3'
-        } text-xs font-normal text-dark rounded-lg bg-gray-50 border-[1px] border-gray-200 placeholder focus:ring-blue-500 focus:border-blue-500 block w-full dark:bg-dark dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500`}
+        } text-xs font-normal text-dark rounded-lg bg-light border-[1px] border-gray-300 placeholder focus:ring-blue-500 focus:border-blue-500 block w-full dark:bg-dark dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500`}
       />
     </div>
   )

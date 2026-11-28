@@ -16,10 +16,12 @@ export function selectClassNames<
       cn(
         fieldControl,
         'flex min-h-10 !py-0.5 cursor-pointer',
+        state.isDisabled &&
+          'cursor-not-allowed bg-gray-100 opacity-60 dark:bg-gray-800',
         state.isFocused &&
           'border-primary-200 ring-2 ring-primary-200/30 dark:border-primary-200'
       ),
-    placeholder: () => 'text-gray-400',
+    placeholder: () => 'text-gray-500 dark:text-gray-400',
     singleValue: () => 'text-dark dark:text-light',
     multiValue: () =>
       'rounded-md bg-gray-100 dark:bg-gray-700 px-1.5 text-xs',

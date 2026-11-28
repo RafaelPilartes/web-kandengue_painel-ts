@@ -23,23 +23,8 @@
   @apply hover:bg-gradient-to-r hover:from-primary-200 hover:to-secondary-200 transition-all duration-300;
 }
 
-/* react-select */
-.react-select__control {
-  @apply outline-none bg-gray-100/10 dark:bg-gray-700/60 border-gray-300/60 dark:border-gray-500/60 text-gray-400 dark:text-gray-300;
-}
-.react-select__menu {
-  @apply bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-300;
-}
-.react-select__option--is-focused {
-  @apply bg-blue-500 text-white;
-}
-.react-select__option--is-selected {
-  @apply bg-blue-700 text-white;
-}
-
-.react-select__input {
-  @apply text-gray-400 dark:text-gray-300 bg-transparent outline-none focus:ring-0 focus:outline-none;
-}
+/* react-select is styled by components/selects/selectClassNames.ts: no global
+   .react-select__* rules here (they used to override the utilities). */
 
 @layer base {
   body {

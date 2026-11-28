@@ -49,12 +49,19 @@ export const applicationConverter: FirestoreDataConverter<ApplicationEntity> = {
   },
   fromFirestore(snapshot, options) {
     const d = snapshot.data(options) as ApplicationDoc
-    return new ApplicationEntity({
+    const entity = new ApplicationEntity({
       ...d,
       id: snapshot.id,
       status: d.status ?? 'pending',
       created_at: toDate(d.created_at) ?? undefined,
       updated_at: toDate(d.updated_at) ?? undefined
     } as ConstructorParameters<typeof ApplicationEntity>[0])
+    // The lib 7.1.0 constructor drops the three array fields the website
+    // writes, so the detail page showed no ID card, vehicle documents or
+    // vehicle photos. Copied here until the lib constructor is fixed.
+    entity.identities_card = d.identities_card
+    entity.vehicle_docs = d.vehicle_docs
+    entity.vehicle_photos = d.vehicle_photos
+    return entity
   }
 }

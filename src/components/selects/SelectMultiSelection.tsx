@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
 import Select from 'react-select'
+import { fieldLabel } from '@/components/ui/field'
+import { cn } from '@/lib/tailwind-merge'
+import { selectClassNames } from './selectClassNames'
 
 interface OptionOption {
   value: string
@@ -73,7 +76,7 @@ export function SelectMultiSelection({
       {label && (
         <label
           htmlFor={name}
-          className="block mb-2 text-sm font-medium text-gray-400 dark:text-light"
+          className={cn(fieldLabel, 'mb-1.5 block')}
         >
           {label}
         </label>
@@ -86,33 +89,9 @@ export function SelectMultiSelection({
         value={selectedOptions}
         placeholder="Seleccione uma opção"
         onChange={handleChange}
-        className="react-select-container"
         classNamePrefix="react-select"
-        styles={{
-          control: (base, state) => ({
-            ...base,
-            backgroundColor: 'rgba(31,41,55,0.4)',
-            borderColor: state.isFocused ? '#3b82f6' : '#6b7280',
-            boxShadow: 'none',
-            minHeight: '42px'
-          }),
-          multiValue: base => ({
-            ...base,
-            backgroundColor: '#1f2937'
-          }),
-          multiValueLabel: base => ({
-            ...base,
-            color: '#d1d5db'
-          }),
-          option: (base, { isFocused }) => ({
-            ...base,
-            backgroundColor: isFocused ? '#374151' : undefined
-          }),
-          menu: base => ({
-            ...base,
-            backgroundColor: '#1f2937'
-          })
-        }}
+        unstyled
+        classNames={selectClassNames<OptionOption, true>()}
       />
 
       {error && (
