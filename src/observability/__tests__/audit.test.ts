@@ -161,6 +161,35 @@ describe('AuditService.logLogin / logLogout', () => {
   })
 })
 
+describe('location lookup that never answers', () => {
+  it('logLogout still posts after 3 s when the permission prompt is ignored', async () => {
+    vi.useFakeTimers()
+    try {
+      // The browser is waiting on the permission prompt: no callback, ever.
+      Object.defineProperty(navigator, 'geolocation', {
+        value: { getCurrentPosition: vi.fn() },
+        configurable: true
+      })
+      let finished = false
+      const p = auditService.logLogout().then(() => {
+        finished = true
+      })
+
+      await vi.advanceTimersByTimeAsync(2900)
+      expect(finished).toBe(false)
+      expect(post).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(200)
+      await p
+      expect(finished).toBe(true)
+      expect(post).toHaveBeenCalledTimes(1)
+      expect(post.mock.calls[0][1].location).toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
 describe('withAudit', () => {
   it('returns the result and records success: true', async () => {
     await expect(withAudit(async () => 42, INPUT)).resolves.toBe(42)
