@@ -6,7 +6,6 @@ import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 
 // Defaults do DAO antigo — preservados aqui para o motor novo (que usa 50).
 const LEGACY_PAGE_SIZE = 500
-const LEGACY_FIELD_PAGE_SIZE = 10
 
 /**
  * Híbrido: lê do Firestore via `walletRepository` (`ReadOnlyDAO`), escreve
@@ -58,18 +57,14 @@ export class WalletUseCase extends BaseUseCase {
   executeGetAllByField(
     field: FieldPath<WalletEntity>,
     value: unknown,
-    limit?: number,
-    offset?: number
+    limit?: number
   ): Promise<ListResponseType<WalletEntity[]>> {
     return this.run('getAllByField', async () => {
       const filters = { [field]: value } as Partial<WalletEntity>
-      const base = { filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
 
       const { data, pagination } = await this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_FIELD_PAGE_SIZE,
-        after
+        filters,
+        limit
       })
 
       return { data, pagination }

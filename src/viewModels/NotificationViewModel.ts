@@ -40,15 +40,13 @@ export function useNotificationsViewModel(
   const fetchAllNotificationsByField = async (
     field: FieldPath<NotificationEntity>,
     value: any,
-    limit?: number,
-    offset?: number
+    limit?: number
   ) => {
     try {
       return await notificationUseCase.executeGetAllByField(
         field,
         value,
-        limit,
-        offset
+        limit
       )
     } catch (err) {
       console.error('Erro ao buscar notificações por campo:', err)

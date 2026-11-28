@@ -39,11 +39,10 @@ export function useDocumentsViewModel(
   const fetchAllDocumentsByField = async (
     field: FieldPath<DocumentEntity>,
     value: any,
-    limit?: number,
-    offset?: number
+    limit?: number
   ) => {
     try {
-      return await documentUseCase.executeGetAllByField(field, value, limit, offset)
+      return await documentUseCase.executeGetAllByField(field, value, limit)
     } catch (err) {
       console.error('Erro ao buscar documentos por campo:', err)
       return null

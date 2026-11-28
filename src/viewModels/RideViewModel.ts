@@ -44,11 +44,10 @@ export function useRidesViewModel(
   const fetchAllRidesByField = async (
     field: FieldPath<RideEntity>,
     value: any,
-    limit?: number,
-    offset?: number
+    limit?: number
   ) => {
     try {
-      return await rideUseCase.executeGetAllByField(field, value, limit, offset)
+      return await rideUseCase.executeGetAllByField(field, value, limit)
     } catch (err) {
       console.error('Erro ao buscar corridas por campo:', err)
       return null

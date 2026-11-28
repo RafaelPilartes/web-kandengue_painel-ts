@@ -57,11 +57,10 @@ export function useApplicationsViewModel(
   const fetchAllApplicationsByField = async (
     field: FieldPath<ApplicationEntity>,
     value: any,
-    limit?: number,
-    offset?: number
+    limit?: number
   ) => {
     try {
-      return await applicationUseCase.executeGetAllByField(field, value, limit, offset)
+      return await applicationUseCase.executeGetAllByField(field, value, limit)
     } catch (err) {
       console.error('Erro ao buscar usuários por campo:', err)
       return null

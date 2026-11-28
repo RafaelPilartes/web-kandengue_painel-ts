@@ -57,11 +57,10 @@ export function useDriversViewModel(
   const fetchAllDriversByField = async (
     field: FieldPath<DriverEntity>,
     value: any,
-    limit?: number,
-    offset?: number
+    limit?: number
   ) => {
     try {
-      return await driverUseCase.executeGetAllByField(field, value, limit, offset)
+      return await driverUseCase.executeGetAllByField(field, value, limit)
     } catch (err) {
       console.error('Erro ao buscar motoristas por campo:', err)
       return null

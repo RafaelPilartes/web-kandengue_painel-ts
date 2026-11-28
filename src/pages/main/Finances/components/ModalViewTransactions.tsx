@@ -54,8 +54,7 @@ export function ModalViewTransactions({
       const response = await fetchAllTransactionsByField(
         'wallet_id',
         baseInfo.id,
-        20, // limit
-        0 // offset
+        20 // limit
       )
 
       if (!response) {

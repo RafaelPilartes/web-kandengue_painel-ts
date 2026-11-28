@@ -47,11 +47,10 @@ export function useRideRatesViewModel(
   const fetchAllRideRatesByField = async (
     field: FieldPath<RideRateEntity>,
     value: any,
-    limit?: number,
-    offset?: number
+    limit?: number
   ) => {
     try {
-      return await rideRateUseCase.executeGetAllByField(field, value, limit, offset)
+      return await rideRateUseCase.executeGetAllByField(field, value, limit)
     } catch (err) {
       console.error('Erro ao buscar taxa de viagem por campo:', err)
       return null

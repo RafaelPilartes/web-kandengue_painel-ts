@@ -54,15 +54,13 @@ export function useWalletTopupRequestsViewModel(
   const fetchAllWalletTopupRequestsByField = async (
     field: FieldPath<WalletTopupRequestEntity>,
     value: any,
-    limit?: number,
-    offset?: number
+    limit?: number
   ) => {
     try {
       return await walletTopupRequestUseCase.executeGetAllByField(
         field,
         value,
-        limit,
-        offset
+        limit
       )
     } catch (err) {
       console.error('Erro ao buscar solicitações por campo:', err)

@@ -7,7 +7,6 @@ import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 
 // Defaults do DAO antigo — preservados aqui para o motor novo (que usa 50).
 const LEGACY_PAGE_SIZE = 500
-const LEGACY_FIELD_PAGE_SIZE = 10
 
 export class AdminUseCase extends BaseUseCase {
   protected readonly context = 'AdminUseCase'
@@ -53,18 +52,14 @@ export class AdminUseCase extends BaseUseCase {
   executeGetAllByField(
     field: FieldPath<AdminEntity>,
     value: unknown,
-    limit?: number,
-    offset?: number
+    limit?: number
   ): Promise<ListResponseType<AdminEntity[]>> {
     return this.run('getAllByField', async () => {
       const filters = { [field]: value } as Partial<AdminEntity>
-      const base = { filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
 
       const { data, pagination } = await this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_FIELD_PAGE_SIZE,
-        after
+        filters,
+        limit
       })
 
       return { data, pagination }

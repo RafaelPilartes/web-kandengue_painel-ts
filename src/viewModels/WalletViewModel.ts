@@ -52,11 +52,10 @@ export function useWalletsViewModel(
   const fetchAllWalletsByField = async (
     field: FieldPath<WalletEntity>,
     value: any,
-    limit?: number,
-    offset?: number
+    limit?: number
   ) => {
     try {
-      return await walletUseCase.executeGetAllByField(field, value, limit, offset)
+      return await walletUseCase.executeGetAllByField(field, value, limit)
     } catch (err) {
       console.error('Erro ao buscar carteiras por campo:', err)
       return null

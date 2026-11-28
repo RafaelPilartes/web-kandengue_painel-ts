@@ -70,11 +70,10 @@ export function useAdminsViewModel(
   const fetchAllAdminsByField = async (
     field: FieldPath<AdminEntity>,
     value: any,
-    limit?: number,
-    offset?: number
+    limit?: number
   ) => {
     try {
-      return await adminUseCase.executeGetAllByField(field, value, limit, offset)
+      return await adminUseCase.executeGetAllByField(field, value, limit)
     } catch (err) {
       // Engolir o erro e devolver `null` faz o chamador concluir "não
       // existe" — e foi isso que o ecrã de login mostrou quando as regras

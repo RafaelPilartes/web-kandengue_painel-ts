@@ -6,7 +6,6 @@ import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 
 // Defaults do DAO antigo — preservados aqui para o motor novo (que usa 50).
 const LEGACY_PAGE_SIZE = 500
-const LEGACY_FIELD_PAGE_SIZE = 10
 
 export class NotificationUseCase extends BaseUseCase {
   protected readonly context = 'NotificationUseCase'
@@ -52,18 +51,14 @@ export class NotificationUseCase extends BaseUseCase {
   executeGetAllByField(
     field: FieldPath<NotificationEntity>,
     value: unknown,
-    limit?: number,
-    offset?: number
+    limit?: number
   ): Promise<ListResponseType<NotificationEntity[]>> {
     return this.run('getAllByField', async () => {
       const filters = { [field]: value } as Partial<NotificationEntity>
-      const base = { filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
 
       const { data, pagination } = await this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_FIELD_PAGE_SIZE,
-        after
+        filters,
+        limit
       })
 
       return { data, pagination }

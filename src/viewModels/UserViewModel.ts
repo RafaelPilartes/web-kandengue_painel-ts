@@ -55,11 +55,10 @@ export function useUsersViewModel(
   const fetchAllUsersByField = async (
     field: FieldPath<UserEntity>,
     value: any,
-    limit?: number,
-    offset?: number
+    limit?: number
   ) => {
     try {
-      return await userUseCase.executeGetAllByField(field, value, limit, offset)
+      return await userUseCase.executeGetAllByField(field, value, limit)
     } catch (err) {
       console.error('Erro ao buscar usuários por campo:', err)
       return null
