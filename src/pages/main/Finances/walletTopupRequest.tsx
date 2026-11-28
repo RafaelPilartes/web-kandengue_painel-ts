@@ -1,20 +1,22 @@
 import { useState, useMemo } from 'react'
-import { IoSearchSharp } from 'react-icons/io5'
-import { Spinner } from 'phosphor-react'
-import swal from 'sweetalert'
 
 // Components
-import { Breadcrumbs } from '@/components/Breadcrumbs'
-import { InputWithButton } from '@/components/input/InputWithButton'
-import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
-import { EntitySearchSelect } from '@/components/selects/EntitySearchSelect'
 import { ExportListButton } from '@/components/ExportListButton'
 import { ListFooter } from '@/components/ListFooter'
+import { ListPage } from '@/components/list/ListPage'
+import { DataTable, type DataTableColumn } from '@/components/list/DataTable'
+import { SearchField } from '@/components/ui/search-field'
+import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
+import { EntitySearchSelect } from '@/components/selects/EntitySearchSelect'
+import { useConfirm } from '@/hooks/useConfirm'
+import { showToast } from '@/utils/toasts'
+import { STATUS } from '@/constants/statusLabels'
+import { formatKwanza } from '@/utils/number'
 
 // Interfaces
 import TableRow from '../../../components/table/TableRowWalletTopupRequest'
 
-// ViewModel (simulação, depois ligamos com API)
+// ViewModel
 import {
   useWalletTopupRequestsActions,
   useWalletTopupRequestsList,
@@ -24,10 +26,26 @@ import {
 } from '@/viewModels/WalletTopupRequestViewModel'
 import { useSearchTerm } from '@/hooks/useSearchTerm'
 import { toWalletTopupRequestExportRows } from '@/utils/exportRows'
-import type { WalletTopupStatus } from '@/types/enum'
 import type { WalletTopupRequestInterface } from '@/interfaces/IWalletTopupRequest'
 import { ModalViewTopupRequest } from './components/ModalViewTopupRequest'
 import { useDriversByIds } from '@/hooks/useDriversByIds'
+
+const statusFilterOptions = [
+  { value: '', label: 'Todos' },
+  { value: 'pending', label: STATUS.walletTopup.pending.label },
+  { value: 'approved', label: STATUS.walletTopup.approved.label },
+  { value: 'rejected', label: STATUS.walletTopup.rejected.label }
+]
+
+const columns: DataTableColumn[] = [
+  { key: 'driver', header: 'Motorista', width: 'min-w-[12rem]' },
+  { key: 'amount', header: 'Valor', align: 'right', width: 'min-w-[7rem]' },
+  { key: 'proof', header: 'Comprovativo', width: 'min-w-[7rem]' },
+  { key: 'date', header: 'Data', width: 'min-w-[7rem]' },
+  { key: 'status', header: 'Estado', width: 'min-w-[7rem]' },
+  { key: 'method', header: 'Método', width: 'min-w-[8rem]' },
+  { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[4rem]' }
+]
 
 export function WalletTopupRequestsPage() {
   // Filtros
@@ -52,18 +70,23 @@ export function WalletTopupRequestsPage() {
   const [modalViewTopupRequestIsOpen, setModalViewTopupRequestIsOpen] =
     useState<boolean>(false)
 
+  const confirm = useConfirm()
   const { approveTopup, rejectTopup } = useWalletTopupRequestsActions()
   const list = useWalletTopupRequestsList({ filters, enabled: !search.active })
-  const { data: count } = useWalletTopupRequestsCount(filters)
+  const {
+    data: count,
+    isError: countError,
+    refetch: refetchCount
+  } = useWalletTopupRequestsCount(filters)
   const found = useWalletTopupRequestsSearch(
     search.active ? search.debounced : '',
     filters
   )
 
   const walletTopupRequests = search.active ? (found.data ?? []) : list.items
-  const isLoadingWalletTopupRequests = search.active
-    ? found.isLoading
-    : list.isLoading
+  const isLoadingRequests = search.active ? found.isLoading : list.isLoading
+  const isErrorRequests = search.active ? found.isError : !!list.error
+  const retryRequests = search.active ? found.refetch : list.refetch
 
   // Nome e telefone do motorista de cada linha. A lista só guarda o
   // `user_id`, e era por isso que a fila mostrava o id da carteira.
@@ -71,107 +94,97 @@ export function WalletTopupRequestsPage() {
     walletTopupRequests?.map(item => item.user_id) ?? []
   )
 
-  // Consts
-  const namePageUppercase = 'Carregamentos'
-  const namePageLowercase = 'solicitações'
+  const breadcrumbs = [{ label: 'Financeiro' }, { label: 'Carregamentos' }]
 
-  const itemsBreadcrumbs = [
-    { label: 'Início', to: '/' },
-    { label: namePageUppercase, to: '/walletTopupRequest' },
-    { label: 'Listagem' }
-  ]
+  /** "Ana Silva", or a neutral phrase while the driver is loading or gone. */
+  function driverNameOf(item: WalletTopupRequestInterface) {
+    return driversById.get(item.user_id)?.name ?? 'este motorista'
+  }
 
-  // Excluir (se for preciso remover carteira ou transação)
-  function handleAction(docId: string, status: WalletTopupStatus) {
-    if (status === 'approved') {
-      swal({
-        title: 'Tem certeza?',
-        text: 'Uma vez aprovado, não poderá reverter!',
-        buttons: ['Cancelar', 'Confirmar'],
-        icon: 'warning',
-        dangerMode: true
-      }).then(async willApprove => {
-        if (willApprove) {
-          try {
-            const result = await approveTopup.mutateAsync(docId)
+  // The API calls below are unchanged; only the confirmation and the feedback
+  // are presented differently.
+  async function handleApprove(item: WalletTopupRequestInterface) {
+    const confirmed = await confirm({
+      title: `Aprovar o carregamento de ${formatKwanza(item.amount)} de ${driverNameOf(item)}?`,
+      description:
+        'O valor é creditado na carteira do motorista. Depois de aprovado, não se pode reverter.',
+      confirmLabel: 'Aprovar carregamento'
+    })
+    if (confirmed !== true) return
 
-            if (result.credited) {
-              swal('Aprovado com sucesso', { icon: 'success' })
-            } else {
-              // A API é idempotente: repetir não credita outra vez.
-              swal('Este carregamento já tinha sido aprovado', { icon: 'info' })
-            }
-          } catch (error: any) {
-            swal('Erro ao aprovar', {
-              text: error.message ?? 'Houve algum erro durante a aprovação...',
-              icon: 'error'
-            })
-          }
-        } else {
-          swal('Nenhuma operação foi realizada!', { icon: 'error' })
-        }
-      })
+    try {
+      const result = await approveTopup.mutateAsync(item.id)
+
+      if (result.credited) {
+        showToast(
+          'success',
+          `Carregamento de ${formatKwanza(item.amount)} aprovado.`
+        )
+      } else {
+        // A API é idempotente: repetir não credita outra vez.
+        showToast('info', 'Este carregamento já tinha sido aprovado.')
+      }
+    } catch (error) {
+      showToast(
+        'error',
+        `Não foi possível aprovar o carregamento. ${
+          error instanceof Error
+            ? error.message
+            : 'Houve um erro durante a aprovação.'
+        }`
+      )
     }
+  }
 
-    if (status === 'rejected') {
-      swal({
-        title: 'Tem certeza?',
-        text: 'Uma vez rejeitar, não poderá reverter!',
-        content: {
-          element: 'textarea',
-          attributes: {
-            placeholder: 'Motivo da rejeição...',
-            rows: 4,
-            id: 'rejection-reason' // ID para o textarea
-          }
-        },
-        buttons: ['Cancelar', 'Confirmar'],
-        icon: 'warning',
-        dangerMode: true
-      }).then(async willReject => {
-        if (willReject) {
-          // Capturar o valor do textarea manualmente
-          const textarea = document.getElementById(
-            'rejection-reason'
-          ) as HTMLTextAreaElement
-          const rejectionReason = textarea?.value.trim()
+  async function handleReject(item: WalletTopupRequestInterface) {
+    const confirmed = await confirm({
+      title: `Rejeitar o carregamento de ${formatKwanza(item.amount)} de ${driverNameOf(item)}?`,
+      description:
+        'O pedido fica rejeitado e o valor não é creditado. Depois de rejeitado, não se pode reverter.',
+      confirmLabel: 'Rejeitar carregamento',
+      tone: 'danger',
+      reason: {
+        label: 'Motivo da rejeição',
+        hint: 'Fica registado junto do pedido.',
+        placeholder: 'Indique porque o carregamento é rejeitado'
+      }
+    })
+    if (typeof confirmed !== 'object') return
 
-          // Validar se o motivo foi preenchido
-          if (!rejectionReason) {
-            swal('Erro!', 'Por favor, informe o motivo da rejeição.', 'error')
-            return
-          }
-
-          try {
-            // Pela API: o motivo, o admin e o momento ficam em
-            // `walletAuditLogs` dentro da mesma transacção. O painel não
-            // escreve `topupRequests`. `adminId` não vai no corpo — a API
-            // tira-o do token verificado.
-            const result = await rejectTopup.mutateAsync({
-              id: docId,
-              reason: rejectionReason
-            })
-
-            if (result.changed) {
-              swal('Rejeitado com sucesso', { icon: 'success' })
-            } else {
-              // A API é idempotente: o primeiro motivo é o que fica.
-              swal('Este carregamento já tinha sido rejeitado', { icon: 'info' })
-            }
-          } catch (error) {
-            swal('Erro ao rejeitar', {
-              text:
-                error instanceof Error
-                  ? error.message
-                  : 'Houve algum erro durante a rejeição...',
-              icon: 'error'
-            })
-          }
-        } else {
-          swal('Nenhuma operação foi realizada!', { icon: 'error' })
-        }
+    try {
+      // Pela API: o motivo, o admin e o momento ficam em
+      // `walletAuditLogs` dentro da mesma transacção. O painel não
+      // escreve `topupRequests`. `adminId` não vai no corpo — a API
+      // tira-o do token verificado.
+      const result = await rejectTopup.mutateAsync({
+        id: item.id,
+        reason: confirmed.reason
       })
+
+      if (result.changed) {
+        showToast(
+          'success',
+          `Carregamento de ${formatKwanza(item.amount)} rejeitado.`
+        )
+      } else {
+        // A API é idempotente: o primeiro motivo é o que fica.
+        showToast('info', 'Este carregamento já tinha sido rejeitado.')
+      }
+    } catch (error) {
+      showToast(
+        'error',
+        `Não foi possível rejeitar o carregamento. ${
+          error instanceof Error
+            ? error.message
+            : 'Houve um erro durante a rejeição.'
+        }`
+      )
     }
+  }
+
+  function openModalViewTopupRequestRow(item: WalletTopupRequestInterface) {
+    setRowSelect(item)
+    setModalViewTopupRequestIsOpen(true)
   }
 
   // Rows da tabela
@@ -183,137 +196,118 @@ export function WalletTopupRequestsPage() {
           rowItem={item}
           driver={driversById.get(item.user_id)}
           openPageViewRow={openModalViewTopupRequestRow}
-          handleApprove={handleAction}
-          handleReject={handleAction}
+          handleApprove={handleApprove}
+          handleReject={handleReject}
         />
       )),
     [walletTopupRequests, driversById]
   )
 
-  // openModalViewRow
-  function openModalViewTopupRequestRow(item: WalletTopupRequestInterface) {
-    setRowSelect(item)
-    setModalViewTopupRequestIsOpen(true)
-  }
+  const onlyPendingQueue =
+    !search.active && !driverId && statusFilter.status === 'pending'
 
   return (
-    <div className="w-full h-full flex flex-col gap-6">
-      {/* Header */}
-      <div className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-6">
-        <div className="flex flex-row justify-between items-center">
-          <h1 className="text-2xl font-bold text-dark dark:text-light">
-            {namePageUppercase}
-          </h1>
-          <Breadcrumbs items={itemsBreadcrumbs} />
-        </div>
-      </div>
-
-      {/* Filtros */}
-      <div className="w-full grid gap-6 md:grid-cols-5">
-        <SelectSearchableCustom
-          name="status"
-          label="Status"
-          defaultValue="pending"
-          options={[
-            { value: '', label: 'Todos' },
-            { value: 'pending', label: 'Pendente' },
-            { value: 'approved', label: 'Aprovado' },
-            { value: 'rejected', label: 'Rejeitado' }
-          ]}
-          onOptionChange={e => {
-            // `''` é "Todos": tem de limpar o filtro, não filtrar por
-            // `status: ''`, que não devolve documento nenhum.
-            setStatusFilter(prev => ({
-              ...prev,
-              status: (e || undefined) as WalletTopupRequestInterface['status']
-            }))
-          }}
-        />
-
-        <div className="md:col-span-2">
-          <EntitySearchSelect
-            id="person-filter"
-            label="Filtrar por pessoa"
-            entity="drivers"
-            value={driverId}
-            onChange={ids => setDriverId(ids[0] ?? null)}
+    <>
+      <ListPage
+        header={{
+          title: 'Carregamentos',
+          description:
+            'Reveja os pedidos de carregamento das carteiras dos motoristas e aprove ou rejeite cada um.',
+          breadcrumbs
+        }}
+        filters={
+          <>
+            <div className="w-full min-w-[12rem] max-w-[16rem]">
+              <SelectSearchableCustom
+                name="status"
+                label="Estado"
+                defaultValue="pending"
+                options={statusFilterOptions}
+                onOptionChange={e => {
+                  // `''` é "Todos": tem de limpar o filtro, não filtrar por
+                  // `status: ''`, que não devolve documento nenhum.
+                  setStatusFilter(prev => ({
+                    ...prev,
+                    status: (e || undefined) as WalletTopupRequestInterface['status']
+                  }))
+                }}
+              />
+            </div>
+            <div className="w-full min-w-[14rem] max-w-md">
+              <EntitySearchSelect
+                id="person-filter"
+                label="Filtrar por motorista"
+                entity="drivers"
+                value={driverId}
+                onChange={ids => setDriverId(ids[0] ?? null)}
+              />
+            </div>
+          </>
+        }
+        search={
+          <SearchField
+            label="Pesquisar carregamentos"
+            // Prefix of the Unitel payer phone number (`phone_number`).
+            placeholder="Pesquisar pelo telefone do pagador"
+            onChange={e => search.setTerm(e.target.value)}
           />
-        </div>
-      </div>
-
-      {/* Ações */}
-      <div className="w-full flex flex-row justify-between items-end">
-        <ExportListButton
+        }
+        exportButton={
+          <ExportListButton
             count={count}
-            fetchPage={(after, limit) => fetchWalletTopupRequestsPage({ filters, limit, after })}
+            countError={countError}
+            onRetryCount={() => void refetchCount()}
+            fetchPage={(after, limit) =>
+              fetchWalletTopupRequestsPage({ filters, limit, after })
+            }
             toRows={toWalletTopupRequestExportRows}
             filename="walletTopupRequests"
             title="Carregamentos"
             searchRows={search.active ? walletTopupRequests : null}
           />
-
-        <div className="w-full max-w-sm">
-          <InputWithButton
-            onChange={e => search.setTerm(e.target.value)}
-            // Prefix of the Unitel payer phone number (`phone_number`).
-            placeholder="Pesquisar pelo telefone do pagador"
-            icon={<IoSearchSharp size={20} />}
-            onButtonClick={() => undefined} // the search runs as you type
+        }
+        footer={
+          <ListFooter
+            count={count}
+            searching={search.active}
+            searchResults={walletTopupRequests.length}
+            hasMore={!!list.hasNextPage}
+            loadingMore={list.isFetchingNextPage}
+            onLoadMore={() => list.fetchNextPage()}
           />
-        </div>
-      </div>
-
-      {/* Tabela */}
-      <div className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-6">
-        <h1 className="text-xl font-bold text-dark dark:text-light">
-          Lista de {namePageLowercase}
-        </h1>
-
-        <div className="relative w-full overflow-x-auto">
-          <table className="w-full text-sm text-left text-gray-500 dark:text-gray-400">
-            <thead className="text-sm font-thin bg-gray-300/40 dark:bg-gray-500/40">
-              <tr>
-                <th className="px-3 py-3 min-w-[12rem]">Motorista</th>
-                <th className="px-3 py-3">Valor</th>
-                <th className="px-3 py-3">Comprovativo</th>
-                <th className="px-3 py-3">Data</th>
-                <th className="px-3 py-3">Status</th>
-                <th className="px-3 py-3">Método</th>
-                <th className="px-3 py-3">Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {isLoadingWalletTopupRequests ? (
-                <tr>
-                  <td colSpan={7} className="text-center py-6">
-                    <Spinner
-                      size={28}
-                      className="text-primary-200 animate-spin"
-                    />
-                  </td>
-                </tr>
-              ) : walletTopupRequests?.length ? (
-                rowsTable
-              ) : (
-                <tr>
-                  <td colSpan={7} className="text-center py-6">
-                    Nenhum registro encontrado.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <ListFooter
-          count={count}
-          searching={search.active}
-          searchResults={walletTopupRequests.length}
-          hasMore={!!list.hasNextPage}
-          loadingMore={list.isFetchingNextPage}
-          onLoadMore={() => list.fetchNextPage()}
-        />
-      </div>
+        }
+      >
+        <DataTable
+          columns={columns}
+          caption="Lista de carregamentos"
+          state={{
+            isLoading: isLoadingRequests,
+            isError: isErrorRequests,
+            onRetry: () => void retryRequests(),
+            isEmpty: walletTopupRequests.length === 0
+          }}
+          empty={
+            onlyPendingQueue
+              ? {
+                  title: 'Não há carregamentos por decidir',
+                  description:
+                    'Os pedidos novos aparecem aqui. Escolha "Todos" no estado para ver os já decididos.'
+                }
+              : search.active || driverId || statusFilter.status
+                ? {
+                    title: 'Nenhum carregamento corresponde à pesquisa',
+                    description: 'Experimente outro termo ou retire os filtros.',
+                    filtered: true
+                  }
+                : {
+                    title: 'Ainda não há carregamentos',
+                    description: 'Os pedidos de carregamento aparecem aqui.'
+                  }
+          }
+        >
+          {rowsTable}
+        </DataTable>
+      </ListPage>
 
       {modalViewTopupRequestIsOpen && rowSelect && (
         <ModalViewTopupRequest
@@ -322,6 +316,6 @@ export function WalletTopupRequestsPage() {
           baseInfo={rowSelect}
         />
       )}
-    </div>
+    </>
   )
 }
