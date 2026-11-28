@@ -251,7 +251,8 @@ const REVIEW_FLAG_LABELS: Record<string, string> = {
   driver_ended_early: 'Terminada antes do destino',
   force_completed: 'Fecho forçado por um admin',
   completed_location_mismatch: 'Posição final em desacordo com o percurso',
-  fare_estimated_fallback: 'Cobrada pela distância estimada'
+  fare_estimated_fallback: 'Cobrada pela distância estimada',
+  arrival_far_from_pickup: 'Chegada longe do local de recolha'
 }
 
 /** A etiqueta da marca, ou o próprio nome dela se for nova. */
