@@ -14,12 +14,17 @@ import { TableRowWithdrawal } from '@/components/table/TableRowWithdrawal'
 import { STATUS } from '@/constants/statusLabels'
 
 const columns: DataTableColumn[] = [
-  { key: 'person', header: 'Utilizador', width: 'min-w-[12rem]' },
-  { key: 'total', header: 'Total', width: 'min-w-[8rem]' },
-  { key: 'bank', header: 'Banco', width: 'min-w-[8rem]' },
-  { key: 'date', header: 'Pedido em', width: 'min-w-[10rem]' },
-  { key: 'status', header: 'Estado', width: 'min-w-[7rem]' },
-  { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[4rem]' }
+  { key: 'total', header: 'Valor', width: 'min-w-[10rem]', mobile: 'title' },
+  { key: 'person', header: 'Utilizador', width: 'min-w-[12rem]', mobile: 'meta' },
+  { key: 'bank', header: 'Banco', width: 'min-w-[8rem]', mobile: 'meta' },
+  { key: 'status', header: 'Estado', width: 'min-w-[7rem]', mobile: 'meta' },
+  {
+    key: 'date',
+    header: 'Pedido a',
+    width: 'min-w-[10rem]',
+    mobile: 'meta',
+    mobileLabel: true
+  }
 ]
 
 const statusOptions = [
