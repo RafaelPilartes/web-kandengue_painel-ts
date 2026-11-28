@@ -4,12 +4,9 @@ import { useCursorList } from '@/hooks/useCursorList'
 import { SEARCH_MIN_LENGTH } from '@rafaelpilartes/kandengue-shared/functions'
 import { applicationUseCase } from '@/domain/usecases/applicationUseCase'
 import { ApplicationEntity } from '@/core/entities/Application'
-import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
-import { useMemo } from 'react'
 import { withAudit } from '@/observability/audit'
-import { toApplicationExportRows } from '@/utils/exportRows'
 
 /**
  * Mutations, fetchers and helpers of applications — no list query, so a caller
@@ -145,51 +142,6 @@ export function useApplicationsActions() {
     updateApplication,
     deleteApplication,
     fetchApplicationById
-  }
-}
-
-export function useApplicationsViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
-  filters?: Partial<ApplicationEntity>
-) {
-  const actions = useApplicationsActions()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de usuários */
-  const {
-    data: applicationsResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<ApplicationEntity[]>>({
-    queryKey: [
-      firebaseCollections.applications.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () =>
-      applicationUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 1000 * 60 // cache 1min
-  })
-
-  const dataToExport = useMemo(
-    () => toApplicationExportRows(applicationsResponse?.data ?? []),
-    [applicationsResponse?.data]
-  )
-
-  return {
-    ...actions,
-    applications: applicationsResponse?.data ?? [],
-    pagination: applicationsResponse?.pagination,
-    isLoadingApplications: loading,
-    error,
-    refresh: refetch,
-    dataToExport
   }
 }
 

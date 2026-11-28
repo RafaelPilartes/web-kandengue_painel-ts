@@ -4,9 +4,6 @@ import type { RideRateEntity } from '@/core/entities/RideRate'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 
-// Defaults do DAO antigo — preservados aqui para o motor novo (que usa 50).
-const LEGACY_PAGE_SIZE = 500
-
 /**
  * **Só leitura.** `rideRates` é legado (`allow write: if false`): quem fixa
  * preços é `pricingProfiles`, pela API. Ver `RideRateViewModel`.
@@ -16,23 +13,6 @@ export class RideRateUseCase extends BaseUseCase {
 
   private get repository() {
     return ApiRepository.rideRates
-  }
-
-  executeGetAll(
-    limit?: number,
-    offset?: number,
-    searchTerm?: string,
-    filters?: Partial<RideRateEntity>
-  ): Promise<ListResponseType<RideRateEntity[]>> {
-    return this.run('getAll', async () => {
-      const base = { searchTerm, filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
-      return this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_PAGE_SIZE,
-        after
-      })
-    })
   }
 
   executeGetById(id: string): Promise<RideRateEntity | null> {

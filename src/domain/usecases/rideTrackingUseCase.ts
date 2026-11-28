@@ -4,31 +4,11 @@ import type { RideTrackingEntity } from '@/core/entities/RideTracking'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 
-// Defaults do DAO antigo — preservados aqui para o motor novo (que usa 50).
-const LEGACY_PAGE_SIZE = 500
-
 export class RideTrackingUseCase extends BaseUseCase {
   protected readonly context = 'RideTrackingUseCase'
 
   private get repository() {
     return ApiRepository.rideTrackings
-  }
-
-  executeGetAll(
-    limit?: number,
-    offset?: number,
-    searchTerm?: string,
-    filters?: Partial<RideTrackingEntity>
-  ): Promise<ListResponseType<RideTrackingEntity[]>> {
-    return this.run('getAll', async () => {
-      const base = { searchTerm, filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
-      return this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_PAGE_SIZE,
-        after
-      })
-    })
   }
 
   executeGetById(id: string): Promise<RideTrackingEntity | null> {

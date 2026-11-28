@@ -6,9 +6,6 @@ import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import type { DocumentDecisionResult } from '@/core/interfaces/IAdminDriverRepository'
 
-// Defaults do DAO antigo — preservados aqui para o motor novo (que usa 50).
-const LEGACY_PAGE_SIZE = 500
-
 /**
  * Esconde os documentos de contas eliminadas.
  *
@@ -38,24 +35,6 @@ export class DocumentUseCase extends BaseUseCase {
 
   private get repository() {
     return ApiRepository.documents
-  }
-
-  executeGetAll(
-    limit?: number,
-    offset?: number,
-    searchTerm?: string,
-    filters?: Partial<DocumentEntity>
-  ): Promise<ListResponseType<DocumentEntity[]>> {
-    return this.run('getAll', async () => {
-      const base = { searchTerm, filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
-      const response = await this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_PAGE_SIZE,
-        after
-      })
-      return { ...response, data: withoutDeletedAccounts(response.data) }
-    })
   }
 
   executeGetById(id: string): Promise<DocumentEntity | null> {
