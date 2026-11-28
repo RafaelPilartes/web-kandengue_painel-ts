@@ -9,6 +9,7 @@ import { firebaseCollections } from '@/constants/firebaseCollections'
 import { useEffect, useRef } from 'react'
 import { withAudit } from '@/observability/audit'
 import { ACTIVE_RIDE_STATUSES } from '@/constants/rideStatus'
+import { rangeKey, type DateRange } from '@/utils/dateRange'
 
 /**
  * Mutations, fetchers and helpers of rides — no list query, so a caller
@@ -239,21 +240,30 @@ export function useRidesActions() {
 
 const RIDES_PAGE_SIZE = 20
 
-/** Cursor-paginated list of rides, newest first, by equality filters. */
+/** Cursor-paginated list of rides, newest first, by equality filters and range. */
 export function useRidesList({
   filters,
+  range,
   orderBy = 'created_at',
   enabled = true
 }: {
   filters?: Partial<RideEntity>
+  range?: DateRange
   orderBy?: keyof RideEntity
   enabled?: boolean
 } = {}) {
   return useCursorList<RideEntity>({
-    queryKey: [firebaseCollections.rides.root, 'list', filters, orderBy],
+    queryKey: [
+      firebaseCollections.rides.root,
+      'list',
+      filters,
+      orderBy,
+      rangeKey(range)
+    ],
     fetchPage: after =>
       rideUseCase.executeGetPage({
         filters,
+        range,
         orderBy,
         orderDirection: 'desc',
         limit: RIDES_PAGE_SIZE,
@@ -263,12 +273,17 @@ export function useRidesList({
   })
 }
 
-/** Total of rides matching the equality filters (one aggregate read). */
-export function useRidesCount(filters?: Partial<RideEntity>) {
+/** Total of rides matching the equality filters and range (one aggregate read). */
+export function useRidesCount(
+  filters?: Partial<RideEntity>,
+  range?: DateRange,
+  enabled = true
+) {
   return useQuery({
-    queryKey: [firebaseCollections.rides.root, 'count', filters],
-    queryFn: () => rideUseCase.executeCount({ filters }),
-    staleTime: 1000 * 60
+    queryKey: [firebaseCollections.rides.root, 'count', filters, rangeKey(range)],
+    queryFn: () => rideUseCase.executeCount({ filters, range }),
+    staleTime: 1000 * 60,
+    enabled
   })
 }
 
