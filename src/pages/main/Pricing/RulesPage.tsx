@@ -1,8 +1,12 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Pencil, Plus, Trash2, ArrowLeft } from 'lucide-react'
-import { Spinner } from 'phosphor-react'
-import { Breadcrumbs } from '@/components/Breadcrumbs'
+import { useMemo } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { DataTable, type DataTableColumn } from '@/components/list/DataTable'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { PageHeader } from '@/components/ui/page-header'
+import { Panel } from '@/components/ui/panel'
+import { useConfirm } from '@/hooks/useConfirm'
 import { routsNameMain } from '@/constants/routsName'
 import { usePricingRulesViewModel } from '@/viewModels/PricingViewModel'
 import { showToast } from '@/utils/toasts'
@@ -10,6 +14,7 @@ import {
   RIDE_TYPE_LABELS,
   VEHICLE_TYPE_LABELS
 } from '@rafaelpilartes/kandengue-shared/constants'
+import { formatKwanza } from '@/utils/number'
 import type { PricingRuleInterface } from '@rafaelpilartes/kandengue-shared/interfaces'
 import { WEATHER_LABELS, DAY_LABELS } from './ruleLabels'
 
@@ -38,18 +43,28 @@ function conditionsSummary(rule: PricingRuleInterface): string {
   return parts.join(' · ')
 }
 
-function effectSummary(rule: PricingRuleInterface): string {
-  const value = rule.effect.kind === 'percent' ? `+${rule.effect.value}%` : `+${rule.effect.value} Kz`
-  const share =
-    rule.surcharge_driver_share === null
-      ? 'repartição normal'
-      : `${rule.surcharge_driver_share}% ao motorista`
-  return `${value} · ${share}`
+function effectAmount(rule: PricingRuleInterface): string {
+  return rule.effect.kind === 'percent'
+    ? `+${rule.effect.value} % de partida + km`
+    : `+${formatKwanza(rule.effect.value)}`
+}
+
+function effectShare(rule: PricingRuleInterface): string {
+  return rule.surcharge_driver_share === null
+    ? 'Repartição normal do perfil'
+    : `${rule.surcharge_driver_share} % ao motorista`
+}
+
+/** The stack group in words; a group nobody named shows as written. */
+const GROUP_LABELS: Record<string, string> = {
+  weather: 'Clima',
+  peak: 'Hora de ponta'
 }
 
 export function PricingRulesPage() {
-  const { rules, loading, error, deleteRule } = usePricingRulesViewModel()
-  const [deleting, setDeleting] = useState<string | null>(null)
+  const { rules, loading, error, refetch, deleteRule } = usePricingRulesViewModel()
+  const confirm = useConfirm()
+  const navigate = useNavigate()
 
   const sorted = useMemo(
     () =>
@@ -60,141 +75,112 @@ export function PricingRulesPage() {
   )
 
   const handleDelete = async (rule: PricingRuleInterface) => {
-    // `window.confirm` bloqueia a automação do browser; a confirmação é um
-    // segundo clique no mesmo botão.
-    if (deleting !== rule.id) {
-      setDeleting(rule.id)
-      showToast('info', `Carrega outra vez para apagar "${rule.name}"`)
-      return
-    }
+    const confirmed = await confirm({
+      title: `Apagar a regra "${rule.name}"?`,
+      description:
+        'A regra deixa de somar acréscimo nas cotações novas. Esta acção não se pode desfazer.',
+      confirmLabel: 'Apagar regra',
+      tone: 'danger'
+    })
+    if (!confirmed) return
     try {
       await deleteRule.mutateAsync(rule)
-      showToast('success', `Regra "${rule.name}" apagada`)
+      showToast('success', `Regra "${rule.name}" apagada.`)
     } catch (err) {
-      showToast('error', (err as Error).message || 'Não foi possível apagar a regra')
-    } finally {
-      setDeleting(null)
+      showToast('error', (err as Error).message || 'Não foi possível apagar a regra.')
     }
   }
 
+  const columns: DataTableColumn[] = [
+    { key: 'name', header: 'Regra', width: 'min-w-[14rem]' },
+    { key: 'when', header: 'Quando', width: 'min-w-[12rem]' },
+    { key: 'how', header: 'Quanto soma', width: 'min-w-[10rem]' },
+    { key: 'scope', header: 'Onde', width: 'min-w-[10rem]' },
+    { key: 'state', header: 'Estado', width: 'min-w-[6rem]' },
+    { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[6rem]' }
+  ]
+
   return (
-    <div className="w-full flex flex-col gap-6">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-        <div>
-          <Breadcrumbs
-            items={[
-              { label: 'Preços' },
-              { label: 'Perfis de preço', to: routsNameMain.pricing.profiles },
-              { label: 'Regras de acréscimo' }
-            ]}
-          />
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
-            Regras de acréscimo
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Regras do mesmo grupo não se somam: aplica-se a de maior prioridade.
-            Grupos diferentes somam-se, até ao tecto do perfil.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Link
-            to={routsNameMain.pricing.profiles}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-medium text-gray-700 dark:text-gray-200"
+    <div className="flex w-full flex-col gap-6">
+      <PageHeader
+        title="Regras de acréscimo"
+        description="Regras do mesmo grupo não se somam: aplica-se a de maior prioridade. Grupos diferentes somam-se, até ao tecto do perfil."
+        breadcrumbs={[
+          { label: 'Preços' },
+          { label: 'Perfis de preço', to: routsNameMain.pricing.profiles },
+          { label: 'Regras de acréscimo' }
+        ]}
+        backTo={routsNameMain.pricing.profiles}
+        backLabel="Perfis de preço"
+        actions={
+          <Button
+            icon={<Plus size={16} aria-hidden="true" />}
+            onClick={() => navigate(routsNameMain.pricing.ruleCreate)}
           >
-            <ArrowLeft size={16} /> Perfis
-          </Link>
-          <Link
-            to={routsNameMain.pricing.ruleCreate}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-200 text-white text-sm font-medium hover:opacity-90"
-          >
-            <Plus size={16} /> Nova regra
-          </Link>
-        </div>
-      </div>
+            Criar regra
+          </Button>
+        }
+      />
 
-      {error && (
-        <div className="p-4 rounded-xl bg-red-50 text-red-700 text-sm">
-          Não foi possível carregar as regras: {(error as Error).message}
-        </div>
-      )}
-
-      {loading ? (
-        <div className="flex justify-center py-12">
-          <Spinner size={28} className="animate-spin text-primary-200" />
-        </div>
-      ) : (
-        <div className="overflow-x-auto bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-xl">
-          <table className="min-w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs uppercase text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-700">
-                <th className="px-4 py-3">Regra</th>
-                <th className="px-4 py-3">Grupo / prioridade</th>
-                <th className="px-4 py-3">Âmbito</th>
-                <th className="px-4 py-3">Condições</th>
-                <th className="px-4 py-3">Acréscimo</th>
-                <th className="px-4 py-3">Estado</th>
-                <th className="px-4 py-3"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {sorted.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="px-4 py-6 text-center text-gray-500">
-                    Sem regras. Sem regras, o preço é só o do perfil.
-                  </td>
-                </tr>
-              )}
-              {sorted.map(rule => (
-                <tr
-                  key={rule.id}
-                  className="border-b border-gray-50 dark:border-gray-700/60 last:border-0"
-                >
-                  <td className="px-4 py-3">
-                    <div className="font-semibold text-gray-900 dark:text-white">{rule.name}</div>
-                    <div className="text-xs text-gray-500 font-mono">{rule.id} · v{rule.version}</div>
-                  </td>
-                  <td className="px-4 py-3">
-                    {rule.stack_group} · {rule.priority}
-                  </td>
-                  <td className="px-4 py-3 text-gray-700 dark:text-gray-200">{scopeSummary(rule)}</td>
-                  <td className="px-4 py-3 text-gray-700 dark:text-gray-200">{conditionsSummary(rule)}</td>
-                  <td className="px-4 py-3 text-gray-700 dark:text-gray-200">{effectSummary(rule)}</td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${
-                        rule.active
-                          ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
-                          : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
-                      }`}
-                    >
-                      {rule.active ? 'Activa' : 'Inactiva'}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2 justify-end">
-                      <Link
-                        to={`${routsNameMain.pricing.ruleEditStr}${rule.id}`}
-                        aria-label={`Editar ${rule.name}`}
-                        className="p-2 text-gray-500 hover:text-primary-200"
-                      >
-                        <Pencil size={16} />
-                      </Link>
-                      <button
-                        type="button"
-                        aria-label={`Apagar ${rule.name}`}
-                        onClick={() => handleDelete(rule)}
-                        className={`p-2 ${deleting === rule.id ? 'text-red-600' : 'text-gray-500 hover:text-red-600'}`}
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <Panel>
+        <DataTable
+          caption="Regras de acréscimo"
+          columns={columns}
+          state={{
+            isLoading: loading,
+            isError: !!error,
+            onRetry: () => void refetch(),
+            isEmpty: sorted.length === 0
+          }}
+          empty={{
+            title: 'Ainda não há regras de acréscimo',
+            description: 'Sem regras, o preço é só o do perfil.'
+          }}
+        >
+          {sorted.map(rule => (
+            <tr key={rule.id} className="transition-colors">
+              <td className="px-3 py-3">
+                <div className="text-sm font-semibold text-dark dark:text-light">
+                  {rule.name}
+                </div>
+                <div className="text-xs text-gray-500 dark:text-gray-400">
+                  Grupo {GROUP_LABELS[rule.stack_group] ?? rule.stack_group} · prioridade {rule.priority}
+                </div>
+              </td>
+              <td className="px-3 py-3">{conditionsSummary(rule) || '—'}</td>
+              <td className="px-3 py-3">
+                <div className="font-medium text-dark dark:text-light">{effectAmount(rule)}</div>
+                <div className="text-xs text-gray-500 dark:text-gray-400">{effectShare(rule)}</div>
+              </td>
+              <td className="px-3 py-3">{scopeSummary(rule)}</td>
+              <td className="px-3 py-3">
+                <Badge tone={rule.active ? 'success' : 'warning'}>
+                  {rule.active ? 'Activa' : 'Inactiva'}
+                </Badge>
+              </td>
+              <td className="px-3 py-3">
+                <div className="flex items-center justify-end gap-1">
+                  <Link
+                    to={`${routsNameMain.pricing.ruleEditStr}${rule.id}`}
+                    aria-label={`Editar ${rule.name}`}
+                    className="rounded p-2 text-gray-500 hover:text-primary-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-200"
+                  >
+                    <Pencil size={16} aria-hidden="true" />
+                  </Link>
+                  <button
+                    type="button"
+                    aria-label={`Apagar ${rule.name}`}
+                    onClick={() => void handleDelete(rule)}
+                    className="rounded p-2 text-gray-500 hover:text-primary-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-200"
+                  >
+                    <Trash2 size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </DataTable>
+      </Panel>
     </div>
   )
 }
