@@ -1,12 +1,17 @@
 import { useState } from 'react'
 import { Spinner } from 'phosphor-react'
-import swal from 'sweetalert'
 import { Check, ExternalLink, X as XIcon } from 'lucide-react'
 
 // Components
-import { Breadcrumbs } from '@/components/Breadcrumbs'
+import { PageHeader } from '@/components/ui/page-header'
+import { Panel } from '@/components/ui/panel'
+import { FilterBar } from '@/components/ui/filter-bar'
+import { EmptyState } from '@/components/ui/empty-state'
+import { Button } from '@/components/ui/button'
+import { StatusBadge } from '@/components/ui/status-badge'
+import { useConfirm } from '@/hooks/useConfirm'
+import { showToast } from '@/utils/toasts'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
-import { BadgeSimple } from '@/components/badge/BadgeSimple'
 
 // Dados
 import {
@@ -21,8 +26,7 @@ import type { VehicleEntity } from '@/core/entities/Vehicle'
 import type { VehicleStatusEnumType } from '@/types/enum'
 import {
   getDocumentStatusLabel,
-  getDocumentTypeLabel,
-  getVehicleStatusLabel
+  getDocumentTypeLabel
 } from '@/utils/gettersLabels'
 import { VEHICLE_TYPE_LABELS } from '@rafaelpilartes/kandengue-shared/constants'
 import { formatDateTimeFromFirestore } from '@/utils/date'
@@ -42,6 +46,7 @@ export function VehiclesPage() {
     'under_analysis'
   )
 
+  const confirm = useConfirm()
   const { reviewVehicle } = useVehiclesActions()
   const list = useVehiclesList(status)
   const { data: count } = useVehiclesCount(status)
@@ -51,17 +56,12 @@ export function VehiclesPage() {
   const { driversById } = useDriversByIds(queue.map(v => v.user_id))
   const { documentsByVehicleId } = useDocumentsByVehicleIds(queue.map(v => v.id))
 
-  const itemsBreadcrumbs = [
-    { label: 'Início', to: '/' },
-    { label: 'Validação de Viaturas' }
-  ]
-
   async function handleValidate(vehicle: VehicleEntity) {
-    const willValidate = await swal({
+    const willValidate = await confirm({
       title: `Validar a viatura ${vehicle.plate}?`,
-      text: 'A partir daí o motorista passa a poder receber corridas com ela.',
-      buttons: ['Cancelar', 'Validar'],
-      icon: 'warning'
+      description:
+        'A partir daí o motorista passa a poder receber corridas com ela.',
+      confirmLabel: 'Validar viatura'
     })
 
     if (!willValidate) return
@@ -72,112 +72,114 @@ export function VehiclesPage() {
         decision: 'validated'
       })
 
-      swal(
+      showToast(
+        result.changed ? 'success' : 'info',
         result.changed
-          ? 'Viatura validada'
-          : 'Esta viatura já estava validada',
-        { icon: result.changed ? 'success' : 'info' }
+          ? 'Viatura validada.'
+          : 'Esta viatura já estava validada.'
       )
     } catch (error) {
-      swal('Erro ao validar', {
-        text:
-          error instanceof Error
-            ? error.message
-            : 'Houve algum erro durante a validação...',
-        icon: 'error'
-      })
+      showToast(
+        'error',
+        `Não foi possível validar a viatura. ${
+          error instanceof Error ? error.message : 'Tente de novo.'
+        }`
+      )
     }
   }
 
   async function handleReject(vehicle: VehicleEntity) {
-    const willReject = await swal({
+    const decision = await confirm({
       title: `Recusar a viatura ${vehicle.plate}?`,
-      text: 'O motivo fica visível ao motorista na app.',
-      content: {
-        element: 'textarea',
-        attributes: {
-          placeholder: 'Motivo da recusa — o que o motorista tem de corrigir',
-          rows: 4,
-          id: 'vehicle-rejection-reason'
-        }
-      },
-      buttons: ['Cancelar', 'Recusar'],
-      icon: 'warning',
-      dangerMode: true
+      description: 'O motivo fica visível ao motorista na app.',
+      confirmLabel: 'Recusar viatura',
+      tone: 'danger',
+      reason: {
+        label: 'Motivo da recusa',
+        placeholder: 'O que o motorista tem de corrigir',
+        hint: 'É isto que o motorista lê na app.'
+      }
     })
 
-    if (!willReject) return
-
-    const textarea = document.getElementById(
-      'vehicle-rejection-reason'
-    ) as HTMLTextAreaElement | null
-    const reason = textarea?.value.trim()
-
-    if (!reason) {
-      swal('Erro!', 'Por favor, informe o motivo da recusa.', 'error')
-      return
-    }
+    if (!decision || decision === true) return
 
     try {
       const result = await reviewVehicle.mutateAsync({
         id: vehicle.id,
         decision: 'rejected',
-        reason
+        reason: decision.reason
       })
 
-      swal(
-        result.changed ? 'Viatura recusada' : 'Esta viatura já estava recusada',
-        { icon: result.changed ? 'success' : 'info' }
+      showToast(
+        result.changed ? 'success' : 'info',
+        result.changed
+          ? 'Viatura recusada.'
+          : 'Esta viatura já estava recusada.'
       )
     } catch (error) {
-      swal('Erro ao recusar', {
-        text:
-          error instanceof Error
-            ? error.message
-            : 'Houve algum erro durante a recusa...',
-        icon: 'error'
-      })
+      showToast(
+        'error',
+        `Não foi possível recusar a viatura. ${
+          error instanceof Error ? error.message : 'Tente de novo.'
+        }`
+      )
     }
   }
 
   return (
-    <div className="w-full h-full flex flex-col gap-6">
-      <div className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-6">
-        <div className="flex flex-row justify-between items-center">
-          <h1 className="text-2xl font-bold text-dark dark:text-light">
-            Validação de Viaturas
-          </h1>
-          <Breadcrumbs items={itemsBreadcrumbs} />
-        </div>
-      </div>
+    <div className="flex h-full w-full flex-col gap-6">
+      <PageHeader
+        title="Validação de viaturas"
+        description="Reveja as fotos e os documentos de cada viatura e decida se o motorista pode receber corridas com ela."
+        breadcrumbs={[{ label: 'Validação de viaturas' }]}
+      />
 
-      <div className="w-full grid gap-6 md:grid-cols-5">
-        <SelectSearchableCustom
-          name="status"
-          label="Estado"
-          defaultValue="under_analysis"
-          options={[
-            { value: '', label: 'Todos' },
-            { value: 'under_analysis', label: 'Em análise' },
-            { value: 'validated', label: 'Validado' },
-            { value: 'rejected', label: 'Rejeitado' }
-          ]}
-          onOptionChange={e =>
-            setStatus((e || undefined) as VehicleStatusEnumType | undefined)
-          }
-        />
-      </div>
+      <FilterBar>
+        <div className="w-full min-w-[12rem] max-w-[16rem]">
+          <SelectSearchableCustom
+            name="status"
+            label="Estado"
+            defaultValue="under_analysis"
+            options={[
+              { value: '', label: 'Todos' },
+              { value: 'under_analysis', label: 'Em análise' },
+              { value: 'validated', label: 'Validado' },
+              { value: 'rejected', label: 'Rejeitado' }
+            ]}
+            onOptionChange={e =>
+              setStatus((e || undefined) as VehicleStatusEnumType | undefined)
+            }
+          />
+        </div>
+      </FilterBar>
 
       {loading ? (
-        <div className="w-full py-16 flex justify-center">
-          <Spinner size={28} className="text-primary-200 animate-spin" />
+        <div className="flex w-full justify-center py-16">
+          <Spinner size={28} className="animate-spin text-primary-200" />
         </div>
+      ) : list.error ? (
+        <Panel>
+          <EmptyState
+            variant="error"
+            title="Não foi possível ler as viaturas"
+            description="Verifique a ligação e tente de novo."
+            onRetry={() => void list.refetch()}
+          />
+        </Panel>
       ) : queue.length === 0 ? (
-        <div className="w-full p-10 rounded-md bg-light dark:bg-dark text-center text-sm text-gray-500 dark:text-gray-400">
-          Nenhuma viatura nesta fila.
-        </div>
+        <Panel>
+          <EmptyState
+            variant={status ? 'filtered' : 'empty'}
+            title="Nenhuma viatura nesta fila"
+            description={
+              status
+                ? 'Escolha outro estado para ver as restantes viaturas.'
+                : 'As viaturas submetidas pelos motoristas aparecem aqui.'
+            }
+          />
+        </Panel>
       ) : (
-        <div className="w-full grid gap-6 lg:grid-cols-2">
+        <div className="grid w-full gap-6 lg:grid-cols-2">
           {queue.map(vehicle => {
             const driver = driversById.get(vehicle.user_id)
             const documents = documentsByVehicleId.get(vehicle.id) ?? []
@@ -186,12 +188,9 @@ export function VehiclesPage() {
             const isRejected = vehicle.status === 'rejected'
 
             return (
-              <div
-                key={vehicle.id}
-                className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-4"
-              >
-                <div className="flex flex-row justify-between items-start gap-4">
-                  <div className="flex flex-col">
+              <Panel key={vehicle.id}>
+                <div className="flex flex-row items-start justify-between gap-4">
+                  <div className="flex min-w-0 flex-col">
                     <span className="text-lg font-bold text-dark dark:text-light">
                       {vehicle.plate || '— sem matrícula —'}
                     </span>
@@ -209,16 +208,7 @@ export function VehiclesPage() {
                       Submetida a {submittedAt.date} às {submittedAt.time}
                     </span>
                   </div>
-                  <BadgeSimple
-                    label={getVehicleStatusLabel(vehicle.status)}
-                    color={
-                      vehicle.status === 'validated'
-                        ? 'green'
-                        : isUnderAnalysis
-                        ? 'yellow'
-                        : 'red'
-                    }
-                  />
+                  <StatusBadge domain="vehicle" value={vehicle.status} />
                 </div>
 
                 {/* Fotos: a da viatura, e as dos documentos que lhe pertencem */}
@@ -288,29 +278,28 @@ export function VehiclesPage() {
                     pode ser corrigida. */}
                 {vehicle.status !== 'validated' && (
                   <div className="flex flex-row gap-3 pt-2">
-                    <button
-                      type="button"
+                    <Button
+                      className="flex-1"
+                      icon={<Check size={16} aria-hidden="true" />}
                       onClick={() => handleValidate(vehicle)}
                       disabled={reviewVehicle.isPending}
-                      className="flex-1 flex items-center justify-center gap-2 py-2 rounded-md bg-green-600 text-white text-sm font-semibold hover:bg-green-700 disabled:opacity-50"
                     >
-                      <Check size={16} />
-                      Validar
-                    </button>
+                      Validar viatura
+                    </Button>
                     {isUnderAnalysis && (
-                      <button
-                        type="button"
+                      <Button
+                        variant="danger"
+                        className="flex-1"
+                        icon={<XIcon size={16} aria-hidden="true" />}
                         onClick={() => handleReject(vehicle)}
                         disabled={reviewVehicle.isPending}
-                        className="flex-1 flex items-center justify-center gap-2 py-2 rounded-md border border-red-500 text-red-600 dark:text-red-400 text-sm font-semibold hover:bg-red-50 dark:hover:bg-red-900/30 disabled:opacity-50"
                       >
-                        <XIcon size={16} />
-                        Recusar
-                      </button>
+                        Recusar viatura
+                      </Button>
                     )}
                   </div>
                 )}
-              </div>
+              </Panel>
             )
           })}
         </div>
