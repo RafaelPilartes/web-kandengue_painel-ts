@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import type { Query, QueryKey } from "@tanstack/react-query";
+import type { InfiniteData, Query, QueryKey } from "@tanstack/react-query";
 import type { ListResponseType } from "@/interfaces/IApiResponse";
 
 interface UseCursorListArgs<T extends { id: string }> {
@@ -11,7 +11,12 @@ interface UseCursorListArgs<T extends { id: string }> {
     | number
     | false
     | ((
-        query: Query<ListResponseType<T[]>, Error, unknown, QueryKey>,
+        query: Query<
+          ListResponseType<T[]>,
+          Error,
+          InfiniteData<ListResponseType<T[]>>,
+          QueryKey
+        >,
       ) => number | false);
 }
 

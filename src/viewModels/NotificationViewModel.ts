@@ -1,5 +1,6 @@
 // viewModels/NotificationViewModel.ts
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useCursorList } from '@/hooks/useCursorList'
 import { notificationUseCase } from '@/domain/usecases/notificationUseCase'
 import { NotificationEntity } from '@/core/entities/Notification'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
@@ -144,4 +145,48 @@ export function useNotificationsViewModel(
     error,
     refresh: refetch
   }
+}
+
+const NOTIFICATIONS_PAGE_SIZE = 20
+
+/**
+ * Cursor-paginated list of notifications, newest first, by equality filters.
+ *
+ * It polls every 30s (the same choice as the bell, `docs/decisions.md` of
+ * 2026-10-31) but only while page 1 alone is loaded: refetching an infinite
+ * query re-reads every loaded page, and once the admin has paged on, new
+ * notifications are not what they are looking at.
+ */
+export function useNotificationsList({
+  filters,
+  orderBy = 'created_at',
+  enabled = true
+}: {
+  filters?: Partial<NotificationEntity>
+  orderBy?: keyof NotificationEntity
+  enabled?: boolean
+} = {}) {
+  return useCursorList<NotificationEntity>({
+    queryKey: ['notifications', 'list', filters, orderBy],
+    fetchPage: after =>
+      notificationUseCase.executeGetPage({
+        filters,
+        orderBy,
+        orderDirection: 'desc',
+        limit: NOTIFICATIONS_PAGE_SIZE,
+        after
+      }),
+    enabled,
+    refetchInterval: query =>
+      (query.state.data?.pages.length ?? 0) <= 1 ? 30_000 : false
+  })
+}
+
+/** Total of notifications matching the equality filters (one aggregate read). */
+export function useNotificationsCount(filters?: Partial<NotificationEntity>) {
+  return useQuery({
+    queryKey: ['notifications', 'count', filters],
+    queryFn: () => notificationUseCase.executeCount({ filters }),
+    staleTime: 1000 * 60
+  })
 }

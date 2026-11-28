@@ -1,62 +1,45 @@
 // src/pages/NotificationsPage.tsx
 import { useMemo, useState } from 'react'
-// import { IoSearchSharp } from 'react-icons/io5'
 import { Spinner } from 'phosphor-react'
 import swal from 'sweetalert'
 
 // Components
 import { Breadcrumbs } from '@/components/Breadcrumbs'
-// import { InputWithButton } from '@/components/input/InputWithButton'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
-import { Pagination } from '@/components/Pagination'
+import { ListFooter } from '@/components/ListFooter'
 import { ModalSendNotification } from './components/ModalSendNotification'
 
 // ViewModel
-import { useNotificationsViewModel } from '@/viewModels/NotificationViewModel'
+import {
+  useNotificationsActions,
+  useNotificationsList,
+  useNotificationsCount
+} from '@/viewModels/NotificationViewModel'
 
 // Types & Interfaces
 import type { NotificationInterface } from '@/interfaces/INotification'
 import {
   notificationTypeOptions,
-  notificationCategoryOptions,
-  rowPerPageOptions
+  notificationCategoryOptions
 } from '@/data/selectOption'
 import TableRow from '@/components/table/TableRowNotification'
-import { SelectCustom } from '@/components/selects/SelectCustom'
 import { mapFirebaseError } from '@/helpers/mapFirebaseError'
 
 export function NotificationsPage() {
-  const [
-    termForSearch
-    // setTermForSearch
-  ] = useState<string>('')
-
-  // Filtros e Paginação
+  // Filtros. There is no search box: the old one matched a lowercased prefix
+  // of `title`, and titles are mixed-case, so it never found anything. The
+  // type and category filters are equality filters.
   const [filters, setFilters] = useState<Partial<NotificationInterface>>()
-  const [currentPage, setCurrentPage] = useState(0)
-  const [docsPerPage, setDocsPerPage] = useState(10)
 
-  const {
-    notifications,
-    pagination,
-    isLoadingNotifications,
-    deleteNotification
-  } = useNotificationsViewModel(
-    docsPerPage,
-    currentPage * docsPerPage,
-    termForSearch,
-    filters
-  )
+  const { deleteNotification } = useNotificationsActions()
+  const list = useNotificationsList({ filters })
+  const { data: count } = useNotificationsCount(filters)
+  const notifications = list.items
+  const isLoadingNotifications = list.isLoading
 
   // Modal de Envio de Notificação
   const [modalSendNotificationIsOpen, setModalSendNotificationIsOpen] =
     useState(false)
-
-  // Change rows per page
-  const handleSelectChange = (value: number) => {
-    const rowsPerPage = value === -1 ? 8 : value
-    setDocsPerPage(rowsPerPage)
-  }
 
   // Excluir Notificação
   function handleDeleteNotification(id: string) {
@@ -197,42 +180,13 @@ export function NotificationsPage() {
           </table>
         </div>
 
-        {/* Footer de Paginação */}
-        <div className="pt-4 flex flex-row justify-between items-center">
-          <p className="text-xs flex flex-row gap-1">
-            Mostrando
-            <strong>
-              {notifications?.length ? currentPage * docsPerPage + 1 : 0}
-            </strong>
-            a
-            <strong>
-              {currentPage * docsPerPage + (notifications?.length ?? 0)}
-            </strong>
-            de
-            <strong>{pagination?.count ?? 0}</strong> notificações
-          </p>
-
-          <div className="flex flex-row justify-center items-center gap-4 mb-3 max-w-s-640:flex-wrap">
-            <div className="flex flex-row max-w-s-640:w-full max-w-s-640:flex-col justify-center items-center gap-4 mb-3 max-w-s-640:flex-wrap">
-              <span className="">Registos por página: </span>
-
-              <span className="max-w-24">
-                <SelectCustom
-                  options={rowPerPageOptions}
-                  selectedValue={docsPerPage}
-                  onChange={value => handleSelectChange(Number(value))}
-                  padding="2"
-                />
-              </span>
-            </div>
-            <Pagination
-              currentPage={currentPage}
-              totalDocs={pagination?.count ?? 0}
-              docsPerPage={docsPerPage}
-              onPageChange={setCurrentPage}
-            />
-          </div>
-        </div>
+        <ListFooter
+          count={count}
+          searching={false}
+          hasMore={!!list.hasNextPage}
+          loadingMore={list.isFetchingNextPage}
+          onLoadMore={() => list.fetchNextPage()}
+        />
       </div>
 
       {/* Modal de Envio de Notificação */}
