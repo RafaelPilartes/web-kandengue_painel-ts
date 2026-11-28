@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Spinner } from 'phosphor-react'
 import swal from 'sweetalert'
 import { Check, ExternalLink, X as XIcon } from 'lucide-react'
@@ -9,7 +9,12 @@ import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCus
 import { BadgeSimple } from '@/components/badge/BadgeSimple'
 
 // Dados
-import { useVehiclesViewModel } from '@/viewModels/VehicleViewModel'
+import {
+  useVehiclesActions,
+  useVehiclesCount,
+  useVehiclesList
+} from '@/viewModels/VehicleViewModel'
+import { ListFooter } from '@/components/ListFooter'
 import { useDriversByIds } from '@/hooks/useDriversByIds'
 import { useDocumentsByVehicleIds } from '@/hooks/useDocumentsByVehicleIds'
 import type { VehicleEntity } from '@/core/entities/Vehicle'
@@ -37,22 +42,11 @@ export function VehiclesPage() {
     'under_analysis'
   )
 
-  const { vehicles, loading, reviewVehicle } = useVehiclesViewModel(
-    200,
-    undefined,
-    status ? ({ status } as Partial<VehicleEntity>) : undefined
-  )
-
-  // As viaturas mais antigas primeiro: uma fila serve-se pela ordem de
-  // chegada, e quem está à espera há três dias não fica no fim da lista.
-  const queue = useMemo(
-    () =>
-      [...vehicles].sort(
-        (a, b) =>
-          (a.created_at?.getTime() ?? 0) - (b.created_at?.getTime() ?? 0)
-      ),
-    [vehicles]
-  )
+  const { reviewVehicle } = useVehiclesActions()
+  const list = useVehiclesList(status)
+  const { data: count } = useVehiclesCount(status)
+  const queue = list.items
+  const loading = list.isLoading
 
   const { driversById } = useDriversByIds(queue.map(v => v.user_id))
   const { documentsByVehicleId } = useDocumentsByVehicleIds(queue.map(v => v.id))
@@ -320,6 +314,16 @@ export function VehiclesPage() {
             )
           })}
         </div>
+      )}
+
+      {!loading && (
+        <ListFooter
+          count={count}
+          searching={false}
+          hasMore={!!list.hasNextPage}
+          loadingMore={list.isFetchingNextPage}
+          onLoadMore={() => list.fetchNextPage()}
+        />
       )}
     </div>
   )

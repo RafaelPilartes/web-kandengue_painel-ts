@@ -27,12 +27,13 @@ describe('vehicleUseCase', () => {
     await clearCollection(COLLECTION)
   })
 
-  it('executeGetAll delega no repositório', async () => {
+  it('executeGetPage and executeCount delegate to the repository', async () => {
     await seed('veh-a', { plate: 'aaa', created_at: ts('2026-01-01') })
 
-    expect((await vehicleUseCase.executeGetAll()).data.map(v => v.id)).toEqual([
-      'veh-a'
-    ])
+    expect(
+      (await vehicleUseCase.executeGetPage({})).data.map(v => v.id)
+    ).toEqual(['veh-a'])
+    expect(await vehicleUseCase.executeCount()).toBe(1)
   })
 
   it('executeGetById devolve null quando não existe', async () => {
