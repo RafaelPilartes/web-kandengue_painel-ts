@@ -27,7 +27,9 @@ export type SaldoEmFalta = {
 export function useLowBalanceViewModel() {
   const { data, isLoading, refetch } = useQuery({
     queryKey: [firebaseCollections.wallets.root, 'todas'],
-    queryFn: () => walletUseCase.executeGetAll(500, 0),
+    // Not a `where('balance', '<', min)`: see the note above. One page of up to
+    // 500 wallets, filtered below, so wallets without `balance` still show up.
+    queryFn: () => walletUseCase.executeGetPage({ limit: 500 }),
     staleTime: 1000 * 30
   })
 
