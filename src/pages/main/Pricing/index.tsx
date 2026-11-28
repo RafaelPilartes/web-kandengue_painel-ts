@@ -1,13 +1,12 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   AlertTriangle,
   ChevronRight,
-  Pencil,
   Plus,
   SlidersHorizontal
 } from 'lucide-react'
-import { DataTable, type DataTableColumn } from '@/components/list/DataTable'
+import { DataRow, DataTable, type DataTableColumn } from '@/components/list/DataTable'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/field'
@@ -27,20 +26,12 @@ import {
   orphanProfiles,
   serviceKey,
   summariseAll,
-  type PricingService,
   type RegionServiceCell,
   type RegionSummary
 } from '@/utils/pricingByRegion'
-import { bandName } from '@/utils/pricingProfileForm'
+import { ProfileDetailDrawer, bandSummary, serviceLabel } from './ProfileDetailDrawer'
 import { formatKwanza } from '@/utils/number'
-import {
-  RIDE_TYPE_LABELS,
-  VEHICLE_TYPE_LABELS
-} from '@rafaelpilartes/kandengue-shared/constants'
-import type {
-  PricingProfileInterface,
-  RateBandInterface
-} from '@rafaelpilartes/kandengue-shared/interfaces'
+import type { PricingProfileInterface } from '@rafaelpilartes/kandengue-shared/interfaces'
 
 /**
  * Prices, grouped by province.
@@ -69,24 +60,17 @@ function groupLabel(key: string): string {
   )
 }
 
-function serviceLabel(service: PricingService): string {
-  return `${RIDE_TYPE_LABELS[service.ride_type]} · ${VEHICLE_TYPE_LABELS[service.vehicle_type]}`
-}
-
-function bandSummary(bands: RateBandInterface[], index: number): string {
-  const band = bands[index] as RateBandInterface
-  return `${bandName(bands, index)}: ${formatKwanza(band.base_fare)} + ${formatKwanza(band.price_per_km)}/km`
-}
-
-/** The bands of a profile, one line each, with units. */
-function BandLines({ profile }: { profile: PricingProfileInterface }) {
+/** Base price of the first band, and how many more bands the detail has. */
+function BasePrice({ profile }: { profile: PricingProfileInterface }) {
+  const extra = profile.rate_bands.length - 1
   return (
-    <div className="flex flex-col text-xs">
-      {profile.rate_bands.map((band, i) => (
-        <span key={`${band.start_time}-${band.end_time}`}>
-          {bandSummary(profile.rate_bands, i)}
+    <div className="flex flex-col text-sm">
+      <span>{bandSummary(profile.rate_bands, 0)}</span>
+      {extra > 0 && (
+        <span className="text-xs text-gray-500 dark:text-gray-400">
+          +{extra} {extra === 1 ? 'faixa' : 'faixas'}
         </span>
-      ))}
+      )}
     </div>
   )
 }
@@ -110,7 +94,13 @@ function ReviewBadge() {
   )
 }
 
-/** The edit or create link of one service of one province. */
+// The region travels in the query string: without it the form opens on
+// `DEFAULT_REGION` and a profile for Benguela would quietly be created for
+// Luanda — the one mistake this screen exists to prevent.
+const createUrl = (regionCode: string, cell: RegionServiceCell) =>
+  `${routsNameMain.pricing.profileCreate}?region=${encodeURIComponent(regionCode)}&ride=${cell.ride_type}&vehicle=${cell.vehicle_type}`
+
+/** The create link of a service that has no profile yet; nothing for one that has. */
 function CellAction({
   regionCode,
   cell
@@ -118,23 +108,10 @@ function CellAction({
   regionCode: string
   cell: RegionServiceCell
 }) {
-  if (cell.profile) {
-    return (
-      <Link
-        to={`${routsNameMain.pricing.profileEditStr}${cell.profile.id}`}
-        className="inline-flex items-center gap-1 rounded text-xs font-medium text-primary-300 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-200 dark:text-primary-100"
-      >
-        <Pencil size={12} aria-hidden="true" /> Editar
-      </Link>
-    )
-  }
-
-  // The region travels in the query string: without it the form opens on
-  // `DEFAULT_REGION` and a profile for Benguela would quietly be created for
-  // Luanda — the one mistake this screen exists to prevent.
+  if (cell.profile) return null
   return (
     <Link
-      to={`${routsNameMain.pricing.profileCreate}?region=${encodeURIComponent(regionCode)}&ride=${cell.ride_type}&vehicle=${cell.vehicle_type}`}
+      to={createUrl(regionCode, cell)}
       className="inline-flex items-center gap-1 rounded text-xs font-medium text-gray-600 hover:text-primary-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-200 dark:text-gray-300"
     >
       <Plus size={12} aria-hidden="true" /> Criar perfil
@@ -162,22 +139,20 @@ const MINIMUM = (profile?: PricingProfileInterface) =>
   profile && profile.min_fare > 0 ? formatKwanza(profile.min_fare) : '—'
 
 const COMPARISON_COLUMNS: DataTableColumn[] = [
-  { key: 'region', header: 'Província', width: 'min-w-[12rem]' },
+  { key: 'region', header: 'Província', width: 'min-w-[12rem]', mobile: 'title' },
   { key: 'state', header: 'Estado', width: 'min-w-[8rem]' },
-  { key: 'bands', header: 'Preços', width: 'min-w-[14rem]' },
-  { key: 'min', header: 'Mínimo', width: 'min-w-[6rem]' },
+  { key: 'base', header: 'Preço base', width: 'min-w-[14rem]' },
+  { key: 'min', header: 'Mínimo', width: 'min-w-[6rem]', mobileLabel: true },
   { key: 'version', header: 'Versão', width: 'min-w-[5rem]' },
   { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[6rem]' }
 ]
 
 const REGION_COLUMNS: DataTableColumn[] = [
-  { key: 'service', header: 'Serviço', width: 'min-w-[12rem]' },
+  { key: 'service', header: 'Serviço', width: 'min-w-[12rem]', mobile: 'title' },
   { key: 'state', header: 'Estado', width: 'min-w-[8rem]' },
-  { key: 'bands', header: 'Preços', width: 'min-w-[14rem]' },
-  { key: 'min', header: 'Mínimo', width: 'min-w-[6rem]' },
-  { key: 'payout', header: 'Motorista recebe', width: 'min-w-[7rem]' },
-  { key: 'version', header: 'Versão', width: 'min-w-[5rem]' },
-  { key: 'updated', header: 'Actualizado', width: 'min-w-[8rem]' },
+  { key: 'base', header: 'Preço base', width: 'min-w-[14rem]' },
+  { key: 'min', header: 'Mínimo', width: 'min-w-[6rem]', mobileLabel: true },
+  { key: 'version', header: 'Versão · Actualizado', width: 'min-w-[9rem]' },
   { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[6rem]' }
 ]
 
@@ -191,6 +166,7 @@ export function PricingProfilesPage() {
   } = useAdminRegionsViewModel()
 
   const loading = loadingProfiles || loadingRegions
+  const [openProfileId, setOpenProfileId] = useState<string | null>(null)
 
   const summaries = useMemo(
     () => buildRegionSummaries(regions, profiles),
@@ -237,6 +213,23 @@ export function PricingProfilesPage() {
   }
 
   const navigate = useNavigate()
+  const openProfile = openProfileId
+    ? (profiles.find(p => p.id === openProfileId) ?? null)
+    : null
+  const openCell = openProfile
+    ? summaries
+        .find(s => s.region.code === openProfile.region)
+        ?.cells.find(c => c.profile?.id === openProfile.id)
+    : undefined
+  const openRegionName =
+    summaries.find(s => s.region.code === openProfile?.region)?.region.name ??
+    openProfile?.region ??
+    ''
+  /** A row with a profile opens its detail; one without goes to "Criar perfil". */
+  const rowOpener = (regionCode: string, cell: RegionServiceCell) => () =>
+    cell.profile
+      ? setOpenProfileId(cell.profile.id)
+      : navigate(createUrl(regionCode, cell))
   const headerActions = (
     <>
       <Button
@@ -347,7 +340,11 @@ export function PricingProfilesPage() {
                 empty={{ title: 'Sem províncias para comparar' }}
               >
                 {comparison.map(({ region, cell }) => (
-                  <tr key={region.code}>
+                  <DataRow
+                    key={region.code}
+                    onOpen={rowOpener(region.code, cell)}
+                    label={`Abrir ${region.name}`}
+                  >
                     <td className="px-3 py-3">
                       <div className="text-sm font-semibold text-dark dark:text-light">
                         {region.name}
@@ -365,7 +362,7 @@ export function PricingProfilesPage() {
                       </div>
                     </td>
                     <td className="px-3 py-3">
-                      {cell.profile ? <BandLines profile={cell.profile} /> : NONE}
+                      {cell.profile ? <BasePrice profile={cell.profile} /> : NONE}
                     </td>
                     <td className="px-3 py-3">{MINIMUM(cell.profile ?? undefined)}</td>
                     <td className="px-3 py-3">
@@ -374,7 +371,7 @@ export function PricingProfilesPage() {
                     <td className="px-3 py-3">
                       <CellAction regionCode={region.code} cell={cell} />
                     </td>
-                  </tr>
+                  </DataRow>
                 ))}
               </DataTable>
             </Panel>
@@ -402,7 +399,11 @@ export function PricingProfilesPage() {
                   empty={{ title: 'Sem serviços nesta província' }}
                 >
                   {selectedRegion.cells.map(cell => (
-                    <tr key={serviceKey(cell)}>
+                    <DataRow
+                      key={serviceKey(cell)}
+                      onOpen={rowOpener(selectedRegion.region.code, cell)}
+                      label={`Abrir ${serviceLabel(cell)}`}
+                    >
                       <td className="px-3 py-3 text-sm font-semibold text-dark dark:text-light">
                         {serviceLabel(cell)}
                       </td>
@@ -413,29 +414,22 @@ export function PricingProfilesPage() {
                         </div>
                       </td>
                       <td className="px-3 py-3">
-                        {cell.profile ? <BandLines profile={cell.profile} /> : NONE}
+                        {cell.profile ? <BasePrice profile={cell.profile} /> : NONE}
                       </td>
                       <td className="px-3 py-3">{MINIMUM(cell.profile ?? undefined)}</td>
-                      <td
-                        className="px-3 py-3"
-                        title={
-                          cell.profile
-                            ? `Empresa ${cell.profile.payouts.company_percent} % · Fundo de pensões ${cell.profile.payouts.pension_fund_percent} %`
-                            : undefined
-                        }
-                      >
-                        {cell.profile ? `${cell.profile.payouts.driver_percent} %` : '—'}
-                      </td>
-                      <td className="px-3 py-3">
-                        {cell.profile ? `v${cell.profile.version}` : '—'}
-                      </td>
                       <td className="px-3 py-3 text-xs">
-                        {dateLabel(cell.profile?.updated_at)}
+                        {cell.profile ? (
+                          <>
+                            v{cell.profile.version} · {dateLabel(cell.profile.updated_at)}
+                          </>
+                        ) : (
+                          '—'
+                        )}
                       </td>
                       <td className="px-3 py-3">
                         <CellAction regionCode={selectedRegion.region.code} cell={cell} />
                       </td>
-                    </tr>
+                    </DataRow>
                   ))}
                 </DataTable>
               </Panel>
@@ -560,6 +554,15 @@ export function PricingProfilesPage() {
             </div>
           )}
         </>
+      )}
+
+      {openProfile && (
+        <ProfileDetailDrawer
+          profile={openProfile}
+          regionName={openRegionName}
+          needsReview={!!openCell?.needsReview}
+          onClose={() => setOpenProfileId(null)}
+        />
       )}
     </div>
   )
