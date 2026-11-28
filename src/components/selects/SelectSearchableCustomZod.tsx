@@ -103,7 +103,7 @@ export function SelectSearchableCustomZod({
             options={options}
             isDisabled={isDisabled}
             classNamePrefix="react-select"
-            placeholder="Selecione uma opção"
+            placeholder="Seleccione uma opção"
             isSearchable
             isClearable
             value={

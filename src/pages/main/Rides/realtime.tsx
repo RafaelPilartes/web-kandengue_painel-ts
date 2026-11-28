@@ -214,7 +214,8 @@ export function RealtimePage() {
                         <p className="text-xs text-gray-500">{driver.phone}</p>
                         <p className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full w-fit">
                           Disponível
-                        </p>                      </div>
+                        </p>
+                      </div>
                     </Popup>
                   </Marker>
                 )

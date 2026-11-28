@@ -1,8 +1,9 @@
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { routsNameMain } from '@/constants/routsName'
 
 function FourOhFour() {
+  const navigate = useNavigate()
   return (
     <section className="flex min-h-screen w-full items-center justify-center bg-baseBgLight px-6 dark:bg-baseBgDark">
       <div className="mx-auto flex max-w-sm flex-col items-center gap-3 text-center">
@@ -15,9 +16,9 @@ function FourOhFour() {
         <p className="text-sm text-gray-500 dark:text-gray-400">
           O endereço pode estar errado ou a página pode ter sido removida.
         </p>
-        <Link to={routsNameMain.home} className="mt-3">
-          <Button>Voltar ao início</Button>
-        </Link>
+        <Button className="mt-3" onClick={() => navigate(routsNameMain.home)}>
+          Voltar ao início
+        </Button>
       </div>
     </section>
   )

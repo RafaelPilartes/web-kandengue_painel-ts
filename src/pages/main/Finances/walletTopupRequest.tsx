@@ -85,7 +85,7 @@ export function WalletTopupRequestsPage() {
 
   const walletTopupRequests = search.active ? (found.data ?? []) : list.items
   const isLoadingRequests = search.active ? found.isLoading : list.isLoading
-  const isErrorRequests = search.active ? found.isError : !!list.error
+  const isErrorRequests = search.active ? found.isError : !!list.error && list.items.length === 0
   const retryRequests = search.active ? found.refetch : list.refetch
 
   // Nome e telefone do motorista de cada linha. A lista só guarda o
@@ -273,6 +273,7 @@ export function WalletTopupRequestsPage() {
             searchResults={walletTopupRequests.length}
             hasMore={!!list.hasNextPage}
             loadingMore={list.isFetchingNextPage}
+            loadError={!search.active && !!list.error && list.items.length > 0}
             onLoadMore={() => list.fetchNextPage()}
           />
         }

@@ -47,7 +47,7 @@ export function SelectCustom({
           </div>
         ) : (
           <select
-            id="countries"
+            id={htmlFor}
             className={cn(
               fieldControl,
               'sm:w-auto',

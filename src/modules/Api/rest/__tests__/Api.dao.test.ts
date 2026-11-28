@@ -3,9 +3,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 const getIdToken = vi.fn()
 
 let currentUser: { getIdToken: typeof getIdToken } | null = { getIdToken }
+let authReady: Promise<void> = Promise.resolve()
 
 vi.mock('@/config/firebase.config', () => ({
   auth: {
+    authStateReady: () => authReady,
     get currentUser() {
       return currentUser
     }
@@ -29,6 +31,24 @@ describe('ApiDAO — injecção do ID token', () => {
     getIdToken.mockReset()
     getIdToken.mockResolvedValue('token-abc')
     currentUser = { getIdToken }
+    authReady = Promise.resolve()
+  })
+
+  it('waits for the session restore before reading the user', async () => {
+    currentUser = null
+    let release!: () => void
+    authReady = new Promise<void>(resolve => {
+      release = () => {
+        currentUser = { getIdToken }
+        resolve()
+      }
+    })
+
+    const pending = ApiDAO.get('/api/v1/x')
+    release()
+    await pending
+
+    expect(axiosRequest.mock.calls[0][0].headers.Authorization).toBe('Bearer token-abc')
   })
 
   it('anexa Authorization em POST sem headers explícitos', async () => {

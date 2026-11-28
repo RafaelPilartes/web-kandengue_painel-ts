@@ -93,7 +93,7 @@ export function SelectMultiSelectionZod({
               isDisabled={isDisabled}
               options={allOptions}
               value={field.value}
-              placeholder="Selecione uma opção"
+              placeholder="Seleccione uma opção"
               onChange={handleChange}
               className="react-select-container"
               classNamePrefix="react-select"

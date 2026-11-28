@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
+import { CopyIdButton } from "@/components/CopyIdButton";
 import { StatCard } from "@/components/ui/stat-card";
 import { useChartOptions } from "@/hook/useChartTheme";
 import { routsNameMain } from "@/constants/routsName";
@@ -122,7 +123,7 @@ export function MetricsPage() {
 
   const itemsBreadcrumbs = [
     { label: "Início", to: routsNameMain.home },
-    { label: "Financeiro", to: routsNameMain.finance.reports.index },
+    { label: "Financeiro" },
     { label: namePageReportsDetails },
   ];
 
@@ -253,7 +254,8 @@ export function MetricsPage() {
       pickupRides.map((r) => ({
         lat: r.pickup.latitude,
         lng: r.pickup.longitude,
-        info: r.user.name,
+        name: r.user.name,
+        id: r.id,
       })),
     [pickupRides],
   );
@@ -339,7 +341,7 @@ export function MetricsPage() {
         />
         <StatCard
           label="Distância média"
-          value={dash(`${metrics.avgDistance.toFixed(2)} km`)}
+          value={dash(`${formatAmount(metrics.avgDistance, { decimals: 2 })} km`)}
         />
       </div>
 
@@ -561,7 +563,15 @@ export function MetricsPage() {
                     position={[p.lat, p.lng]}
                     icon={customPickupIcon}
                   >
-                    <Popup>{p.info}</Popup>
+                    <Popup>
+                      <div className="flex flex-col gap-1">
+                        <span className="text-sm font-semibold">{p.name}</span>
+                        <span className="font-mono text-xs">
+                          Corrida {p.id.slice(-8).toUpperCase()}
+                        </span>
+                        <CopyIdButton value={p.id} label="ID da corrida" />
+                      </div>
+                    </Popup>
                   </Marker>
                 ))}
               </MapContainer>

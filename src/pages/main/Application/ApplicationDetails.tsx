@@ -22,6 +22,7 @@ import { formatDateTimeFromFirestore } from "@/utils/date";
 import { DetailPage } from "@/components/ui/detail-page";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { STATUS } from "@/constants/statusLabels";
 import { routsNameMain } from "@/constants/routsName";
 import { getGenderLabel } from "@/utils/gettersLabels";
 import type { GenderType } from "@/types/enum";
@@ -133,7 +134,7 @@ export function ApplicationViewPage() {
                     {getGenderLabel(app.gender as GenderType)}
                   </span>
                 </div>
-                {app.type_candidacy && (
+                {app.type_candidacy && STATUS.applicationType[app.type_candidacy] && (
                   <StatusBadge
                     domain="applicationType"
                     value={app.type_candidacy}

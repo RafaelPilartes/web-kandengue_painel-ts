@@ -1290,7 +1290,6 @@ export function DriverViewPage() {
                       <DataTable
                         caption="Corridas do motorista"
                         columns={[
-                          { key: 'n', header: '#' },
                           { key: 'passenger', header: 'Passageiro' },
                           { key: 'pickup', header: 'Origem' },
                           { key: 'dropoff', header: 'Destino' },
@@ -1305,9 +1304,8 @@ export function DriverViewPage() {
                         }}
                         empty={{ title: 'Nenhuma corrida encontrada' }}
                       >
-                        {rides.items.map((ride, idx) => (
+                        {rides.items.map(ride => (
                           <tr key={ride.id}>
-                            <td className="px-3 py-3">{idx + 1}</td>
                             <td className="px-3 py-3">{ride.user.name}</td>
                             <td className="px-3 py-3">
                               {ride.pickup.name ?? '—'}

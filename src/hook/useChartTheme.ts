@@ -51,6 +51,9 @@ export function useChartOptions(
         tooltip: {
           callbacks: {
             label: ctx => {
+              // The ride count carries its own unit and, on the pie, the title
+              // already names the status: the value alone is enough.
+              if (unit === 'rides') return value(ctx.raw)
               const label = ctx.dataset.label ?? ctx.label
               return `${label ? `${label}: ` : ''}${value(ctx.raw)}`
             }

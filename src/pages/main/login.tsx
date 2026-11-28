@@ -62,10 +62,8 @@ export function Login() {
         // dizia-lhe que não existia.
         const token = await authRes.user.getIdTokenResult(true)
 
-        // Diagnóstico: se as regras recusarem, a primeira pergunta é sempre
-        // "o token trazia o papel?". Sem isto, a resposta era um palpite —
-        // e num build de produção o `console.info` abaixo nem aparece, por
-        // isso o que importa vai também na mensagem do erro.
+        // Diagnosis for a refused login: which claims the token carried. Kept
+        // in the console; the message the admin sees carries no uid or claims.
         console.info('[login] claims no token:', {
           uid: authRes.user.uid,
           aud: token.claims.aud,

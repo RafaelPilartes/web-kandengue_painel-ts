@@ -62,9 +62,11 @@ const TableRow: React.FC<TableRowProps> = ({
               <span className="text-sm font-semibold text-dark dark:text-light">
                 {rowItem.driver.name}
               </span>
-              <span className="text-xs text-gray-500 dark:text-gray-400">
-                {rowItem.driver.email || '—'}
-              </span>
+              {rowItem.driver.email && (
+                <span className="text-xs text-gray-500 dark:text-gray-400">
+                  {rowItem.driver.email}
+                </span>
+              )}
             </div>
           </div>
         ) : (
