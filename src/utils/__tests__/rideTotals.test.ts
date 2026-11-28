@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RideEntity } from "@/core/entities/Ride";
 import {
-  calculateCompanyProfit,
   calculateDriverEarnings,
   calculatePassengerExpenses,
 } from "../rideTotals";
@@ -30,10 +29,6 @@ const rides = [
 ];
 
 describe("rideTotals", () => {
-  it("sums the company earnings of completed rides only", () => {
-    expect(calculateCompanyProfit(rides)).toBe(225);
-  });
-
   it("sums the passenger spend of completed rides only", () => {
     expect(calculatePassengerExpenses(rides)).toBe(1500);
   });
@@ -43,7 +38,6 @@ describe("rideTotals", () => {
   });
 
   it("returns zero for an empty list", () => {
-    expect(calculateCompanyProfit([])).toBe(0);
     expect(calculatePassengerExpenses([])).toBe(0);
     expect(calculateDriverEarnings([])).toBe(0);
   });

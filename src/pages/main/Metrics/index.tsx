@@ -1,10 +1,12 @@
 // pages/reports/RidesReports.tsx
-import { useMemo, useState } from 'react'
-import { Breadcrumbs } from '@/components/Breadcrumbs'
-import { routsNameMain } from '@/constants/routsName'
-import { useRidesViewModel } from '@/viewModels/RideViewModel'
-import { formatMoney, formatKwanza } from '@/utils/number'
-import { Bar, Line, Pie } from 'react-chartjs-2'
+import { useMemo, useState } from "react";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { routsNameMain } from "@/constants/routsName";
+import { useRidePickups } from "@/viewModels/RideViewModel";
+import { useDailyMetrics } from "@/viewModels/useDailyMetrics";
+import { useEntitiesByIds } from "@/hooks/useEntitiesByIds";
+import { formatMoney, formatKwanza } from "@/utils/number";
+import { Bar, Line, Pie } from "react-chartjs-2";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -15,29 +17,42 @@ import {
   Legend,
   ArcElement,
   PointElement,
-  LineElement
-} from 'chart.js'
-import { rideStatusOptions, rideTypeOptions } from '@/data/selectOption'
-import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
-import { DatePickerCustom } from '@/components/selects/DatePickerCustom'
-import type {
-  BreakdownType,
-  PayoutsBreakdownType,
-  RideFareInterface
-} from '@/interfaces/IRideFare'
-import { monthKey, monthLabel, rangeMonths, toDate } from '@/helpers/metrics'
-import { getRideStatusLabel, getRideTypeLabel } from '@/utils/gettersLabels'
-import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet'
-import { customPickupIcon } from '@/data/customPickupIcon'
+  LineElement,
+} from "chart.js";
+import { rideStatusOptions, rideTypeOptions } from "@/data/selectOption";
+import { SelectSearchableCustom } from "@/components/selects/SelectSearchableCustom";
+import { DatePickerCustom } from "@/components/selects/DatePickerCustom";
+import {
+  addDays,
+  luandaDayOf,
+  luandaDayRange,
+} from "@rafaelpilartes/kandengue-shared/functions";
+import {
+  RIDE_TYPES,
+  type RideStatusType,
+  type RideType,
+} from "@rafaelpilartes/kandengue-shared/enums";
+import { RIDE_STATUSES } from "@/constants/rideStatus";
+import {
+  byMonth,
+  latestComputedAt,
+  luandaClock,
+  sumDays,
+  sumMap,
+  topDrivers as rankTopDrivers,
+} from "@/utils/dailyMetrics";
+import { monthSeries } from "@/utils/dailyCharts";
+import { getRideStatusLabel, getRideTypeLabel } from "@/utils/gettersLabels";
+import { MapContainer, Marker, Popup, TileLayer } from "react-leaflet";
+import { customPickupIcon } from "@/data/customPickupIcon";
 import {
   CheckCircleIcon,
   Crown,
   ShieldCheckIcon,
-  XCircleIcon
-} from 'lucide-react'
-import { FaUserGroup } from 'react-icons/fa6'
-import { CurrencyDollar } from 'phosphor-react'
-import { formatDateTimeFromFirestore } from '@/utils/date'
+  XCircleIcon,
+} from "lucide-react";
+import { FaUserGroup } from "react-icons/fa6";
+import { CurrencyDollar } from "phosphor-react";
 
 // Registrar chart.js
 ChartJS.register(
@@ -49,271 +64,199 @@ ChartJS.register(
   Legend,
   ArcElement,
   PointElement,
-  LineElement
-)
+  LineElement,
+);
+
+/** The daily summaries cover at most this many days at once. */
+const MAX_RANGE_DAYS = 399;
+
+/** 'YYYY-MM-DD' to a number of days, for comparing two Luanda days. */
+const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
 
 export function MetricsPage() {
-  const { rides } = useRidesViewModel(5000)
+  const today = useMemo(() => luandaDayOf(new Date()), []);
 
-  const dateStartMonth = () => {
-    const dateStar = new Date()
-    dateStar.setDate(dateStar.getDate() - 30)
-    return dateStar.toISOString().slice(0, 10)
-  }
-  const dateEndMonth = () => {
-    return new Date().toISOString().slice(0, 10)
-  }
+  // 📌 Filtros locais — as datas são dias de Luanda ('YYYY-MM-DD').
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [typeFilter, setTypeFilter] = useState<string>("all");
+  const [selectedDateStart, setSelectedDateStart] = useState<string>(() =>
+    addDays(today, -30),
+  );
+  const [selectedDateEnd, setSelectedDateEnd] = useState<string>(today);
 
-  // 📌 Filtros locais
-  const [statusFilter, setStatusFilter] = useState<string>('all')
-  const [typeFilter, setTypeFilter] = useState<string>('all')
-  const [selectedDateStart, setSelectedDateStart] =
-    useState<string>(dateStartMonth)
-  const [selectedDateEnd, setSelectedDateEnd] = useState<string>(dateEndMonth)
+  const status = (statusFilter || "all") as "all" | RideStatusType;
+  const type = (typeFilter || "all") as "all" | RideType;
 
-  const convertToDate = (dateString: string) => {
-    const [day, month, year] = dateString.split('/')
-    return new Date(`${year}-${month}-${day}`)
-  }
+  // A cleared or inverted range falls back to something readable instead of
+  // reading nothing; a range wider than the summaries allow is clamped.
+  const { fromDay, toDay, clamped } = useMemo(() => {
+    let from = selectedDateStart || addDays(today, -30);
+    let to = selectedDateEnd || today;
+    if (from > to) [from, to] = [to, from];
+    const tooWide = dayNumber(to) - dayNumber(from) > MAX_RANGE_DAYS;
+    return {
+      fromDay: tooWide ? addDays(to, -MAX_RANGE_DAYS) : from,
+      toDay: to,
+      clamped: tooWide,
+    };
+  }, [selectedDateStart, selectedDateEnd, today]);
 
-  // 🔎 Filtrando
-  const filteredRides = rides.filter(ride => {
-    const rideDateTime = formatDateTimeFromFirestore(
-      ride.created_at as any
-    ).date
+  const { docs, isLoading: isLoadingSummaries } = useDailyMetrics(
+    fromDay,
+    toDay,
+  );
+  const computedAt = latestComputedAt(docs);
 
-    // Convertendo a data da corrida para o formato "YYYY-MM-DD"
-    const rideDate = convertToDate(rideDateTime)
-
-    // Convertendo as datas de início e fim para objetos Date
-    const startDate = convertToDate(selectedDateStart)
-    const endDate = convertToDate(selectedDateEnd)
-
-    const isDateInRange = rideDate >= startDate && rideDate <= endDate
-
-    return (
-      (statusFilter === 'all' || ride.status === statusFilter) &&
-      (typeFilter === 'all' || ride.type === typeFilter) &&
-      isDateInRange
-    )
-  })
-
-  // Parse date range
-  const start = useMemo(
-    () => new Date(selectedDateStart + 'T00:00:00'),
-    [selectedDateStart]
-  )
-  const end = useMemo(() => {
-    const date = new Date(selectedDateEnd + 'T23:59:59')
-    return date
-  }, [selectedDateEnd])
+  // The pickup map reads rides, capped; everything else is a summary.
+  const pickupRange = useMemo(
+    () => ({
+      gte: luandaDayRange(fromDay).start,
+      lt: luandaDayRange(toDay).end,
+    }),
+    [fromDay, toDay],
+  );
+  const { data: pickupRides = [] } = useRidePickups(pickupRange);
 
   // The screen lives under "Financeiro" since 2026-10-31; the trail says so.
-  const namePageReportsDetails = 'Relatórios de Corridas'
+  const namePageReportsDetails = "Relatórios de Corridas";
 
   const itemsBreadcrumbs = [
-    { label: 'Início', to: routsNameMain.home },
-    { label: 'Financeiro', to: routsNameMain.finance.reports.index },
-    { label: namePageReportsDetails }
-  ]
+    { label: "Início", to: routsNameMain.home },
+    { label: "Financeiro", to: routsNameMain.finance.reports.index },
+    { label: namePageReportsDetails },
+  ];
 
-  // 📊 Cálculos
   /* -----------------------------
-       Metrics
+       Totals from the summaries.
+       The status filter picks the "how many rides" series; the type filter
+       picks the series of completed rides and the money. The summaries have
+       no status x type cross, so the two never combine.
        ----------------------------- */
   const metrics = useMemo(() => {
-    const totalRides = filteredRides.length
-    let completed = 0
-    let canceled = 0
-    let totalRevenue = 0
-    let totalDistance = 0
-    let sumBaseFare = 0
-    let sumDistanceCost = 0
-    let sumWaitCost = 0
-    let sumInsurance = 0
-    let sumDiscount = 0
-    let sumDriverEarnings = 0
-    let sumCompanyEarnings = 0
-    let sumPensionFund = 0
+    const byStatus = sumMap(docs, "rides_created_by_status");
+    const completedByType = sumMap(docs, "rides_completed_by_type");
+    const fareByType = sumMap(docs, "fare_total_by_type");
 
-    for (const rideFor of filteredRides) {
-      const fare = rideFor.fare ?? ({} as RideFareInterface)
-      const breakdown = fare.breakdown ?? ({} as BreakdownType)
-      const payouts = fare.payouts ?? ({} as PayoutsBreakdownType)
-
-      // totals
-      const totalFor = Number(fare.total ?? 0)
-      totalRevenue += totalFor
-
-      totalDistance += Number(rideFor.distance ?? 0)
-
-      sumBaseFare += Number(breakdown.base_fare ?? 0)
-      sumDistanceCost += Number(breakdown.distance_cost ?? 0)
-      sumWaitCost += Number(breakdown.wait_cost ?? 0)
-      sumInsurance += Number(breakdown.insurance_fee ?? 0)
-      sumDiscount += Number(breakdown.discount ?? 0)
-
-      sumDriverEarnings += Number(payouts.driver_earnings ?? 0)
-      sumCompanyEarnings += Number(payouts.company_earnings ?? 0)
-      sumPensionFund += Number(payouts.pension_fund ?? 0)
-
-      if (rideFor.status === 'completed') completed++
-      if (rideFor.status === 'canceled') canceled++
-    }
-
-    const avgTicket = totalRides === 0 ? 0 : totalRevenue / totalRides
-    const avgDistance = totalRides === 0 ? 0 : totalDistance / totalRides
+    const totalRides =
+      status === "all" ? sumDays(docs, "rides_created") : byStatus[status];
+    const completed = sumDays(docs, "rides_completed");
+    const completedInScope = type === "all" ? completed : completedByType[type];
+    const totalRevenue =
+      type === "all" ? sumDays(docs, "fare_total") : fareByType[type];
+    const distanceKm = sumDays(docs, "distance_km_total");
 
     return {
       totalRides,
       completed,
-      canceled,
+      canceled: sumDays(docs, "rides_canceled"),
       totalRevenue,
-      avgTicket,
-      avgDistance,
+      avgTicket: completedInScope === 0 ? 0 : totalRevenue / completedInScope,
+      avgDistance: completed === 0 ? 0 : distanceKm / completed,
       breakdownTotals: {
-        base: sumBaseFare,
-        distance: sumDistanceCost,
-        wait: sumWaitCost,
-        insurance: sumInsurance,
-        discount: sumDiscount
+        base: sumDays(docs, "base_fare_total"),
+        distance: sumDays(docs, "distance_cost_total"),
+        wait: sumDays(docs, "wait_cost_total"),
+        insurance: sumDays(docs, "insurance_fee"),
+        discount: sumDays(docs, "discount_total"),
       },
       payoutsTotals: {
-        driver: sumDriverEarnings,
-        company: sumCompanyEarnings,
-        pension: sumPensionFund
-      }
-    }
-  }, [filteredRides])
+        driver: sumDays(docs, "driver_earnings"),
+        company: sumDays(docs, "company_earnings"),
+        pension: sumDays(docs, "pension_fund"),
+      },
+    };
+  }, [docs, status, type]);
 
   /* -----------------------------
        Charts: rides by month & revenue by month
        ----------------------------- */
   const { ridesByMonthData, revenueByMonthData } = useMemo(() => {
-    // Determine months range (use start/end from filters)
-    const keys = rangeMonths(start, end)
-    const countsMap: Record<string, number> = {}
-    const revenueMap: Record<string, number> = {}
-    for (const k of keys) {
-      countsMap[k] = 0
-      revenueMap[k] = 0
-    }
+    const rides =
+      status !== "all"
+        ? byMonth(docs, "rides_created_by_status", status)
+        : type !== "all"
+          ? byMonth(docs, "rides_completed_by_type", type)
+          : byMonth(docs, "rides_created");
+    const revenue =
+      type === "all"
+        ? byMonth(docs, "fare_total")
+        : byMonth(docs, "fare_total_by_type", type);
 
-    for (const rideInFor of filteredRides) {
-      const date = toDate(rideInFor.created_at)
-      const key = monthKey(date)
-      if (!(key in countsMap)) {
-        // if ride is outside month keys (possible if start/end odd), add dynamically
-        countsMap[key] = 0
-        revenueMap[key] = 0
-      }
-      countsMap[key] += 1
-      revenueMap[key] += Number(rideInFor.fare?.total ?? 0)
-    }
+    const ridesSeries = monthSeries(rides, fromDay, toDay);
+    const revenueSeries = monthSeries(revenue, fromDay, toDay);
 
-    // Ordered keys
-    const orderedKeys = Object.keys(countsMap).sort()
-    const labels = orderedKeys.map(key => monthLabel(key))
-    const counts = orderedKeys.map(key => countsMap[key] ?? 0)
-    const revenues = orderedKeys.map(key => revenueMap[key] ?? 0)
-
-    const ridesByMonthData = {
-      labels,
-      datasets: [
-        {
-          label: 'Corridas',
-          data: counts,
-          tension: 0.3,
-          fill: false,
-          backgroundColor: 'rgba(235, 37, 37, 0.6)',
-          borderWidth: 2
-        }
-      ]
-    }
-
-    const revenueByMonthData = {
-      labels,
-      datasets: [
-        {
-          label: 'Receita (Kz)',
-          data: revenues,
-          backgroundColor: 'rgba(37,99,235,0.6)',
-          borderWidth: 1
-        }
-      ]
-    }
-
-    return { ridesByMonthData, revenueByMonthData, monthLabels: labels }
-  }, [filteredRides, start, end])
+    return {
+      ridesByMonthData: {
+        labels: ridesSeries.labels,
+        datasets: [
+          {
+            label: "Corridas",
+            data: ridesSeries.values,
+            tension: 0.3,
+            fill: false,
+            backgroundColor: "rgba(235, 37, 37, 0.6)",
+            borderWidth: 2,
+          },
+        ],
+      },
+      revenueByMonthData: {
+        labels: revenueSeries.labels,
+        datasets: [
+          {
+            label: "Receita (Kz)",
+            data: revenueSeries.values,
+            backgroundColor: "rgba(37,99,235,0.6)",
+            borderWidth: 1,
+          },
+        ],
+      },
+    };
+  }, [docs, status, type, fromDay, toDay]);
 
   /* -----------------------------
        Distribution by type & status
        ----------------------------- */
   const ridesByType = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const rideInFor of filteredRides)
-      map.set(
-        getRideTypeLabel(rideInFor.type),
-        (map.get(rideInFor.type) ?? 0) + 1
-      )
-    const labels = Array.from(map.keys())
-    const data = labels.map(k => map.get(k) ?? 0)
-    return { labels, data }
-  }, [filteredRides])
+    const totals = sumMap(docs, "rides_completed_by_type");
+    const types = type === "all" ? RIDE_TYPES : [type];
+    return {
+      labels: types.map((t) => getRideTypeLabel(t)),
+      data: types.map((t) => totals[t]),
+    };
+  }, [docs, type]);
 
   const ridesByStatus = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const rideInFor of filteredRides)
-      map.set(
-        getRideStatusLabel(rideInFor.status),
-        (map.get(rideInFor.status) ?? 0) + 1
-      )
-    const labels = Array.from(map.keys())
-    const data = labels.map(k => map.get(k) ?? 0)
-    return { labels, data }
-  }, [filteredRides])
+    const totals = sumMap(docs, "rides_created_by_status");
+    const statuses = (status === "all" ? RIDE_STATUSES : [status]).filter(
+      (s) => totals[s] > 0,
+    );
+    return {
+      labels: statuses.map((s) => getRideStatusLabel(s)),
+      data: statuses.map((s) => totals[s]),
+    };
+  }, [docs, status]);
 
   /* -----------------------------
-       Top drivers by rides & revenue
+       Top drivers by revenue (closed days only)
        ----------------------------- */
-  const topDrivers = useMemo(() => {
-    const map: Record<
-      string,
-      { name: string; count: number; revenue: number }
-    > = {}
-    for (const ride of filteredRides) {
-      if (ride.status !== 'completed') continue
-
-      const id = ride.driver?.id ?? 'unknown'
-      const name = ride.driver?.name ?? '—'
-      if (!map[id]) map[id] = { name, count: 0, revenue: 0 }
-      map[id].count += 1
-      map[id].revenue += Number(ride.fare?.total ?? 0)
-    }
-    const arr = Object.entries(map)
-      .map(([id, val]) => ({
-        id,
-        name: val.name,
-        count: val.count,
-        revenue: val.revenue
-      }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 10)
-    return arr
-  }, [filteredRides])
+  const topDrivers = useMemo(() => rankTopDrivers(docs, 10), [docs]);
+  const { byId: driversById } = useEntitiesByIds(
+    "drivers",
+    topDrivers.map((t) => t.driver_id),
+  );
 
   /* -----------------------------
-         Map markers (pickups limited)
+         Map markers (the last 500 pickups of the range)
          ----------------------------- */
-  const pickupPoints = useMemo(() => {
-    return filteredRides
-      .map(r => ({
+  const pickupPoints = useMemo(
+    () =>
+      pickupRides.map((r) => ({
         lat: r.pickup.latitude,
         lng: r.pickup.longitude,
-        info: `${r.user.name} • ${r.id}`
-      }))
-      .slice(0, 200) // limit markers
-  }, [filteredRides])
+        info: `${r.user.name} • ${r.id}`,
+      })),
+    [pickupRides],
+  );
 
   return (
     <div className="w-full h-full flex flex-col gap-6">
@@ -335,26 +278,43 @@ export function MetricsPage() {
           name="status"
           label="Status"
           options={rideStatusOptions}
-          onOptionChange={e => setStatusFilter(e as string)}
+          onOptionChange={(e) => setStatusFilter(e as string)}
         />
         <SelectSearchableCustom
           name="type"
           label="Tipo"
           options={rideTypeOptions}
-          onOptionChange={e => setTypeFilter(e as string)}
+          onOptionChange={(e) => setTypeFilter(e as string)}
         />
         <DatePickerCustom
           htmlFor="date-start"
           label="De:"
-          selectedValue={selectedDateStart}
-          onChange={e => setSelectedDateStart(e as string)}
+          selectedValue={fromDay}
+          onChange={(e) => setSelectedDateStart(e as string)}
         />
         <DatePickerCustom
           htmlFor="date-end"
           label="Até:"
-          selectedValue={selectedDateEnd}
-          onChange={e => setSelectedDateEnd(e as string)}
+          selectedValue={toDay}
+          onChange={(e) => setSelectedDateEnd(e as string)}
         />
+      </div>
+
+      <div className="-mt-3 flex flex-col gap-1 text-xs text-gray-500 dark:text-gray-400">
+        <p>
+          {isLoadingSummaries
+            ? "A carregar resumos…"
+            : computedAt
+              ? `Dados actualizados às ${luandaClock(computedAt)}`
+              : "Resumos ainda por calcular neste intervalo."}
+        </p>
+        {clamped && <p>O intervalo foi reduzido aos últimos 400 dias.</p>}
+        {(status !== "all" || type !== "all") && (
+          <p>
+            O estado escolhe a série de corridas; o tipo escolhe as corridas
+            concluídas e a receita. Tarifas e repasses são sempre do total.
+          </p>
+        )}
       </div>
 
       {/* Principais Métricas - Soft Cards */}
@@ -501,7 +461,7 @@ export function MetricsPage() {
             data={ridesByMonthData}
             options={{
               plugins: { legend: { display: false } },
-              scales: { y: { grid: { display: false } } }
+              scales: { y: { grid: { display: false } } },
             }}
           />
         </div>
@@ -515,7 +475,7 @@ export function MetricsPage() {
             data={revenueByMonthData}
             options={{
               plugins: { legend: { display: false } },
-              scales: { y: { grid: { display: false } } }
+              scales: { y: { grid: { display: false } } },
             }}
           />
         </div>
@@ -535,15 +495,15 @@ export function MetricsPage() {
                 {
                   data: ridesByStatus.data,
                   backgroundColor: [
-                    '#10B981',
-                    '#F97316',
-                    '#EF4444',
-                    '#3B82F6',
-                    '#8B5CF6'
+                    "#10B981",
+                    "#F97316",
+                    "#EF4444",
+                    "#3B82F6",
+                    "#8B5CF6",
                   ],
-                  borderWidth: 0
-                }
-              ]
+                  borderWidth: 0,
+                },
+              ],
             }}
           />
         </div>
@@ -560,19 +520,19 @@ export function MetricsPage() {
                 {
                   data: ridesByType.data,
                   backgroundColor: [
-                    '#00ccff',
-                    '#8A2BE2',
-                    '#beeaa9',
-                    '#724e30',
-                    '#F97316'
+                    "#00ccff",
+                    "#8A2BE2",
+                    "#beeaa9",
+                    "#724e30",
+                    "#F97316",
                   ],
-                  borderRadius: 8
-                }
-              ]
+                  borderRadius: 8,
+                },
+              ],
             }}
             options={{
               plugins: { legend: { display: false } },
-              scales: { y: { grid: { display: false } } }
+              scales: { y: { grid: { display: false } } },
             }}
           />
         </div>
@@ -585,27 +545,31 @@ export function MetricsPage() {
           <h4 className="font-bold flex items-center gap-2 mb-6 text-gray-900 dark:text-gray-100">
             <Crown size={18} className="text-yellow-500" /> Top Motoristas
           </h4>
+          <p className="-mt-4 mb-4 text-xs text-gray-500 dark:text-gray-400">
+            Por receita, só dias já fechados.
+          </p>
           {topDrivers.length === 0 ? (
             <div className="text-sm text-gray-500">Sem dados</div>
           ) : (
             <div className="flex flex-col gap-2">
               {topDrivers.map((driver, index) => (
                 <div
-                  key={driver.id}
+                  key={driver.driver_id}
                   className="flex justify-between items-center p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors border border-transparent hover:border-gray-100 dark:hover:border-gray-700"
                 >
                   <div className="flex items-center gap-3">
                     <span
-                      className={`text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full ${index < 3 ? 'bg-yellow-100 text-yellow-700' : 'bg-gray-100 text-gray-500'}`}
+                      className={`text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full ${index < 3 ? "bg-yellow-100 text-yellow-700" : "bg-gray-100 text-gray-500"}`}
                     >
                       {index + 1}
                     </span>
                     <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                      {driver.name}
+                      {driversById.get(driver.driver_id)?.name ??
+                        driver.driver_id}
                     </div>
                   </div>
                   <div className="text-xs font-medium text-gray-500">
-                    {formatKwanza(driver.revenue)}
+                    {formatKwanza(driver.fare_total)}
                   </div>
                 </div>
               ))}
@@ -615,9 +579,12 @@ export function MetricsPage() {
 
         {/* Map */}
         <div className="p-6 rounded-2xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shadow-sm col-span-1 md:col-span-2">
-          <h4 className="font-bold mb-6 text-gray-900 dark:text-gray-100">
+          <h4 className="font-bold mb-2 text-gray-900 dark:text-gray-100">
             Mapa de Pickups Recentes
           </h4>
+          <p className="mb-4 text-xs text-gray-500 dark:text-gray-400">
+            Mostra as últimas 500 recolhas do intervalo.
+          </p>
           {pickupPoints.length === 0 ? (
             <div className="text-sm text-gray-500">Sem localizações</div>
           ) : (
@@ -643,7 +610,7 @@ export function MetricsPage() {
         </div>
       </div>
     </div>
-  )
+  );
 }
 
 /* -----------------------------
@@ -652,18 +619,18 @@ export function MetricsPage() {
 function StatCard({
   label,
   value,
-  highlight
+  highlight,
 }: {
-  label: string
-  value: string | number
-  highlight?: boolean
+  label: string;
+  value: string | number;
+  highlight?: boolean;
 }) {
   return (
     <div
-      className={`p-6 rounded-2xl bg-white dark:bg-gray-800 border shadow-sm transition-all hover:shadow-md ${highlight ? 'border-blue-100 dark:border-blue-900/30 ring-1 ring-blue-50 dark:ring-blue-900/20' : 'border-gray-100 dark:border-gray-700'}`}
+      className={`p-6 rounded-2xl bg-white dark:bg-gray-800 border shadow-sm transition-all hover:shadow-md ${highlight ? "border-blue-100 dark:border-blue-900/30 ring-1 ring-blue-50 dark:ring-blue-900/20" : "border-gray-100 dark:border-gray-700"}`}
     >
       <div
-        className={`text-xs font-semibold uppercase tracking-wide mb-2 ${highlight ? 'text-blue-600 dark:text-blue-400' : 'text-gray-500 dark:text-gray-400'}`}
+        className={`text-xs font-semibold uppercase tracking-wide mb-2 ${highlight ? "text-blue-600 dark:text-blue-400" : "text-gray-500 dark:text-gray-400"}`}
       >
         {label}
       </div>
@@ -671,5 +638,5 @@ function StatCard({
         {value}
       </div>
     </div>
-  )
+  );
 }

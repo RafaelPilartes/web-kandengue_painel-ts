@@ -5,12 +5,10 @@ import { SEARCH_MIN_LENGTH } from '@rafaelpilartes/kandengue-shared/functions'
 import type { SettableDriverStatus } from '@/core/interfaces/IAdminDriverRepository'
 import { driverUseCase } from '@/domain/usecases/driverUseCase'
 import { DriverEntity } from '@/core/entities/Driver'
-import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
-import { useMemo, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { withAudit } from '@/observability/audit'
-import { toDriverExportRows } from '@/utils/exportRows'
 import type { RideType } from '@/types/enum'
 
 /**
@@ -230,50 +228,6 @@ export function useDriversActions() {
   }
 }
 
-export function useDriversViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
-  filters?: Partial<DriverEntity>
-) {
-  const actions = useDriversActions()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de motoristas */
-  const {
-    data: driversResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<DriverEntity[]>>({
-    queryKey: [
-      firebaseCollections.drivers.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () => driverUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 1000 * 60 // cache 1min
-  })
-
-  const dataToExport = useMemo(
-    () => toDriverExportRows(driversResponse?.data ?? []),
-    [driversResponse?.data]
-  )
-
-  return {
-    ...actions,
-    drivers: driversResponse?.data ?? [],
-    pagination: driversResponse?.pagination,
-    isLoadingDrivers: loading,
-    error,
-    refresh: refetch,
-    dataToExport
-  }
-}
-
 export function useDriversOnlineRealtime() {
   const [drivers, setDrivers] = useState<DriverEntity[]>([])
   const [isLoading, setIsLoading] = useState(false)
@@ -326,6 +280,24 @@ export function useDriversList({
         after
       }),
     enabled: enabled && !searching
+  })
+}
+
+/**
+ * Drivers that are not deleted: all minus the deleted. Not `status !=
+ * 'deleted'`, which would drop the documents that have no `status` field.
+ */
+export function useActiveDriverCount() {
+  return useQuery({
+    queryKey: [firebaseCollections.drivers.root, 'count', 'not-deleted'],
+    queryFn: async () => {
+      const [all, deleted] = await Promise.all([
+        driverUseCase.executeCount(),
+        driverUseCase.executeCount({ filters: { status: 'deleted' } })
+      ])
+      return all - deleted
+    },
+    staleTime: 1000 * 60
   })
 }
 

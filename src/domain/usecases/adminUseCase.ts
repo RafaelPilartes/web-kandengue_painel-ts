@@ -9,31 +9,11 @@ import type {
   QueryOptions
 } from '@/core/interfaces/IBaseRepository'
 
-// Defaults do DAO antigo — preservados aqui para o motor novo (que usa 50).
-const LEGACY_PAGE_SIZE = 500
-
 export class AdminUseCase extends BaseUseCase {
   protected readonly context = 'AdminUseCase'
 
   private get repository() {
     return ApiRepository.admins
-  }
-
-  executeGetAll(
-    limit?: number,
-    offset?: number,
-    searchTerm?: string,
-    filters?: Partial<AdminEntity>
-  ): Promise<ListResponseType<AdminEntity[]>> {
-    return this.run('getAll', async () => {
-      const base = { searchTerm, filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
-      return this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_PAGE_SIZE,
-        after
-      })
-    })
   }
 
   /** One cursor page, straight from the repository (no offset shim). */
