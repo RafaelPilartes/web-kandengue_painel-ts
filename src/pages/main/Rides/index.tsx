@@ -14,21 +14,15 @@ import {
   type PickedEntity
 } from '@/components/selects/EntitySearchSelect'
 import { RideDetailsDrawer } from '@/pages/main/Passengers/components/RideDetailsDrawer'
-import { useConfirm } from '@/hooks/useConfirm'
 import { showToast } from '@/utils/toasts'
-import { mapFirebaseError } from '@/helpers/mapFirebaseError'
 import { ridePersonFilter } from '@/utils/personFilter'
 
 // Data
 import { routsNameMain } from '@/constants/routsName'
 import { rideStatusOptions } from '@/data/selectOption'
 
-// Interfaces
-import type { RideInterface } from '@/interfaces/IRide'
-
 // ViewModel
 import {
-  useRidesActions,
   useRidesList,
   useRidesCount,
   useRideIdSearch,
@@ -39,20 +33,16 @@ import { toRideExportRows } from '@/utils/exportRows'
 import type { RideEntity } from '@/core/entities/Ride'
 
 const columns: DataTableColumn[] = [
-  { key: 'passenger', header: 'Passageiro', width: 'min-w-[11rem]' },
-  { key: 'driver', header: 'Motorista', width: 'min-w-[12rem]' },
+  { key: 'people', header: 'Passageiro e motorista', width: 'min-w-[16rem]', mobile: 'title' },
   { key: 'status', header: 'Estado', width: 'min-w-[8rem]' },
-  { key: 'pickup', header: 'Origem', width: 'min-w-[8rem]' },
-  { key: 'dropoff', header: 'Destino', width: 'min-w-[8rem]' },
-  { key: 'distance', header: 'Distância', width: 'min-w-[6rem]' },
   { key: 'fare', header: 'Valor', width: 'min-w-[7rem]' },
   { key: 'requestedAt', header: 'Pedida em', width: 'min-w-[6rem]' },
-  { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[4rem]' }
+  { key: 'route', header: 'Percurso', width: 'min-w-[14rem]', mobile: 'hide' },
+  { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[4rem]', mobile: 'actions' }
 ]
 
 export function RidesPage() {
   const navigate = useNavigate()
-  const confirm = useConfirm()
   const location = useLocation()
   // `/rides/view/:deliveryId` renders this same page with the ride's drawer open.
   const { deliveryId } = useParams<{ deliveryId?: string }>()
@@ -68,7 +58,6 @@ export function RidesPage() {
     [statusFilter, person]
   )
 
-  const { deleteRide } = useRidesActions()
   const list = useRidesList({ filters, enabled: !search.active })
   const { data: count, isError: countError, refetch: refetchCount } =
     useRidesCount(filters)
@@ -123,28 +112,6 @@ export function RidesPage() {
     navigate(`${routsNameMain.rides.viewStr}${id}`)
   }
 
-  // Exclusão com confirmação
-  async function handleDeleteRow(item: RideInterface) {
-    const confirmed = await confirm({
-      title: `Eliminar a corrida de ${item.user?.name || 'passageiro sem nome'} para ${item.dropoff?.name || 'destino sem nome'}?`,
-      description:
-        'A corrida deixa de existir no sistema. Esta acção não se pode desfazer.',
-      confirmLabel: 'Eliminar corrida',
-      tone: 'danger'
-    })
-    if (!confirmed) return
-
-    try {
-      await deleteRide.mutateAsync(item.id as string)
-      showToast('success', 'Corrida eliminada.')
-    } catch (error) {
-      showToast(
-        'error',
-        `Não foi possível eliminar a corrida. ${String(mapFirebaseError(error))}`
-      )
-    }
-  }
-
   // Tabela
   const rowsTable = useMemo(
     () =>
@@ -152,7 +119,6 @@ export function RidesPage() {
         <TableRow
           key={item.id}
           rowItem={item}
-          handleDeleteRow={handleDeleteRow}
           openPageViewRow={openPageViewRow}
         />
       )),

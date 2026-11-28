@@ -1,8 +1,9 @@
 import React from 'react'
-import { Eye, Trash2 } from 'lucide-react'
+import { Eye } from 'lucide-react'
 import { rideChargeOnScreen } from '@/helpers/fareReview'
 import type { RideInterface } from '../../interfaces/IRide'
 import { ActionsMenu } from '../ActionsMenu'
+import { DataRow } from '@/components/list/DataTable'
 import { Avatar } from '@/components/ui/avatar'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { formatKwanza } from '@/utils/number'
@@ -10,7 +11,6 @@ import { formatKwanza } from '@/utils/number'
 interface TableRowProps {
   rowItem: RideInterface
   openPageViewRow?: (id: string) => void
-  handleDeleteRow: (item: RideInterface) => void
 }
 
 /** Request date and time in the Angolan locale; "—" when the document has none. */
@@ -30,13 +30,19 @@ function formatRequestedAt(value: unknown): string {
 
 const TableRow: React.FC<TableRowProps> = ({
   rowItem,
-  openPageViewRow,
-  handleDeleteRow
+  openPageViewRow
 }) => {
   const charge = rideChargeOnScreen(rowItem)
 
+  const passenger = rowItem.user?.name || '—'
+  const driver = rowItem.driver?.name || 'Sem motorista'
+  const route = `${rowItem.pickup?.name || '—'} → ${rowItem.dropoff?.name || '—'}`
+
   return (
-    <tr className="transition-colors">
+    <DataRow
+      onOpen={() => openPageViewRow?.(rowItem.id as string)}
+      label={`Abrir a corrida de ${passenger}`}
+    >
       <td className="px-3 py-3">
         <div
           className="flex flex-row items-center justify-start gap-3"
@@ -49,39 +55,24 @@ const TableRow: React.FC<TableRowProps> = ({
             `rides/{id}/private/contacts`. In a table row that cost one read
             per listed ride; the number is in the detail, which loads it.
           */}
-          <span className="text-sm font-semibold text-dark dark:text-light">
-            {rowItem.user?.name || '—'}
-          </span>
+          <div className="flex min-w-0 flex-col items-start">
+            <span className="text-sm font-semibold text-dark dark:text-light">
+              {passenger}
+            </span>
+            <span
+              className={
+                rowItem.driver
+                  ? 'text-xs text-gray-500 dark:text-gray-400'
+                  : 'text-xs text-gray-400 dark:text-gray-500'
+              }
+            >
+              {rowItem.driver ? `Motorista: ${driver}` : driver}
+            </span>
+          </div>
         </div>
       </td>
       <td className="px-3 py-3">
-        {rowItem.driver ? (
-          <div className="flex flex-row items-center justify-start gap-3">
-            <Avatar src={rowItem.driver.photo} alt={rowItem.driver.name} size="sm" />
-            <div className="flex min-w-0 flex-col items-start">
-              <span className="text-sm font-semibold text-dark dark:text-light">
-                {rowItem.driver.name}
-              </span>
-              {rowItem.driver.email && (
-                <span className="text-xs text-gray-500 dark:text-gray-400">
-                  {rowItem.driver.email}
-                </span>
-              )}
-            </div>
-          </div>
-        ) : (
-          <span className="text-gray-400 dark:text-gray-500">Sem motorista</span>
-        )}
-      </td>
-      <td className="px-3 py-3">
         <StatusBadge domain="ride" value={rowItem.status} />
-      </td>
-      <td className="px-3 py-3">{rowItem.pickup?.name || '—'}</td>
-      <td className="px-3 py-3">{rowItem.dropoff?.name || '—'}</td>
-      <td className="px-3 py-3 whitespace-nowrap">
-        {typeof rowItem.distance === 'number'
-          ? `${rowItem.distance.toLocaleString('pt-AO', { maximumFractionDigits: 1 })} km`
-          : '—'}
       </td>
       <td className="px-3 py-3 whitespace-nowrap">
         {/*
@@ -95,8 +86,11 @@ const TableRow: React.FC<TableRowProps> = ({
           <p className="text-xs text-gray-500 dark:text-gray-400">a confirmar</p>
         )}
       </td>
+      <td className="px-3 py-3">{formatRequestedAt(rowItem.created_at)}</td>
       <td className="px-3 py-3">
-        {formatRequestedAt(rowItem.created_at)}
+        <span className="block max-w-[18rem] truncate" title={route}>
+          {route}
+        </span>
       </td>
       <td className="px-3 py-3">
         <ActionsMenu
@@ -105,18 +99,11 @@ const TableRow: React.FC<TableRowProps> = ({
               icon: <Eye size={16} />,
               label: 'Ver detalhes',
               onClick: () => openPageViewRow?.(rowItem.id as string)
-            },
-            {
-              icon: <Trash2 size={16} />,
-              label: 'Eliminar',
-              onClick: () => handleDeleteRow(rowItem),
-              className:
-                'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900'
             }
           ]}
         />
       </td>
-    </tr>
+    </DataRow>
   )
 }
 
