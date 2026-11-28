@@ -117,6 +117,22 @@ src/
 
 ---
 
+## Listas, pesquisa e totais — sempre pelos componentes partilhados
+
+**Regra permanente, posta pelo Rafael a 2026-11-28.** Vale para todo o ecrã, e um ecrã novo (Clube, publicidade ou qualquer outro) já nasce assim:
+
+- **Listas:**
+  - lêem-se por cursor, com `src/hooks/useCursorList.ts` e `components/ListFooter.tsx` (contagem e "Carregar mais");
+  - nunca por offset nem por números de página;
+  - nunca sem `limit`.
+- **Pesquisa:**
+  - de pessoas, pelo `BaseFirebaseDAO.search` (prefixo normalizado e ID exacto);
+  - o termo passa pelo `useSearchTerm`;
+  - para *escolher* uma pessoa num formulário ou filtro, usa-se `components/selects/EntitySearchSelect.tsx`, e nunca uma lista carregada inteira.
+- **Totais:** vêm do `count()`/`aggregate()` do DAO ou dos resumos `metrics_daily`. **Nunca** se somam nem se contam as linhas de uma lista carregada.
+- **O guarda de código** (teste de fonte, fase Dados, tarefa 21) falha quando isto se quebra. Um ecrã novo **entra no guarda**. Uma excepção escreve-se na lista do guarda com a razão, e essa lista só encolhe.
+- **Uma query nova precisa do índice composto certo**, com a mesma direcção do `orderBy`, em `node-fastify-kandengue_atrevido-ts/firestore.indexes.json`. O emulador não exige índices; em produção, uma query sem índice falha com `failed-precondition`.
+
 ## Schema source-of-truth
 
 `PromotionEntity`, `PromotionUsageEntity`, `ReferralEarningEntity` e
