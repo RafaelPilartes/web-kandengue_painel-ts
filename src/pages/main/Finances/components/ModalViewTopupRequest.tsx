@@ -1,22 +1,19 @@
 import { AppModal } from '@/components/modal/AppModal'
-// src/components/modals/ModalViewTopupRequest.tsx
+import { Avatar } from '@/components/ui/avatar'
+import { Button } from '@/components/ui/button'
+import { CopyField } from '@/components/CopyField'
+import { StatusBadge } from '@/components/ui/status-badge'
 // Lib
-import { ExternalLink, Calendar, Clock, User, Wallet } from 'lucide-react'
-
-// Style
+import { ExternalLink } from 'lucide-react'
 
 // Types
 import type { modalViewType } from '@/types/modal'
 
 // Interfaces
-import { formatMoney } from '@/utils/number'
-import {
-  getRequestStatusLabel,
-  getWalletTopupMethodTypeLabel
-} from '@/utils/gettersLabels'
+import { formatKwanza } from '@/utils/number'
+import { getWalletTopupMethodTypeLabel } from '@/utils/gettersLabels'
 import { formatDateTimeFromFirestore } from '@/utils/date'
 import type { WalletTopupRequestInterface } from '@/interfaces/IWalletTopupRequest'
-import type { RequestStatus } from '@/types/enum'
 import { useWalletsActions } from '@/viewModels/WalletViewModel'
 import { useQuery } from '@tanstack/react-query'
 import { adminUseCase } from '@/domain/usecases/adminUseCase'
@@ -29,8 +26,6 @@ export function ModalViewTopupRequest({
   setModalViewRowIsOpen,
   baseInfo
 }: modalViewType<WalletTopupRequestInterface>) {
-  const namePageSingular = 'Solicitação'
-
   const { fetchWalletById } = useWalletsActions()
 
   const [wallet, setWallet] = useState<WalletInterface | null>(null)
@@ -94,17 +89,12 @@ export function ModalViewTopupRequest({
     setModalViewRowIsOpen(false)
   }
 
-  // Obter cor do status
-  const getStatusColor = (status: RequestStatus) => {
-    const colors = {
-      pending:
-        'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300',
-      approved:
-        'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300',
-      rejected: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300'
-    }
-    return colors[status] || colors.pending
-  }
+  const reviewed =
+    (baseInfo?.status === 'approved' || baseInfo?.status === 'rejected') &&
+    baseInfo?.reviewed_by
+
+  const dt = 'mb-1 text-sm text-gray-500 dark:text-gray-400'
+  const dd = 'text-dark dark:text-light'
 
   return (
     <AppModal
@@ -112,242 +102,150 @@ export function ModalViewTopupRequest({
       size="md"
       isOpen={modalViewRowIsOpen}
       onClose={closeModal}
-      title={`Detalhes da ${namePageSingular}`}
+      title="Detalhes do carregamento"
+      footer={
+        <Button variant="secondary" onClick={closeModal}>
+          Fechar
+        </Button>
+      }
     >
-          {/* Content (Details) */}
-          <div className="w-full p-6 space-y-6">
-            {/* Solicitante */}
-            <div className="grid grid-cols-1">
-              <label className="block text-sm font-medium text-gray-400">
-                Solicitante
-              </label>
-              {isLoadingWallet ? (
-                <div className="w-full flex justify-start items-center">
-                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-200" />
-                </div>
-              ) : wallet?.user ? (
-                <div className="flex items-center gap-2 mt-2">
-                  <div className="flex flex-row justify-start items-center gap-2">
-                    <div className="relative w-9 h-9 overflow-hidden">
-                      <img
-                        className="w-full h-full object-cover rounded-full"
-                        src={wallet?.user.photo || '/default-avatar.png'}
-                        alt={wallet?.user.name}
-                      />
-                    </div>
-                    <div className="flex flex-col justify-center items-start">
-                      <span className="text-dark dark:text-light font-semibold text-sm">
-                        {wallet?.user.name}
-                      </span>
-                      <span className="text-xs dark:text-light">
-                        {wallet?.user.email}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <User size={16} className="text-gray-400" />
-                  <p className="text-light font-mono">{'N/A'}</p>
-                </div>
-              )}
-            </div>
-
-            {/* ID e Status */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <label className="block text-sm font-medium text-gray-400">
-                  ID da Solicitação
-                </label>
-                <div className="flex items-center gap-2">
-                  <Wallet size={16} className="text-gray-400" />
-                  <p className="text-light font-mono">
-                    {baseInfo?.id || 'N/A'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="block text-sm font-medium text-gray-400">
-                  Status
-                </label>
-                <div
-                  className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(
-                    baseInfo?.status || 'pending'
-                  )}`}
-                >
-                  {getRequestStatusLabel(baseInfo?.status || 'pending')}
-                </div>
+      <div className="flex flex-col gap-6">
+        {/* Requester */}
+        <section aria-label="Motorista">
+          {isLoadingWallet ? (
+            <div
+              aria-busy="true"
+              aria-label="A carregar o motorista"
+              className="h-10 w-48 animate-pulse rounded bg-gray-200 dark:bg-gray-700"
+            />
+          ) : wallet?.user ? (
+            <div className="flex flex-row items-center gap-3">
+              <Avatar src={wallet.user.photo} alt={wallet.user.name} size="base" />
+              <div className="flex min-w-0 flex-col">
+                <span className="text-sm font-semibold text-dark dark:text-light">
+                  {wallet.user.name}
+                </span>
+                <span className="text-xs text-gray-500 dark:text-gray-400">
+                  {wallet.user.email}
+                </span>
               </div>
             </div>
+          ) : (
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              Não foi possível identificar o motorista.
+            </p>
+          )}
+        </section>
 
-            {/* Valor e Método */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <label className="block text-sm font-medium text-gray-400">
-                  Valor
-                </label>
-                <p className="text-2xl font-bold text-green-500">
-                  {baseInfo?.amount ? formatMoney(baseInfo.amount) : 'N/A'}
+        <dl className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <div>
+            <dt className={dt}>Valor</dt>
+            <dd className="text-2xl font-bold tabular-nums text-dark dark:text-light">
+              {typeof baseInfo?.amount === 'number'
+                ? formatKwanza(baseInfo.amount)
+                : '—'}
+            </dd>
+          </div>
+          <div>
+            <dt className={dt}>Estado</dt>
+            <dd>
+              <StatusBadge domain="walletTopup" value={baseInfo?.status} />
+            </dd>
+          </div>
+          <div>
+            <dt className={dt}>Método de pagamento</dt>
+            <dd className={dd}>
+              {baseInfo?.method
+                ? getWalletTopupMethodTypeLabel(baseInfo.method)
+                : '—'}
+            </dd>
+          </div>
+          <div>
+            <dt className={dt}>Pedido em</dt>
+            <dd className={dd}>
+              {baseInfo?.created_at
+                ? formatDateTimeFromFirestore(baseInfo.created_at as any).date
+                : '—'}
+            </dd>
+          </div>
+        </dl>
+
+        {/* Proof */}
+        {baseInfo?.proof_url && (
+          <section aria-label="Comprovativo" className="flex flex-col gap-2">
+            <h3 className={dt}>Comprovativo</h3>
+            <div className="relative h-60 w-48 overflow-hidden rounded-lg border border-gray-300 dark:border-gray-600">
+              <img
+                src={baseInfo.proof_url}
+                alt="Comprovativo de pagamento"
+                className="h-full w-full object-contain"
+              />
+            </div>
+            <a
+              href={baseInfo.proof_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex w-fit items-center gap-2 text-sm text-primary-300 hover:underline dark:text-primary-100"
+            >
+              <ExternalLink size={16} aria-hidden="true" />
+              Ver em tamanho real
+            </a>
+          </section>
+        )}
+
+        {/* Review */}
+        {reviewed && (
+          <section
+            aria-label="Revisão"
+            className="flex flex-col gap-4 rounded-lg bg-gray-100 p-4 dark:bg-gray-800/50"
+          >
+            <h3 className="text-base font-semibold text-dark dark:text-light">
+              Revisão do pedido
+            </h3>
+            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <dt className={dt}>Decidido por</dt>
+                <dd className={dd}>{reviewerLabel}</dd>
+              </div>
+              <div>
+                <dt className={dt}>Decidido em</dt>
+                <dd className={dd}>
+                  {baseInfo.updated_at
+                    ? formatDateTimeFromFirestore(baseInfo.updated_at as any).date
+                    : '—'}
+                </dd>
+              </div>
+            </dl>
+            {baseInfo.status === 'rejected' && baseInfo.rejected_reason && (
+              <div>
+                <p className={dt}>Motivo da rejeição</p>
+                <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-dark dark:border-red-800/50 dark:bg-red-900/20 dark:text-light">
+                  {baseInfo.rejected_reason}
                 </p>
-              </div>
-
-              <div className="space-y-2">
-                <label className="block text-sm font-medium text-gray-400">
-                  Método de Pagamento
-                </label>
-                <p className="text-light">
-                  {baseInfo?.method
-                    ? getWalletTopupMethodTypeLabel(baseInfo.method)
-                    : 'N/A'}
-                </p>
-              </div>
-            </div>
-
-            {/* Informações da Carteira */}
-            <div className="space-y-2">
-              <label className="block text-sm font-medium text-gray-400">
-                ID da Carteira
-              </label>
-              <div className="flex items-center gap-2">
-                <Wallet size={16} className="text-gray-400" />
-                <p className="text-light font-mono">
-                  {baseInfo?.wallet_id || 'N/A'}
-                </p>
-              </div>
-            </div>
-
-            {/* Comprovativo */}
-            {baseInfo?.proof_url && (
-              <div className="space-y-2">
-                <label className="block text-sm font-medium text-gray-400">
-                  Comprovativo
-                </label>
-                <div className="flex flex-col items-start gap-4">
-                  <div className="relative w-48 h-60 border border-gray-600 rounded-lg overflow-hidden">
-                    <img
-                      src={baseInfo.proof_url}
-                      alt="Comprovativo de pagamento"
-                      className="w-full h-full object-contain"
-                    />
-                  </div>
-                  <a
-                    href={baseInfo.proof_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 text-sm text-blue-500 hover:text-blue-400"
-                  >
-                    <ExternalLink size={16} />
-                    Ver em tamanho real
-                  </a>
-                </div>
               </div>
             )}
+          </section>
+        )}
 
-            {/* Informações de Revisão */}
-            {(baseInfo?.status === 'approved' ||
-              baseInfo?.status === 'rejected') &&
-              baseInfo?.reviewed_by && (
-                <div className="space-y-4 p-4 bg-gray-800/30 rounded-lg">
-                  <h4 className="text-lg font-medium text-light">
-                    Informações de Revisão
-                  </h4>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <label className="block text-sm font-medium text-gray-400">
-                        Revisado por
-                      </label>
-                      <div className="flex items-center gap-2">
-                        <User size={16} className="text-gray-400" />
-                        <p className="text-light">{reviewerLabel}</p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <label className="block text-sm font-medium text-gray-400">
-                        Data da Revisão
-                      </label>
-                      <div className="flex items-center gap-2">
-                        <Calendar size={16} className="text-gray-400" />
-                        <p className="text-light">
-                          {
-                            formatDateTimeFromFirestore(
-                              baseInfo.updated_at as any
-                            ).date
-                          }
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Motivo da Rejeição */}
-                  {baseInfo.status === 'rejected' &&
-                    baseInfo.rejected_reason && (
-                      <div className="space-y-2">
-                        <label className="block text-sm font-medium text-gray-400">
-                          Motivo da Rejeição
-                        </label>
-                        <div className="p-3 bg-red-900/20 border border-red-800/50 rounded-lg">
-                          <p className="text-light">
-                            {baseInfo.rejected_reason}
-                          </p>
-                        </div>
-                      </div>
-                    )}
-                </div>
-              )}
-
-            {/* Datas de Criação e Atualização */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-gray-600">
-              <div className="space-y-2">
-                <label className="block text-sm font-medium text-gray-400">
-                  <div className="flex items-center gap-2">
-                    <Calendar size={14} />
-                    Criado em
-                  </div>
-                </label>
-                <div className="flex items-center gap-2">
-                  <Clock size={14} className="text-gray-400" />
-                  <p className="text-light">
-                    {baseInfo?.created_at
-                      ? formatDateTimeFromFirestore(baseInfo.created_at as any)
-                          .date
-                      : 'N/A'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="block text-sm font-medium text-gray-400">
-                  <div className="flex items-center gap-2">
-                    <Calendar size={14} />
-                    Atualizado em
-                  </div>
-                </label>
-                <div className="flex items-center gap-2">
-                  <Clock size={14} className="text-gray-400" />
-                  <p className="text-light">
-                    {baseInfo?.updated_at
-                      ? formatDateTimeFromFirestore(baseInfo.updated_at as any)
-                          .date
-                      : 'N/A'}
-                  </p>
-                </div>
-              </div>
-            </div>
+        {/* The ids stay available to copy, never as the main text. */}
+        <section
+          aria-label="Códigos"
+          className="grid grid-cols-1 gap-4 border-t border-gray-200 pt-4 dark:border-gray-700 sm:grid-cols-2"
+        >
+          <div>
+            <p className={dt}>Código do pedido</p>
+            {baseInfo?.id ? <CopyField value={baseInfo.id} /> : <span>—</span>}
           </div>
-
-          {/* Footer */}
-          <div className="w-full flex justify-end border-t border-gray-600">
-            <button
-              type="button"
-              onClick={closeModal}
-              className="flex items-center justify-center gap-2 text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-5 py-2.5 disabled:opacity-50 transition-colors duration-200"
-            >
-              Fechar
-            </button>
+          <div>
+            <p className={dt}>Código da carteira</p>
+            {baseInfo?.wallet_id ? (
+              <CopyField value={baseInfo.wallet_id} />
+            ) : (
+              <span>—</span>
+            )}
           </div>
+        </section>
+      </div>
     </AppModal>
   )
 }

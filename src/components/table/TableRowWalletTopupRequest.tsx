@@ -1,30 +1,23 @@
-import { ActionsMenu } from '@/components/ActionsMenu'
+import { ActionsMenu, type ActionItem } from '@/components/ActionsMenu'
+import { Avatar } from '@/components/ui/avatar'
+import { StatusBadge } from '@/components/ui/status-badge'
 import type { DriverEntity } from '@/core/entities/Driver'
 import type { WalletTopupRequestInterface } from '@/interfaces/IWalletTopupRequest'
-import type { WalletTopupStatus } from '@/types/enum'
 import { formatDateTimeFromFirestore } from '@/utils/date'
-import {
-  getWalletTopupStatusLabel,
-  getWalletTopupMethodTypeLabel
-} from '@/utils/gettersLabels'
+import { getWalletTopupMethodTypeLabel } from '@/utils/gettersLabels'
 import { formatKwanza } from '@/utils/number'
-import { Check, Wallet } from 'lucide-react'
-import { FiX } from 'react-icons/fi'
+import { Check, Wallet, X } from 'lucide-react'
 
 interface TableRowWalletTopupRequestProps {
   rowItem: WalletTopupRequestInterface
   /**
-   * O motorista do pedido, já resolvido pela página. Pode faltar enquanto
-   * carrega, ou de vez — há pedidos antigos cujo motorista foi apagado.
+   * The request's driver, already resolved by the page. It may be missing
+   * while loading, or for good — old requests whose driver was deleted.
    */
   driver?: DriverEntity
   openPageViewRow?: (item: WalletTopupRequestInterface) => void
-  handleApprove: (
-    id: string,
-    type: WalletTopupStatus,
-    item?: WalletTopupRequestInterface
-  ) => void
-  handleReject: (id: string, type: WalletTopupStatus) => void
+  handleApprove: (item: WalletTopupRequestInterface) => void
+  handleReject: (item: WalletTopupRequestInterface) => void
 }
 
 export default function TableRowWalletTopupRequest({
@@ -35,25 +28,61 @@ export default function TableRowWalletTopupRequest({
   handleReject
 }: TableRowWalletTopupRequestProps) {
   const createdAt = formatDateTimeFromFirestore(rowItem.created_at)
+  // Only manual requests are reviewed here. A Unitel Money one closes through
+  // its own callback and the API refuses both actions, so the buttons are
+  // hidden instead of letting the admin find out through an error.
+  const canReview =
+    rowItem.status === 'pending' && rowItem.method !== 'unitel_money'
+
+  const actions: ActionItem[] = [
+    {
+      icon: <Wallet size={16} />,
+      label: 'Ver detalhes',
+      onClick: () => openPageViewRow?.(rowItem)
+    },
+    ...(canReview
+      ? [
+          {
+            icon: <Check size={16} />,
+            label: 'Aprovar',
+            onClick: () => handleApprove(rowItem),
+            className:
+              'text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900'
+          },
+          {
+            icon: <X size={16} />,
+            label: 'Rejeitar',
+            onClick: () => handleReject(rowItem),
+            className:
+              'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900'
+          }
+        ]
+      : [])
+  ]
 
   return (
-    <tr className="border-b dark:border-gray-700">
-      {/* Motorista: é por quem o admin procura, não pelo id da carteira. O
-          id do pedido e da carteira ficam no modal de detalhes. */}
+    <tr className="transition-colors">
+      {/* The driver is who the admin looks for, not the wallet id. The request
+          and wallet ids stay in the details modal. */}
       <td className="px-3 py-3">
-        <div className="flex flex-col">
-          <span className="font-semibold text-dark dark:text-light">
-            {driver?.name ?? '—'}
-          </span>
-          <span className="text-xs text-gray-500 dark:text-gray-400">
-            {driver?.phone ?? rowItem.user_id}
-          </span>
+        <div className="flex flex-row items-center gap-3">
+          <Avatar src={driver?.photo} alt={driver?.name} size="sm" />
+          <div className="flex min-w-0 flex-col">
+            <span className="text-sm font-semibold text-dark dark:text-light">
+              {driver?.name ?? '—'}
+            </span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              {driver?.phone ?? '—'}
+            </span>
+          </div>
         </div>
       </td>
 
-      <td className="px-3 py-3 font-bold">{formatKwanza(rowItem.amount)}</td>
+      <td className="whitespace-nowrap px-3 py-3 text-right font-bold tabular-nums text-dark dark:text-light">
+        {formatKwanza(rowItem.amount)}
+      </td>
 
-      {/* Comprovativo: a miniatura chega para decidir se vale a pena abrir. */}
+      {/* Proof: the thumbnail is enough to decide whether to open it. */}
       <td className="px-3 py-3">
         {rowItem.proof_url ? (
           <a
@@ -64,17 +93,17 @@ export default function TableRowWalletTopupRequest({
           >
             <img
               src={rowItem.proof_url}
-              alt="Comprovativo"
+              alt="Comprovativo de pagamento"
               loading="lazy"
-              className="h-10 w-10 rounded object-cover border border-gray-200 dark:border-gray-700 hover:opacity-80"
+              className="h-10 w-10 rounded border border-gray-200 object-cover hover:opacity-80 dark:border-gray-700"
             />
           </a>
         ) : (
-          <span className="text-xs text-gray-400">sem comprovativo</span>
+          <span className="text-xs text-gray-400">Sem comprovativo</span>
         )}
       </td>
 
-      <td className="px-3 py-3 whitespace-nowrap">
+      <td className="whitespace-nowrap px-3 py-3">
         <div className="flex flex-col">
           <span>{createdAt.date}</span>
           <span className="text-xs text-gray-500 dark:text-gray-400">
@@ -84,63 +113,14 @@ export default function TableRowWalletTopupRequest({
       </td>
 
       <td className="px-3 py-3">
-        <span
-          className={`px-2 py-1 rounded-lg text-xs ${
-            rowItem.status === 'approved'
-              ? 'bg-green-100 text-green-700'
-              : rowItem.status === 'pending'
-              ? 'bg-yellow-100 text-yellow-700'
-              : 'bg-red-100 text-red-700'
-          }`}
-        >
-          {getWalletTopupStatusLabel(rowItem.status)}
-        </span>
+        <StatusBadge domain="walletTopup" value={rowItem.status} />
       </td>
       <td className="px-3 py-3">
-        <span
-          className={`px-2 py-1 rounded-lg text-xs ${
-            rowItem.method === 'unitel_money'
-              ? 'bg-green-100 text-green-700'
-              : 'bg-blue-100 text-blue-700'
-          }`}
-        >
-          {getWalletTopupMethodTypeLabel(rowItem.method)}
-        </span>
+        {rowItem.method ? getWalletTopupMethodTypeLabel(rowItem.method) : '—'}
       </td>
 
-      <td className="px-3 py-3 min-w-[6rem]">
-        <div className="flex flex-row justify-start items-center gap-4">
-          <ActionsMenu
-            actions={[
-              {
-                icon: <Wallet size={16} />,
-                label: 'Ver detalhes',
-                onClick: () => openPageViewRow?.(rowItem)
-              },
-              // Só os pedidos manuais se revêem aqui. Um da Unitel Money
-              // fecha-se pelo callback dela, e a API recusa as duas acções —
-              // esconder os botões evita o admin descobrir isso por um erro.
-              rowItem.status === 'pending' &&
-                rowItem.method !== 'unitel_money' &&
-                ({
-                  icon: <Check size={16} />,
-                  label: 'Confirmar',
-                  onClick: () => handleApprove(rowItem.id, 'approved', rowItem),
-                  className:
-                    'text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900'
-                } as any),
-              rowItem.status === 'pending' &&
-                rowItem.method !== 'unitel_money' &&
-                ({
-                  icon: <FiX size={16} />,
-                  label: 'Rejeitar',
-                  onClick: () => handleReject(rowItem.id, 'rejected'),
-                  className:
-                    'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900'
-                } as any)
-            ]}
-          />
-        </div>
+      <td className="px-3 py-3">
+        <ActionsMenu actions={actions} />
       </td>
     </tr>
   )

@@ -1,15 +1,22 @@
 // Lib
 import { AppModal } from '@/components/modal/AppModal'
+import { Avatar } from '@/components/ui/avatar'
+import { Button } from '@/components/ui/button'
+import { StatusBadge } from '@/components/ui/status-badge'
 
 // Types
 import type { modalViewType } from '@/types/modal'
 
 // Interfaces
 import type { WalletInterface } from '@/interfaces/IWallet'
-import { formatMoney } from '@/utils/number'
-import { getStatusLabel } from '@/utils/gettersLabels'
+import { formatKwanza } from '@/utils/number'
 
 interface ModalViewWalletProps extends modalViewType<WalletInterface> {}
+
+const CURRENCY_LABELS: Record<string, string> = {
+  AOA: 'Kwanza (AOA)',
+  USD: 'Dólar (USD)'
+}
 
 export function ModalViewWallet({
   modalViewRowIsOpen,
@@ -28,21 +35,13 @@ export function ModalViewWallet({
       onClose={closeModal}
       title="Detalhes da carteira"
       footer={
-        <button
-          type="button"
-          onClick={closeModal}
-          className="rounded-lg bg-primary-200 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-primary-300"
-        >
+        <Button variant="secondary" onClick={closeModal}>
           Fechar
-        </button>
+        </Button>
       }
     >
       <div className="flex flex-row items-center justify-start gap-4">
-        <img
-          className="h-14 w-14 shrink-0 rounded-full object-cover"
-          src={baseInfo.user?.photo || '/default-avatar.png'}
-          alt=""
-        />
+        <Avatar src={baseInfo.user?.photo} alt={baseInfo.user?.name} size="md" />
         <div className="flex min-w-0 flex-col text-dark dark:text-light">
           <span className="truncate text-lg font-semibold">
             {baseInfo.user?.name}
@@ -53,26 +52,25 @@ export function ModalViewWallet({
         </div>
       </div>
 
-      {/*
-        Era uma pilha de `<label>` sem controlo associado. Um par
-        termo/valor é `<dl>` — e aí o leitor de ecrã liga os dois.
-      */}
+      {/* A term/value pair is a `<dl>`, so a screen reader links the two. */}
       <dl className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-3">
         <div>
           <dt className="mb-1 text-sm text-gray-500 dark:text-gray-400">Saldo</dt>
-          <dd className="text-dark dark:text-light">
-            {formatMoney(baseInfo.balance)}
+          <dd className="text-lg font-bold tabular-nums text-dark dark:text-light">
+            {formatKwanza(baseInfo.balance)}
           </dd>
         </div>
         <div>
           <dt className="mb-1 text-sm text-gray-500 dark:text-gray-400">Estado</dt>
-          <dd className="text-dark dark:text-light">
-            {getStatusLabel(baseInfo.status)}
+          <dd>
+            <StatusBadge domain="wallet" value={baseInfo.status} />
           </dd>
         </div>
         <div>
           <dt className="mb-1 text-sm text-gray-500 dark:text-gray-400">Moeda</dt>
-          <dd className="text-dark dark:text-light">{baseInfo.currency}</dd>
+          <dd className="text-dark dark:text-light">
+            {CURRENCY_LABELS[baseInfo.currency] ?? '—'}
+          </dd>
         </div>
       </dl>
     </AppModal>

@@ -8,7 +8,7 @@ import {
 } from '@rafaelpilartes/kandengue-shared/constants'
 import type { TransactionInterface } from '@/interfaces/ITransaction'
 import { formatDateTimeFromFirestore } from '@/utils/date'
-import { formatMoney } from '@/utils/number'
+import { formatKwanza } from '@/utils/number'
 import { routsNameMain } from '@/constants/routsName'
 
 /**
@@ -123,7 +123,7 @@ function Linha({
             {(['company', 'pension_fund', 'insurance'] as const)
               .map(
                 k =>
-                  `${COMMISSION_BREAKDOWN_LABELS[k]} ${formatMoney(breakdown[k] ?? 0)}`
+                  `${COMMISSION_BREAKDOWN_LABELS[k]} ${formatKwanza(breakdown[k] ?? 0)}`
               )
               .join('  ·  ')}
           </span>
@@ -161,7 +161,7 @@ function Linha({
             : 'text-red-600 dark:text-red-400'
         }`}
       >
-        {credito ? '+' : '−'} {formatMoney(transaction.amount)}
+        {credito ? '+' : '−'} {formatKwanza(transaction.amount)}
       </td>
 
       {mostraSaldo && (
@@ -172,7 +172,7 @@ function Linha({
               : 'text-gray-700 dark:text-gray-200'
           }`}
         >
-          {running === null ? '—' : formatMoney(running)}
+          {running === null ? '—' : formatKwanza(running)}
         </td>
       )}
     </tr>

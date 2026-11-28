@@ -26,8 +26,8 @@ import { findWalletOfDriver } from '../walletLookup'
 import { mapFirebaseError } from '@/helpers/mapFirebaseError'
 
 const walletStatusOptions = [
-  { value: 'active', label: 'Ativa' },
-  { value: 'inactive', label: 'Inativa' }
+  { value: 'active', label: 'Activa' },
+  { value: 'inactive', label: 'Inactiva' }
 ]
 
 const currencyOptions = [
@@ -46,17 +46,17 @@ const currencyOptions = [
  * motorista procura-se na lista que já está em memória.
  */
 const formSchema = z.object({
-  user_id: z.string().min(1, 'Selecione um motorista'),
+  user_id: z.string().min(1, 'Seleccione um motorista'),
   // `coerce` porque o input devolve texto. Vazio passa a 0, que é o saldo
   // inicial natural de uma carteira nova.
   balance: z.coerce
     .number('O saldo deve ser numérico')
     .min(0, 'O saldo inicial não pode ser negativo'),
   status: z.enum(['active', 'inactive'], {
-    error: () => ({ message: 'Selecione um estado válido' })
+    error: () => ({ message: 'Seleccione um estado válido' })
   }),
   currency: z.enum(['AOA', 'USD'], {
-    error: () => ({ message: 'Selecione uma moeda válida' })
+    error: () => ({ message: 'Seleccione uma moeda válida' })
   })
 })
 
@@ -96,7 +96,7 @@ export function ModalCreateWallet({
     const driver = await driverUseCase.executeGetById(dataForm.user_id)
 
     if (!driver) {
-      showToast('error', 'Motorista não encontrado. Recarregue a página.')
+      showToast('error', 'Motorista não encontrado. Actualize a página.')
       return
     }
 
@@ -126,7 +126,7 @@ export function ModalCreateWallet({
       const existing = await findWalletOfDriver(fetchOneWalletByField, driver.id)
 
       if (existing) {
-        showToast('error', 'O motorista selecionado já tem uma carteira criada!')
+        showToast('error', 'O motorista seleccionado já tem uma carteira criada!')
         return
       }
 
