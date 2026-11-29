@@ -25,6 +25,8 @@ import { FareBreakdown, PayoutCard } from '@/components/ui/fare-preview'
 import { PageHeader } from '@/components/ui/page-header'
 import { Panel } from '@/components/ui/panel'
 import { Segmented } from '@/components/ui/segmented'
+import { DetailTabs } from '@/components/ui/tabs'
+import { stackGroupLabel } from '@/constants/pricingLabels'
 import { routsNameMain } from '@/constants/routsName'
 import {
   usePricingProfilesViewModel,
@@ -57,10 +59,7 @@ export function SimulatorPage() {
   const [weather, setWeather] = useState<WeatherCondition>('clear')
   const [discount, setDiscount] = useState<number>(0)
 
-  const inRegion = useMemo(
-    () => profiles.filter(p => p.region === DEFAULT_REGION),
-    [profiles]
-  )
+  const inRegion = useMemo(() => profiles.filter(p => p.region === DEFAULT_REGION), [profiles])
 
   const profile: PricingProfileInterface | null = useMemo(() => {
     if (profileId) return inRegion.find(p => p.id === profileId) ?? null
@@ -173,9 +172,7 @@ export function SimulatorPage() {
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
-              Clima
-            </span>
+            <span className="text-sm font-medium text-gray-700 dark:text-gray-200">Clima</span>
             <Segmented
               label="Clima"
               value={weather}
@@ -226,7 +223,14 @@ export function SimulatorPage() {
         </Panel>
       </div>
       <p className="text-xs text-gray-500 dark:text-gray-400">
-        Para editar os preços: <Link className="font-medium text-primary-300 hover:underline dark:text-primary-100" to={routsNameMain.pricing.profiles}>Perfis de preço</Link>.
+        Para editar os preços:{' '}
+        <Link
+          className="font-medium text-primary-300 hover:underline dark:text-primary-100"
+          to={routsNameMain.pricing.profiles}
+        >
+          Perfis de preço
+        </Link>
+        .
       </p>
     </div>
   )
@@ -257,59 +261,74 @@ function Breakdown({
         </Badge>
       </div>
 
-      {/* A conta, linha a linha, na ordem em que a lib a faz. */}
-      <FareBreakdown snapshot={snapshot} fare={fare} />
-
-      {/* As regras que entraram, e porquê. */}
-      <div>
-        <h3 className="mb-2 text-sm font-semibold text-gray-800 dark:text-gray-100">
-          Regras aplicadas
-        </h3>
-        {snapshot.applied_rules.length === 0 ? (
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Nenhuma regra de acréscimo corresponde a este cenário.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {snapshot.applied_rules.map(rule => (
-              <li
-                key={rule.rule_id}
-                className="flex flex-row justify-between gap-4 text-xs text-gray-700 dark:text-gray-200"
-              >
-                <span>
-                  {rule.name}{' '}
-                  <span className="text-gray-500 dark:text-gray-400">
-                    (grupo {rule.stack_group} · v{rule.rule_version})
-                  </span>
-                </span>
-                <span className="whitespace-nowrap font-semibold">
-                  {rule.kind === 'percent'
-                    ? `+${rule.value} %`
-                    : `+${formatKwanza(rule.value)}`}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {!!b.surcharge_amount && (
-          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-            O acréscimo está limitado a {snapshot.max_surcharge_percent} % de
-            partida + km — o tecto aplica-se à soma, não regra a regra.
-          </p>
-        )}
-      </div>
-
-      {/* A repartição. */}
-      <div>
-        <h3 className="mb-2 text-sm font-semibold text-gray-800 dark:text-gray-100">
-          Repartição
-        </h3>
-        <div className="grid grid-cols-3 gap-3">
-          <PayoutCard label="Motorista" value={fare.payouts.driver_earnings} />
-          <PayoutCard label="Empresa" value={fare.payouts.company_earnings} />
-          <PayoutCard label="Fundo" value={fare.payouts.pension_fund} />
-        </div>
-      </div>
+      {/* The three views of one result: the sum, who gets what, which rules entered. */}
+      <DetailTabs
+        defaultValue="calc"
+        tabs={[
+          {
+            value: 'calc',
+            label: 'A conta',
+            content: (
+              <>
+                <FareBreakdown snapshot={snapshot} fare={fare} />
+              </>
+            )
+          },
+          {
+            value: 'split',
+            label: 'Repartição',
+            content: (
+              <div>
+                <div className="grid grid-cols-3 gap-3">
+                  <PayoutCard label="Motorista" value={fare.payouts.driver_earnings} />
+                  <PayoutCard label="Empresa" value={fare.payouts.company_earnings} />
+                  <PayoutCard label="Fundo" value={fare.payouts.pension_fund} />
+                </div>
+              </div>
+            )
+          },
+          {
+            value: 'rules',
+            label: 'Regras aplicadas',
+            content: (
+              <div>
+                {snapshot.applied_rules.length === 0 ? (
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Nenhuma regra de acréscimo corresponde a este cenário.
+                  </p>
+                ) : (
+                  <ul className="flex flex-col gap-1">
+                    {snapshot.applied_rules.map(rule => (
+                      <li
+                        key={rule.rule_id}
+                        className="flex flex-row justify-between gap-4 text-xs text-gray-700 dark:text-gray-200"
+                      >
+                        <span>
+                          {rule.name}{' '}
+                          <span className="text-gray-500 dark:text-gray-400">
+                            (grupo {stackGroupLabel(rule.stack_group)} · v{rule.rule_version})
+                          </span>
+                        </span>
+                        <span className="whitespace-nowrap font-semibold">
+                          {rule.kind === 'percent'
+                            ? `+${rule.value} %`
+                            : `+${formatKwanza(rule.value)}`}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {!!b.surcharge_amount && (
+                  <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                    O acréscimo está limitado a {snapshot.max_surcharge_percent} % de partida + km —
+                    o tecto aplica-se à soma, não regra a regra.
+                  </p>
+                )}
+              </div>
+            )
+          }
+        ]}
+      />
     </div>
   )
 }

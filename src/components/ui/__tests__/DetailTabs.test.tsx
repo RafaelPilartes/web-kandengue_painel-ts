@@ -56,4 +56,17 @@ describe('DetailTabs', () => {
     render(<DetailTabs defaultValue="a" tabs={tabs} />)
     expect(screen.getByRole('tabpanel').tabIndex).toBe(0)
   })
+
+  it('keeps every panel mounted, hidden, when keepMounted is set', () => {
+    render(<DetailTabs defaultValue="a" keepMounted tabs={tabs} />)
+    expect(screen.getByText('conteúdo B', { selector: 'p' })).toBeTruthy()
+    expect(screen.getByRole('tabpanel').textContent).toBe('conteúdo A')
+  })
+
+  it('follows a controlled value and marks a tab that needs attention', () => {
+    const marked = tabs.map(t => (t.value === 'c' ? { ...t, alert: true } : t))
+    render(<DetailTabs defaultValue="a" value="c" tabs={marked} />)
+    expect(screen.getByRole('tabpanel').textContent).toBe('conteúdo C')
+    expect(screen.getByRole('tab', { name: /Documentos/ }).querySelector('[aria-label="com erros"]')).toBeTruthy()
+  })
 })

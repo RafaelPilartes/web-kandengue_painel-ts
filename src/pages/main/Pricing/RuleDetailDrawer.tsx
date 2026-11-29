@@ -4,6 +4,7 @@ import { AppModal } from '@/components/modal/AppModal'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { routsNameMain } from '@/constants/routsName'
+import { stackGroupLabel } from '@/constants/pricingLabels'
 import { formatKwanza } from '@/utils/number'
 import {
   RIDE_TYPE_LABELS,
@@ -45,14 +46,6 @@ export function effectShare(rule: PricingRuleInterface): string {
     : `${rule.surcharge_driver_share} % ao motorista`
 }
 
-/** The stack group in words; a group nobody named shows as written. */
-const GROUP_LABELS: Record<string, string> = {
-  weather: 'Clima',
-  peak: 'Hora de ponta'
-}
-
-export const groupLabel = (group: string) => GROUP_LABELS[group] ?? group
-
 const dateLabel = (d?: Date) =>
   d
     ? d.toLocaleDateString('pt-AO', { day: '2-digit', month: 'short', year: 'numeric' })
@@ -93,7 +86,7 @@ export function RuleDetailDrawer({
       variant="drawer"
       size="md"
       title={rule.name}
-      description={`Grupo ${groupLabel(rule.stack_group)} · prioridade ${rule.priority}`}
+      description={`Grupo ${stackGroupLabel(rule.stack_group)} · prioridade ${rule.priority}`}
       footer={
         <>
           <Button

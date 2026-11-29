@@ -138,7 +138,7 @@ export function WeatherPage() {
           <div className="h-48 animate-pulse rounded-md bg-gray-200 dark:bg-gray-700" />
         </div>
       ) : (
-        <>
+        <div className="grid w-full items-start gap-6 lg:grid-cols-2">
           {/* O que está a contar AGORA. É a pergunta do ecrã. */}
           <Panel>
             <div className="flex flex-row flex-wrap items-center justify-between gap-4">
@@ -314,7 +314,7 @@ export function WeatherPage() {
               {`Activar ${WEATHER_CONDITION_LABELS[condition].toLowerCase()} por ${duracao(minutes)}`}
             </Button>
           </Panel>
-        </>
+        </div>
       )}
     </div>
   )
