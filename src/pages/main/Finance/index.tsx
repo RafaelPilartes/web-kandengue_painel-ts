@@ -14,6 +14,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { StatCard } from '@/components/ui/stat-card'
 import { PageHeader } from '@/components/ui/page-header'
 import { Panel } from '@/components/ui/panel'
+import { DataRow, DataTable, type DataTableColumn } from '@/components/list/DataTable'
 import { Segmented } from '@/components/ui/segmented'
 import { useEntitiesByIds } from '@/hooks/useEntitiesByIds'
 import {
@@ -32,6 +33,7 @@ import {
   getWalletTopupStatusLabel
 } from '@/utils/gettersLabels'
 import { showToast } from '@/utils/toasts'
+import { RideMovementDrawer, TopupMovementDrawer } from './MovementDrawer'
 import type { RideEntity } from '@/core/entities/Ride'
 import type { WalletTopupRequestEntity } from '@/core/entities/WalletTopupRequest'
 
@@ -289,9 +291,6 @@ function Cards({
   )
 }
 
-const TH = 'px-3 py-3 whitespace-nowrap'
-const TD = 'px-3 py-3 whitespace-nowrap'
-
 function When({ value }: { value?: Date | null }) {
   const dt = formatDateTimeFromFirestore(value)
   return (
@@ -301,70 +300,64 @@ function When({ value }: { value?: Date | null }) {
   )
 }
 
-function TableShell({
-  loading,
-  empty,
-  head,
-  children
-}: {
-  loading: boolean
-  empty: boolean
-  head: string[]
-  children: React.ReactNode
-}) {
-  if (loading) {
-    return (
-      <div className="flex justify-center py-8">
-        <Spinner size={28} className="text-primary-200 animate-spin" />
-      </div>
-    )
-  }
-  if (empty) {
-    return (
-      <EmptyState
-        title="Nada neste intervalo"
-        description="Mude as datas ou retire o filtro de pessoa."
-      />
-    )
-  }
-  return (
-    <div className="relative w-full overflow-x-auto">
-      <table className="w-full text-sm text-left text-gray-500 dark:text-gray-400">
-        <thead className="text-sm font-thin bg-gray-300/40 dark:bg-gray-500/40">
-          <tr className="border-b dark:border-gray-700">
-            {head.map((h, i) => (
-              <th key={h} className={`${TH} ${i >= head.length - 4 ? 'text-right' : ''}`}>
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
-    </div>
-  )
+const TD = 'px-3 py-3 whitespace-nowrap'
+
+const RIDE_COLUMNS: DataTableColumn[] = [
+  { key: 'people', header: 'Passageiro e motorista', mobile: 'title' },
+  { key: 'when', header: 'Concluída em' },
+  { key: 'paid', header: 'Total pago', align: 'right', mobileLabel: true },
+  { key: 'driver', header: 'Ganho do motorista', align: 'right', mobileLabel: true },
+  { key: 'company', header: 'Empresa', align: 'right', mobileLabel: true }
+]
+
+const TOPUP_COLUMNS: DataTableColumn[] = [
+  { key: 'driver', header: 'Motorista', mobile: 'title' },
+  { key: 'when', header: 'Data' },
+  { key: 'method', header: 'Método' },
+  { key: 'status', header: 'Estado' },
+  { key: 'amount', header: 'Valor', align: 'right', mobileLabel: true }
+]
+
+const NOTHING = {
+  title: 'Nada neste intervalo',
+  description: 'Mude as datas ou retire o filtro de pessoa.'
 }
 
 function RidesTable({ rows, loading }: { rows: RideEntity[]; loading: boolean }) {
+  const [open, setOpen] = useState<RideEntity | null>(null)
   return (
-    <TableShell
-      loading={loading}
-      empty={rows.length === 0}
-      head={['Concluída em', 'Corrida', 'Passageiro', 'Motorista', 'Total pago', 'Empresa', 'Motorista (ganho)', 'Fundo']}
-    >
-      {rows.map(r => (
-        <tr key={r.id} className="border-b dark:border-gray-700">
-          <td className={TD}><When value={r.completed_at} /></td>
-          <td className={`${TD} font-mono text-xs`}>{r.id.slice(-8).toUpperCase()}</td>
-          <td className={TD}>{r.user?.name ?? '—'}</td>
-          <td className={TD}>{r.driver?.name ?? '—'}</td>
-          <td className={`${TD} text-right tabular-nums`}>{formatKwanza(r.fare?.total ?? 0)}</td>
-          <td className={`${TD} text-right tabular-nums`}>{formatKwanza(r.fare?.payouts?.company_earnings ?? 0)}</td>
-          <td className={`${TD} text-right tabular-nums`}>{formatKwanza(r.fare?.payouts?.driver_earnings ?? 0)}</td>
-          <td className={`${TD} text-right tabular-nums`}>{formatKwanza(r.fare?.payouts?.pension_fund ?? 0)}</td>
-        </tr>
-      ))}
-    </TableShell>
+    <>
+      <DataTable
+        columns={RIDE_COLUMNS}
+        caption="Corridas concluídas do intervalo"
+        state={{ isLoading: loading, isError: false, isEmpty: rows.length === 0 }}
+        empty={NOTHING}
+      >
+        {rows.map(r => (
+          <DataRow
+            key={r.id}
+            onOpen={() => setOpen(r)}
+            label={`Abrir a corrida de ${r.user?.name ?? 'passageiro'}`}
+          >
+            <td className="px-3 py-3">
+              <div className="flex min-w-0 flex-col">
+                <span className="text-sm font-semibold text-dark dark:text-light">
+                  {r.user?.name ?? '—'}
+                </span>
+                <span className="text-xs text-gray-500 dark:text-gray-400">
+                  Motorista: {r.driver?.name ?? '—'}
+                </span>
+              </div>
+            </td>
+            <td className={TD}><When value={r.completed_at} /></td>
+            <td className={`${TD} text-right tabular-nums`}>{formatKwanza(r.fare?.total ?? 0)}</td>
+            <td className={`${TD} text-right tabular-nums`}>{formatKwanza(r.fare?.payouts?.driver_earnings ?? 0)}</td>
+            <td className={`${TD} text-right tabular-nums`}>{formatKwanza(r.fare?.payouts?.company_earnings ?? 0)}</td>
+          </DataRow>
+        ))}
+      </DataTable>
+      {open && <RideMovementDrawer ride={open} onClose={() => setOpen(null)} />}
+    </>
   )
 }
 
@@ -376,23 +369,40 @@ function TopupsTable({
   loading: boolean
 }) {
   const { byId } = useEntitiesByIds('drivers', rows.map(r => r.user_id))
+  const [open, setOpen] = useState<WalletTopupRequestEntity | null>(null)
   return (
-    <TableShell
-      loading={loading}
-      empty={rows.length === 0}
-      head={['Data', 'Pedido', 'Motorista', 'Método', 'Estado', 'Valor']}
-    >
-      {rows.map(r => (
-        <tr key={r.id} className="border-b dark:border-gray-700">
-          <td className={TD}><When value={r.created_at} /></td>
-          <td className={`${TD} font-mono text-xs`}>{r.id.slice(-8).toUpperCase()}</td>
-          <td className={TD}>{byId.get(r.user_id)?.name ?? '—'}</td>
-          <td className={TD}>{getWalletTopupMethodTypeLabel(r.method)}</td>
-          <td className={TD}>{getWalletTopupStatusLabel(r.status)}</td>
-          <td className={`${TD} text-right tabular-nums`}>{formatKwanza(r.amount)}</td>
-        </tr>
-      ))}
-    </TableShell>
+    <>
+      <DataTable
+        columns={TOPUP_COLUMNS}
+        caption="Carregamentos do intervalo"
+        state={{ isLoading: loading, isError: false, isEmpty: rows.length === 0 }}
+        empty={NOTHING}
+      >
+        {rows.map(r => {
+          const name = byId.get(r.user_id)?.name ?? '—'
+          return (
+            <DataRow
+              key={r.id}
+              onOpen={() => setOpen(r)}
+              label={`Abrir o carregamento de ${name}`}
+            >
+              <td className={`${TD} font-semibold text-dark dark:text-light`}>{name}</td>
+              <td className={TD}><When value={r.created_at} /></td>
+              <td className={TD}>{getWalletTopupMethodTypeLabel(r.method)}</td>
+              <td className={TD}>{getWalletTopupStatusLabel(r.status)}</td>
+              <td className={`${TD} text-right tabular-nums`}>{formatKwanza(r.amount)}</td>
+            </DataRow>
+          )
+        })}
+      </DataTable>
+      {open && (
+        <TopupMovementDrawer
+          item={open}
+          driverName={byId.get(open.user_id)?.name ?? '—'}
+          onClose={() => setOpen(null)}
+        />
+      )}
+    </>
   )
 }
 
