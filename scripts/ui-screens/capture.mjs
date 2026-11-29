@@ -64,7 +64,7 @@ if (!routes.length) {
 async function runAction(page, action) {
   const timeout = 8000
   const target = () => {
-    if (action.selector) return page.locator(action.selector).nth(action.nth ?? 0)
+    if (action.selector) return page.locator(action.selector).filter({ visible: true }).nth(action.nth ?? 0)
     if (action.role) return page.getByRole(action.role, { name: action.text, exact: action.exact ?? false }).nth(action.nth ?? 0)
     if (action.label) return page.getByLabel(action.label, { exact: action.exact ?? false }).nth(action.nth ?? 0)
     if (action.placeholder) return page.getByPlaceholder(action.placeholder).nth(action.nth ?? 0)

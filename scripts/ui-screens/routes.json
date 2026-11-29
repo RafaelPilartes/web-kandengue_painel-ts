@@ -42,20 +42,6 @@
           ]
         },
         {
-          "id": "edit-modal",
-          "actions": [
-            {
-              "type": "click",
-              "selector": "tbody tr:first-child td:last-child button"
-            },
-            {
-              "type": "click",
-              "text": "Editar",
-              "exact": true
-            }
-          ]
-        },
-        {
           "id": "delete-confirm",
           "actions": [
             {
@@ -145,20 +131,6 @@
           ]
         },
         {
-          "id": "edit-modal",
-          "actions": [
-            {
-              "type": "click",
-              "selector": "tbody tr:first-child td:last-child button"
-            },
-            {
-              "type": "click",
-              "text": "Editar",
-              "exact": true
-            }
-          ]
-        },
-        {
           "id": "delete-confirm",
           "actions": [
             {
@@ -234,20 +206,22 @@
           ]
         },
         {
-          "id": "row-menu",
+          "id": "detail-drawer",
           "actions": [
             {
               "type": "click",
-              "selector": "tbody tr:first-child td:last-child button"
+              "selector": "[data-row-open]",
+              "nth": 0
             }
           ]
         },
         {
-          "id": "edit-modal",
+          "id": "edit-form",
           "actions": [
             {
               "type": "click",
-              "selector": "tbody tr:first-child td:last-child button"
+              "selector": "[data-row-open]",
+              "nth": 0
             },
             {
               "type": "click",
@@ -377,24 +351,11 @@
       "group": "g3-lists",
       "states": [
         {
-          "id": "row-menu",
+          "id": "detail-drawer",
           "actions": [
             {
               "type": "click",
-              "selector": "tbody tr:first-child td:last-child button"
-            }
-          ]
-        },
-        {
-          "id": "detail-modal",
-          "actions": [
-            {
-              "type": "click",
-              "selector": "tbody tr:first-child td:last-child button"
-            },
-            {
-              "type": "click",
-              "text": "Ver",
+              "selector": "button[aria-label^=\"Abrir o carregamento\"]",
               "nth": 0
             }
           ]
@@ -495,8 +456,8 @@
           "actions": [
             {
               "type": "click",
-              "text": "Desvio de distância",
-              "nth": 0
+              "role": "button",
+              "text": "Desvio de distância"
             }
           ]
         },
@@ -506,6 +467,16 @@
             {
               "type": "click",
               "text": "Marcadas pelo servidor",
+              "nth": 0
+            }
+          ]
+        },
+        {
+          "id": "detail-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "[data-row-open]",
               "nth": 0
             }
           ]
@@ -554,7 +525,7 @@
           "actions": [
             {
               "type": "click",
-              "role": "button",
+              "role": "tab",
               "text": "Carregamentos",
               "exact": true
             }
@@ -565,7 +536,7 @@
           "actions": [
             {
               "type": "click",
-              "role": "button",
+              "role": "tab",
               "text": "Corridas",
               "exact": true
             }
@@ -576,9 +547,9 @@
           "actions": [
             {
               "type": "click",
-              "role": "button",
+              "role": "tab",
               "text": "Veículos",
-              "exact": true
+              "exact": false
             }
           ]
         },
@@ -587,7 +558,7 @@
           "actions": [
             {
               "type": "click",
-              "role": "button",
+              "role": "tab",
               "text": "Documentos",
               "exact": true
             }
@@ -598,8 +569,19 @@
           "actions": [
             {
               "type": "click",
-              "role": "button",
+              "role": "tab",
               "text": "Missões",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "id": "edit-modal",
+          "actions": [
+            {
+              "type": "click",
+              "role": "button",
+              "text": "Editar",
               "exact": true
             }
           ]
@@ -653,6 +635,17 @@
             {
               "type": "click",
               "selector": "tbody tr:first-child"
+            }
+          ]
+        },
+        {
+          "id": "edit-modal",
+          "actions": [
+            {
+              "type": "click",
+              "role": "button",
+              "text": "Editar",
+              "exact": true
             }
           ]
         }
@@ -861,7 +854,19 @@
         }
       ],
       "listCheck": true,
-      "itemSel": "button[aria-label^=\"Abrir a viatura\"]"
+      "itemSel": "button[aria-label^=\"Abrir a viatura\"]",
+      "states": [
+        {
+          "id": "detail-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "button[aria-label^=\"Abrir a viatura\"]",
+              "nth": 0
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "documents-queue",
@@ -874,6 +879,16 @@
             {
               "type": "click",
               "selector": "button[aria-label^='Abrir '][aria-label*=' de ']"
+            }
+          ]
+        },
+        {
+          "id": "detail-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "button[aria-label^=\"Abrir \"]",
+              "nth": 0
             }
           ]
         }
@@ -919,6 +934,16 @@
                 "Criar missão",
                 "Nova Missão"
               ]
+            }
+          ]
+        },
+        {
+          "id": "detail-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "button.flex-col.rounded-md.border.w-full",
+              "nth": 0
             }
           ]
         }
@@ -989,6 +1014,16 @@
               "selector": "tbody tr:first-child td:last-child button"
             }
           ]
+        },
+        {
+          "id": "detail-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "[data-row-open]",
+              "nth": 0
+            }
+          ]
         }
       ],
       "list": true,
@@ -1036,6 +1071,16 @@
             {
               "type": "click",
               "selector": "tbody tr:first-child"
+            }
+          ]
+        },
+        {
+          "id": "detail-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "[data-row-open]",
+              "nth": 0
             }
           ]
         }
@@ -1278,12 +1323,11 @@
           ]
         },
         {
-          "id": "profiles-modal",
+          "id": "row-drawer",
           "actions": [
             {
               "type": "click",
-              "text": "Perfis",
-              "exact": true,
+              "selector": "[data-row-open]",
               "nth": 0
             }
           ]
@@ -1385,6 +1429,18 @@
             }
           ]
         }
+      ],
+      "states": [
+        {
+          "id": "detail-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "[data-row-open]",
+              "nth": 0
+            }
+          ]
+        }
       ]
     },
     {
@@ -1446,6 +1502,18 @@
             }
           ]
         }
+      ],
+      "states": [
+        {
+          "id": "detail-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "[data-row-open]",
+              "nth": 0
+            }
+          ]
+        }
       ]
     },
     {
@@ -1500,7 +1568,7 @@
           "actions": [
             {
               "type": "click",
-              "text": "Activar chuva manual"
+              "text": "Activar chuva fraca por 2 h"
             }
           ]
         }
@@ -1597,6 +1665,20 @@
               "type": "click",
               "text": "Regiões",
               "exact": true
+            }
+          ]
+        },
+        {
+          "id": "versions-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Versões das apps"
+            },
+            {
+              "type": "click",
+              "selector": "[data-row-open]",
+              "nth": 0
             }
           ]
         }
