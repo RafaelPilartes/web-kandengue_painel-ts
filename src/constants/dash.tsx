@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Map,
   CarFront,
+  FileCheck,
   Wallet,
   FileInput,
   Trophy,
@@ -107,6 +108,12 @@ const dashItem = [
         label: 'Validação de viaturas',
         icon: <CarFront size={16} />,
         to: routsNameMain.vehicles.index,
+        notification: 0
+      },
+      {
+        label: 'Documentos por validar',
+        icon: <FileCheck size={16} />,
+        to: routsNameMain.documents.index,
         notification: 0
       }
     ],
