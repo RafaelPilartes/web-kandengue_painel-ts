@@ -13,6 +13,8 @@
 //   --only    comma-separated route ids (debugging)
 //   --theme   claro | escuro | both (default both)
 //   --base    panel URL (default http://localhost:5174)
+//   --mobile  390x844 pass of every LIST route (list: true or listCheck: true), no states:
+//             <out>/<group>/<id>-mobile-<label>-<claro|escuro>.png
 //   --headed  show the browser
 //
 // Environment: uses the installed Google Chrome by default; PW_CHANNEL=chromium picks
@@ -35,6 +37,8 @@ const only = arg('only', '')?.split(',').filter(Boolean)
 const themeArg = arg('theme', 'both')
 const base = arg('base', 'http://localhost:5174')
 const headed = argv.includes('--headed')
+const mobile = argv.includes('--mobile')
+const MOBILE_VIEWPORT = { width: 390, height: 844 }
 
 const manifest = loadManifest()
 const ids = await loadIds()
@@ -47,7 +51,10 @@ const THEMES = [
 ].filter(([pt]) => themeArg === 'both' || themeArg === pt)
 
 const routes = manifest.routes.filter(
-  r => (groupArg === 'all' || r.group === groupArg) && (!only?.length || only.includes(r.id))
+  r =>
+    (groupArg === 'all' || r.group === groupArg) &&
+    (!only?.length || only.includes(r.id)) &&
+    (!mobile || ((r.list || r.listCheck) && !r.public))
 )
 if (!routes.length) {
   console.log(`No routes for group "${groupArg}" (nothing to capture).`)
@@ -57,7 +64,7 @@ if (!routes.length) {
 async function runAction(page, action) {
   const timeout = 8000
   const target = () => {
-    if (action.selector) return page.locator(action.selector).nth(action.nth ?? 0)
+    if (action.selector) return page.locator(action.selector).filter({ visible: true }).nth(action.nth ?? 0)
     if (action.role) return page.getByRole(action.role, { name: action.text, exact: action.exact ?? false }).nth(action.nth ?? 0)
     if (action.label) return page.getByLabel(action.label, { exact: action.exact ?? false }).nth(action.nth ?? 0)
     if (action.placeholder) return page.getByPlaceholder(action.placeholder).nth(action.nth ?? 0)
@@ -120,7 +127,7 @@ async function shoot(page, file, fullPage = true) {
 
 async function captureRoute(page, route, themePt) {
   const file = state =>
-    path.join(outDir, route.group, `${route.id}${state ? `--${state}` : ''}-${label}-${themePt}.png`)
+    path.join(outDir, route.group, `${route.id}${state ? `--${state}` : ''}${mobile ? '-mobile' : ''}-${label}-${themePt}.png`)
   const url = base + resolvePath(route.path)
 
   const open = async () => {
@@ -142,7 +149,7 @@ async function captureRoute(page, route, themePt) {
     return
   }
 
-  for (const state of route.states ?? []) {
+  for (const state of mobile ? [] : route.states ?? []) {
     try {
       await open()
       for (const action of state.actions) await runAction(page, action)
@@ -181,7 +188,7 @@ try {
     }
 
     if (privateRoutes.length) {
-      const context = await newThemedContext(browser, themeKey)
+      const context = await newThemedContext(browser, themeKey, mobile ? MOBILE_VIEWPORT : undefined)
       const page = await context.newPage()
       await login(page)
       for (const route of privateRoutes) {

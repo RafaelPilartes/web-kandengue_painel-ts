@@ -42,7 +42,8 @@ Login used by the capture: `demo-admin@kandengue.test` / `demo1234` (Direction
 mark, every permission).
 
 `capture.mjs` options: `--label antes|depois`, `--group <id>|all`, `--out <dir>`,
-`--only <route ids>`, `--theme claro|escuro|both`, `--base <url>`, `--headed`.
+`--only <route ids>`, `--theme claro|escuro|both`, `--base <url>`, `--headed`,
+`--mobile` (390x844 pass of every list route, no states: `<id>-mobile-<label>-<claro|escuro>.png`).
 The capture uses the installed Google Chrome (`channel: 'chrome'`), so no
 browser download is needed. Set `PW_CHANNEL=chromium` to use the Playwright
 Chromium instead (`npx playwright install chromium`).
@@ -109,7 +110,22 @@ run takes roughly 40 minutes.
 | `money` | a money value without `Kz`: cells under a Valor / Saldo / Total / Ganho / Preço / Tarifa / Montante / Empresa / Fundo / Falta / Extracto header, label + value pairs with those labels, or a bare `1 234,00` number. Columns that are counts (corridas, usos, ...) are excluded. A header saying "Kz" does NOT excuse the cells |
 | `layout` | text sticking out of an `overflow: hidden` box without ellipsis; interactive elements overlapping (only those actually on top at their centre); page frozen (`body` overflow hidden) with no dialog open |
 | `page` | 404 page, error boundary, no-access page, redirect to login |
+| `style` | an input / select / textarea / react-select control with a transparent computed background (checkboxes, radios, file inputs and the inner react-select input excluded), light and dark |
+| `list` | the list rule (repo `CLAUDE.md`): an editable control inside a list item, a Gravar/Guardar button below the list, or an item that opens nothing |
+| `loading` | a spinner or "A carregar…" text still on screen after 8 s (15 s at open) |
 | `step` | a declared step did not behave: no list growth, search without results, dialog that does not close with Esc or its button, invalid submit without any error, valid submit without success feedback |
+
+### Both themes
+
+Run the light and dark passes (they can run in parallel with separate `--out` dirs):
+
+```bash
+node scripts/ui-screens/smoke.mjs --group all --out /tmp/ui-smoke-final
+node scripts/ui-screens/smoke.mjs --group all --theme dark --out /tmp/ui-smoke-final-dark   # report: all-dark.md
+```
+
+The dark pass skips `formValid` (no writes). Every modal / drawer / form state is screenshotted to
+`<out>/forms/<light|dark>/<route>--<state>.png`.
 
 ### Allowlist
 
@@ -119,7 +135,7 @@ with its URL), Firestore listen channels aborted on navigation, and image loads 
 
 ### `smoke` steps in `routes.json`
 
-Route flags: `list: true` (click "Carregar mais" and check the rows grew or "Não há mais resultados"
+Route flags: `listCheck: true` (the list rule is checked: no editable control in the items, no Gravar/Guardar below, the first item opens a detail), `itemSel` (CSS selector of an item when it is not a `[data-row-open]` row or an "Abrir …" button), `noOpen: true` (items open nothing by design), `formShot` (screenshot the form on open), `list: true` (click "Carregar mais" and check the rows grew or "Não há mais resultados"
 shows; at least one row), `search: "<term in the seed>"` (type it, results must appear, clear it),
 `rows` (row selector, default `tbody tr`), `minRows`, `expectText`, `smoke: false` (skip).
 `smoke: [...]` is a list of steps. Names are strings (case-insensitive substring), `/regex/`, or an
@@ -130,6 +146,9 @@ array of alternatives, so a label renamed by the UI phase only needs a second en
 | `loadMore` / `search` | normally implied by `list` / `search`; `search` also takes `placeholder`, `expect` (`false` skips the "term is visible" check) |
 | `tab` | `name`, `in` (css scope, e.g. `main`), `selector`, `expect` |
 | `click` | `name` or `selector`, `in`, `expect`, `then: "escape"` |
+| `seq` | `steps`: runs the inner steps WITHOUT closing the dialog between them (open a drawer, then act inside it) |
+| `select` | `option` (visible label), `selector` (default `select`): native filters |
+| `shot` | `name`: screenshot of the current state; `click`/`tab` also take `shot` |
 | `rowMenu` | opens the actions menu of the first row and closes it |
 | `modal` | `open`, `close` (default Cancelar / Fechar), `pre: "rowMenu"`, `steps: [...]`. Opens, checks Esc closes, reopens, checks the close button closes, then runs the inner steps |
 | `formInvalid` | `submit`, optional `fill`, `expectError`: submit; an error message / invalid field / error toast must appear, and nothing may navigate away or close the dialog |
