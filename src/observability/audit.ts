@@ -77,28 +77,13 @@ async function getSessionLocation(): Promise<AuditLocation | undefined> {
     }
 
     navigator.geolocation.getCurrentPosition(
-      async position => {
+      position => {
         const location: AuditLocation = {
           latitude: position.coords.latitude,
           longitude: position.coords.longitude
         }
 
-        // Try reverse geocoding via free API
-        try {
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?lat=${position.coords.latitude}&lon=${position.coords.longitude}&format=json`,
-            { signal: AbortSignal.timeout(3000) }
-          )
-          if (res.ok) {
-            const geo = await res.json()
-            location.city =
-              geo.address?.city || geo.address?.town || geo.address?.village
-            location.country = geo.address?.country
-          }
-        } catch {
-          // geocoding is best-effort
-        }
-
+        // Coordinates only: the position never goes to a third party.
         sessionStorage.setItem('audit_location', JSON.stringify(location))
         resolve(location)
       },
