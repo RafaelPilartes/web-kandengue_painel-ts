@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Spinner } from 'phosphor-react'
 import { Car } from 'lucide-react'
 
 // Components
@@ -7,7 +6,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Panel } from '@/components/ui/panel'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { EmptyState } from '@/components/ui/empty-state'
-import { ReviewCard, ReviewGrid } from '@/components/review/ReviewCard'
+import { ReviewCard, ReviewGrid, ReviewGridSkeleton } from '@/components/review/ReviewCard'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { showToast } from '@/utils/toasts'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
@@ -132,10 +131,8 @@ export function VehiclesPage() {
       </FilterBar>
 
       {loading ? (
-        <div className="flex w-full justify-center py-16">
-          <Spinner size={28} className="animate-spin text-primary-200" />
-        </div>
-      ) : list.error ? (
+        <ReviewGridSkeleton label="A carregar as viaturas…" />
+      ) : list.error && queue.length === 0 ? (
         <Panel>
           <EmptyState
             variant="error"
@@ -211,6 +208,7 @@ export function VehiclesPage() {
         <ListFooter
           count={count}
           searching={false}
+          loadError={!!list.error && queue.length > 0}
           hasMore={!!list.hasNextPage}
           loadingMore={list.isFetchingNextPage}
           onLoadMore={() => list.fetchNextPage()}

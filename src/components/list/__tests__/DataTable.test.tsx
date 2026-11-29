@@ -177,6 +177,17 @@ describe('DataRow', () => {
     expect(onOpen).not.toHaveBeenCalled()
   })
 
+  it('does not open when text is selected in the row', () => {
+    const onOpen = vi.fn()
+    renderRow(onOpen)
+    const spy = vi.spyOn(window, 'getSelection').mockReturnValue({
+      toString: () => '+244 900 000 000'
+    } as unknown as Selection)
+    fireEvent.click(screen.getByText('Ana'))
+    spy.mockRestore()
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
   it('is a plain row without onOpen', () => {
     renderRow()
     const row = screen.getByText('Ana').closest('tr')!

@@ -30,6 +30,8 @@ export const Header = () => {
   const { logout } = useAuthViewModel()
 
   const logOut = async () => {
+    // Awaited on purpose: the API call needs the admin's token, which goes with
+    // the sign-out below, so a `void` here would lose the logout entry.
     await auditService.logLogout()
 
     /*

@@ -137,7 +137,8 @@ export function useDepartmentProfiles(departmentId: string | null | undefined) {
   })
   return {
     profiles: query.data ?? ([] as ProfileRow[]),
-    isLoading: query.isLoading
+    isLoading: query.isLoading,
+    isError: query.isError
   }
 }
 

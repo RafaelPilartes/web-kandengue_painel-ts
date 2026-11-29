@@ -26,26 +26,27 @@ export function compareVersions(a: string, b: string): number {
 
 export const isSemver = (v: string) => /^\d+\.\d+\.\d+$/.test(v)
 
-/** Validation of the whole 8-field object, as the screen always did. */
-export function versionErrors(form: AppVersionsPayload): string[] {
+/** Validation of one app and platform's two version fields. */
+export function targetVersionErrors(
+  form: AppVersionsPayload,
+  target: AppVersionTarget
+): string[] {
+  const name = APP_VERSION_TARGET_LABELS[target]
+  const min = form[`min_version_${target}` as VersionField]
+  const latest = form[`latest_version_${target}` as VersionField]
   const list: string[] = []
-  for (const target of APP_VERSION_TARGETS) {
-    const name = APP_VERSION_TARGET_LABELS[target]
-    if (!isSemver(form[`min_version_${target}` as VersionField]))
-      list.push(`${name}: a versão mínima tem de ter o formato 1.2.0`)
-    if (!isSemver(form[`latest_version_${target}` as VersionField]))
-      list.push(`${name}: a versão mais recente tem de ter o formato 1.2.0`)
-  }
-  for (const target of APP_VERSION_TARGETS) {
-    const min = form[`min_version_${target}` as VersionField]
-    const latest = form[`latest_version_${target}` as VersionField]
-    if (isSemver(min) && isSemver(latest) && compareVersions(min, latest) > 0) {
-      list.push(
-        `${APP_VERSION_TARGET_LABELS[target]}: o mínimo (${min}) está acima da versão mais recente (${latest})`
-      )
-    }
+  if (!isSemver(min)) list.push(`${name}: a versão mínima tem de ter o formato 1.2.0`)
+  if (!isSemver(latest))
+    list.push(`${name}: a versão mais recente tem de ter o formato 1.2.0`)
+  if (isSemver(min) && isSemver(latest) && compareVersions(min, latest) > 0) {
+    list.push(`${name}: o mínimo (${min}) está acima da versão mais recente (${latest})`)
   }
   return list
+}
+
+/** Validation of the whole 8-field object, as the screen always did. */
+export function versionErrors(form: AppVersionsPayload): string[] {
+  return APP_VERSION_TARGETS.flatMap(target => targetVersionErrors(form, target))
 }
 
 /** Which minimums this save RAISES, comparing the stored values to the new ones. */
@@ -85,6 +86,16 @@ export function AppVersionDrawer({
   const [saving, setSaving] = useState(false)
 
   const errors = useMemo(() => versionErrors(form), [form])
+  // The whole object is written, so a broken platform blocks the save, but
+  // this drawer can only fix its own: the others are named, not listed.
+  const ownErrors = useMemo(() => targetVersionErrors(form, target), [form, target])
+  const brokenElsewhere = useMemo(
+    () =>
+      APP_VERSION_TARGETS.filter(
+        other => other !== target && targetVersionErrors(form, other).length > 0
+      ),
+    [form, target]
+  )
   const changed = form[minKey] !== current[minKey] || form[latestKey] !== current[latestKey]
   const raises = risingMinimums(current, form).includes(target)
 
@@ -142,12 +153,22 @@ export function AppVersionDrawer({
             A versão mínima sobe nesta gravação: vai pedir confirmação.
           </p>
         )}
-        {errors.length > 0 && (
+        {brokenElsewhere.length > 0 && (
+          <p
+            role="alert"
+            className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-800/50 dark:bg-red-900/20 dark:text-red-300"
+          >
+            Corrija primeiro os valores de{' '}
+            {brokenElsewhere.map(other => APP_VERSION_TARGET_LABELS[other]).join(', ')}:
+            só se pode guardar com todas as versões válidas.
+          </p>
+        )}
+        {ownErrors.length > 0 && (
           <ul
             role="alert"
             className="list-inside list-disc space-y-1 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-800/50 dark:bg-red-900/20 dark:text-red-300"
           >
-            {errors.map(e => (
+            {ownErrors.map(e => (
               <li key={e}>{e}</li>
             ))}
           </ul>

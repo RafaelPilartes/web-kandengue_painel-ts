@@ -168,7 +168,9 @@ export function FarePreview({
   surchargeCapPercent: number
   simulatorHref: string
 }) {
-  const ok = !hasErrors && result.ok ? result : null
+  // No band covers the chosen time: there is no price to show for it.
+  const noBand = appliedBandLabel === null
+  const ok = !hasErrors && !noBand && result.ok ? result : null
   const total = ok?.fare.total ?? null
 
   return (
@@ -226,7 +228,7 @@ export function FarePreview({
         <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-200">
           Corrija os campos assinalados para ver o preço.
         </p>
-      ) : !result.ok ? (
+      ) : noBand ? null : !result.ok ? (
         <p role="alert" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-200">
           {result.error}
         </p>
@@ -258,7 +260,7 @@ export function FarePreview({
         </p>
       )}
 
-      {previousTotal !== null && (
+      {!noBand && previousTotal !== null && (
         <p className="text-sm text-gray-600 dark:text-gray-300">
           Antes desta edição:{' '}
           <strong className="text-dark dark:text-light">

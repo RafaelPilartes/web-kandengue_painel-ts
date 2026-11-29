@@ -12,6 +12,7 @@ import {
   reviewFlagExplanation,
   reviewFlagLabel
 } from '@/helpers/fareReview'
+import { RIDE_REVIEW_FLAGS } from '@rafaelpilartes/kandengue-shared/types'
 import type { RideEntity } from '@/core/entities/Ride'
 
 const distance = {
@@ -590,5 +591,18 @@ describe('rideChargeOnScreen', () => {
       provisional: true,
       unknown: true
     })
+  })
+})
+
+describe('review flag texts', () => {
+  it.each([...RIDE_REVIEW_FLAGS])('%s has a label and an explanation', flag => {
+    expect(reviewFlagLabel(flag)).not.toBe(flag)
+    expect(reviewFlagExplanation(flag)).toBeTruthy()
+  })
+
+  it.each([...RIDE_REVIEW_FLAGS])('%s explanation shows no raw field key', flag => {
+    const text = reviewFlagExplanation(flag) ?? ''
+    expect(text).not.toMatch(/\b[a-z_]+\.[a-z_]+(\.[a-z_]+)*\b/)
+    expect(text).not.toContain('fare.distance.reason')
   })
 })

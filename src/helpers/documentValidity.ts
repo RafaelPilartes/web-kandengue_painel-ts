@@ -82,3 +82,24 @@ export function validityLabel(
     expired
   }
 }
+
+/**
+ * The other side of an ID card, from the documents of the same driver. An ID
+ * card is two documents, and the review drawer shows both sides together.
+ * Returns an empty list for any other document type.
+ */
+export function idCardSiblings<
+  T extends { id: string; type: string; user?: { id?: string } | null }
+>(opened: T | undefined, pool: readonly T[]): T[] {
+  if (!opened) return []
+  const otherSide =
+    opened.type === 'id_front' ? 'id_back' : opened.type === 'id_back' ? 'id_front' : null
+  if (!otherSide) return []
+  return pool
+    .filter(
+      doc =>
+        doc.type === otherSide &&
+        (!opened.user?.id || !doc.user?.id || doc.user.id === opened.user.id)
+    )
+    .slice(0, 1)
+}

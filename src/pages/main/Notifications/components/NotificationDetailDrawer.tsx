@@ -16,7 +16,8 @@ export function NotificationDetailDrawer({
 }: {
   item: NotificationInterface
   onClose: () => void
-  onDelete: (item: NotificationInterface) => Promise<void>
+  /** Resolves `true` when deleted; a cancelled confirm or a failure keeps the drawer open. */
+  onDelete: (item: NotificationInterface) => Promise<boolean>
 }) {
   const sentAt = formatDateTimeFromFirestore(item.created_at as any)
 
@@ -34,10 +35,10 @@ export function NotificationDetailDrawer({
           </Button>
           <Button
             variant="danger"
+            className="mr-auto"
             icon={<Trash2 size={16} aria-hidden="true" />}
             onClick={async () => {
-              await onDelete(item)
-              onClose()
+              if (await onDelete(item)) onClose()
             }}
           >
             Eliminar notificação

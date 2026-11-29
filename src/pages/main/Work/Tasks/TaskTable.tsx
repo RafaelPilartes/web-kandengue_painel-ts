@@ -36,13 +36,7 @@ export function TaskTable({
       {tasks.map(t => (
         <DataRow key={t.id} onOpen={() => onOpen(t)} label={`Abrir ${t.title}`}>
           <td className="px-3 py-3">
-            <button
-              type="button"
-              onClick={() => onOpen(t)}
-              className="text-left font-medium text-dark hover:text-primary-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-200 rounded dark:text-light"
-            >
-              {t.title}
-            </button>
+            <span className="font-medium text-dark dark:text-light">{t.title}</span>
           </td>
           <td className="px-3 py-3">{WORK_TASK_STATUS_LABELS[t.status]}</td>
           <td className="px-3 py-3">

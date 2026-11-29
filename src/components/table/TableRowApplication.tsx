@@ -1,5 +1,5 @@
 import React from 'react'
-import { Eye, Trash2 } from 'lucide-react'
+import { Eye } from 'lucide-react'
 import type { ApplicationInterface } from '../../interfaces/IApplication'
 import { ActionsMenu } from '../ActionsMenu'
 import { DataRow } from '@/components/list/DataTable'
@@ -10,13 +10,11 @@ import { formatRegisteredAt } from '@/utils/registeredAt'
 interface TableRowProps {
   rowItem: ApplicationInterface
   openPageViewRow?: (id: string) => void
-  handleDeleteRow: (item: ApplicationInterface) => void
 }
 
 const TableRow: React.FC<TableRowProps> = ({
   rowItem,
   openPageViewRow,
-  handleDeleteRow
 }) => {
   const fullName = `${rowItem.first_name} ${rowItem.last_name}`.trim()
   return (
@@ -49,14 +47,9 @@ const TableRow: React.FC<TableRowProps> = ({
               icon: <Eye size={16} />,
               label: 'Ver detalhes',
               onClick: () => openPageViewRow?.(rowItem.id as string)
-            },
-            {
-              icon: <Trash2 size={16} />,
-              label: 'Eliminar',
-              onClick: () => handleDeleteRow(rowItem),
-              className:
-                'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900'
             }
+            // No "Eliminar" here: the Firestore rules deny deleting an application
+            // (the delete always fails), so the action is hidden, not offered.
           ]}
         />
       </td>

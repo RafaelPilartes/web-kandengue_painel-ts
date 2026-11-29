@@ -71,14 +71,17 @@ describe('useDocumentsList', () => {
 })
 
 describe('useDocumentsCount', () => {
-  it('counts with the server filters, and not when a driver is chosen', async () => {
+  it('counts with the server filters, adding the driver when one is chosen', async () => {
     const { result } = renderHook(() => useDocumentsCount({ status: 'pending' }), { wrapper })
     await waitFor(() => expect(result.current.data).toBe(3))
     expect(count).toHaveBeenCalledWith({ filters: { status: 'pending', type: undefined } })
 
     count.mockClear()
     renderHook(() => useDocumentsCount({ status: 'pending', driverId: 'drv1' }), { wrapper })
-    await new Promise(r => setTimeout(r, 20))
-    expect(count).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(count).toHaveBeenCalledWith({
+        filters: { 'user.id': 'drv1', status: 'pending', type: undefined }
+      })
+    )
   })
 })

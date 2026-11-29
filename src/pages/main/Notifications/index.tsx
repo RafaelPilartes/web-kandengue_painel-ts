@@ -48,7 +48,8 @@ export function NotificationsPage() {
     useState(false)
 
   // Excluir Notificação
-  async function handleDeleteNotification(item: NotificationInterface) {
+  /** Resolves `true` only when the notification was deleted, so the drawer can close. */
+  async function handleDeleteNotification(item: NotificationInterface): Promise<boolean> {
     const confirmed = await confirm({
       title: `Eliminar a notificação "${item.title}"?`,
       description:
@@ -56,17 +57,19 @@ export function NotificationsPage() {
       confirmLabel: 'Eliminar notificação',
       tone: 'danger'
     })
-    if (!confirmed) return
+    if (!confirmed) return false
 
     try {
       await deleteNotification.mutateAsync(item.id as string)
       showToast('success', 'Notificação eliminada.')
+      return true
     } catch (error) {
       const message = mapFirebaseError(error)
       showToast(
         'error',
         `Não foi possível eliminar a notificação. ${String(message)}`
       )
+      return false
     }
   }
 
@@ -190,9 +193,7 @@ export function NotificationsPage() {
         <NotificationDetailDrawer
           item={openItem}
           onClose={() => setOpenItem(null)}
-          onDelete={async item => {
-            await handleDeleteNotification(item)
-          }}
+          onDelete={handleDeleteNotification}
         />
       )}
 

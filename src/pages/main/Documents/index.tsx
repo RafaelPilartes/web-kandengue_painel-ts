@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Spinner } from 'phosphor-react'
 import { FileText } from 'lucide-react'
 
 // Components
@@ -8,7 +7,7 @@ import { Panel } from '@/components/ui/panel'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { EmptyState } from '@/components/ui/empty-state'
 import { StatusBadge } from '@/components/ui/status-badge'
-import { ReviewCard, ReviewGrid } from '@/components/review/ReviewCard'
+import { ReviewCard, ReviewGrid, ReviewGridSkeleton } from '@/components/review/ReviewCard'
 import { DocumentReviewDrawer } from '@/components/review/DocumentReviewDrawer'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
 import { EntitySearchSelect } from '@/components/selects/EntitySearchSelect'
@@ -25,6 +24,7 @@ import { useDriversByIds } from '@/hooks/useDriversByIds'
 import { useAccess } from '@/hooks/useAccess'
 import { documentStatusOptions, documentTypeOptions } from '@/data/selectOption'
 import { getDocumentTypeLabel } from '@/utils/gettersLabels'
+import { idCardSiblings } from '@/helpers/documentValidity'
 import { mapApiError } from '@/helpers/apiError'
 import { formatReviewDate } from '@/pages/main/Vehicles/VehicleReviewDrawer'
 import type { DocumentEntity } from '@/core/entities/Document'
@@ -136,10 +136,8 @@ export function DocumentsPage() {
       </FilterBar>
 
       {loading ? (
-        <div className="flex w-full justify-center py-16">
-          <Spinner size={28} className="animate-spin text-primary-200" />
-        </div>
-      ) : list.error ? (
+        <ReviewGridSkeleton label="A carregar os documentos…" />
+      ) : list.error && queue.length === 0 ? (
         <Panel>
           <EmptyState
             variant="error"
@@ -191,7 +189,7 @@ export function DocumentsPage() {
         <DocumentReviewDrawer
           key={opened.id}
           document={opened as unknown as DocumentInterface}
-          siblings={[]}
+          siblings={idCardSiblings(opened, queue)}
           ownerName={driversById.get(opened.user?.id ?? '')?.name ?? 'motorista'}
           canDecide={can('manage_drivers')}
           isPending={deciding}
@@ -204,9 +202,8 @@ export function DocumentsPage() {
       {!loading && (
         <ListFooter
           count={count}
-          // A driver's documents are one bounded read, filtered here.
-          searching={!!driverId}
-          searchResults={queue.length}
+          searching={false}
+          loadError={!!list.error && queue.length > 0}
           hasMore={!!list.hasNextPage}
           loadingMore={list.isFetchingNextPage}
           onLoadMore={() => list.fetchNextPage()}

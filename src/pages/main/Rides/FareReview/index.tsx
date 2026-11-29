@@ -354,7 +354,7 @@ export function FareReviewPage() {
             criação (o passageiro viu um preço e pagou outro) e qualquer{' '}
             <strong>marca do sistema</strong>: fecho forçado, fecho antecipado
             ou tarifa cobrada pela distância estimada. Cada uma vem explicada
-            na linha da corrida.
+            no detalhe da corrida.
           </p>
         </details>
         <div className="flex flex-row flex-wrap gap-2">

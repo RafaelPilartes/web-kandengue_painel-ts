@@ -46,7 +46,7 @@ export function AdminDetailDrawer({
   onEdit: (admin: AdminInterface) => void
 }) {
   const isDirection = access?.is_direction === true
-  const { profiles } = useDepartmentProfiles(access?.department_id)
+  const { profiles, isLoading, isError } = useDepartmentProfiles(access?.department_id)
   const profile = profiles.find(p => p.id === access?.profile_id)
 
   // The permissions the profile hands out, in the catalogue's groups.
@@ -123,6 +123,14 @@ export function AdminDetailDrawer({
             <p className="text-sm text-gray-600 dark:text-gray-300">
               A marca de Direcção dá todas as permissões, sem depender do
               departamento nem do perfil.
+            </p>
+          ) : isLoading ? (
+            <p role="status" className="text-sm text-gray-500 dark:text-gray-400">
+              A carregar as permissões…
+            </p>
+          ) : isError ? (
+            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+              Não foi possível ler as permissões deste perfil.
             </p>
           ) : groups.length === 0 ? (
             <p className="text-sm text-gray-500 dark:text-gray-400">

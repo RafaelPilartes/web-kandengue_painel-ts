@@ -95,9 +95,21 @@ export function DocumentReviewDrawer({
   }
 
   async function renew() {
+    // Validate the date first: confirming a renewal that cannot happen only
+    // leads to an error toast.
+    const expiresAt = parsedExpiry()
+    if (!expiresAt) {
+      if (expiresAt === null) {
+        showToast('error', 'Escolha a nova validade: sem data, a renovação não muda nada.')
+      }
+      return
+    }
     const ok = await confirm({
       title: `Renovar a validade de ${typeLabel} de ${ownerName}?`,
-      description: 'Indique a nova validade: sem data, a renovação não muda nada.',
+      description: `Nova validade: ${new Intl.DateTimeFormat('pt-AO', {
+        dateStyle: 'long',
+        timeZone: 'Africa/Luanda'
+      }).format(expiresAt)}.`,
       confirmLabel: 'Renovar validade'
     })
     if (ok) await approve()
@@ -146,6 +158,8 @@ export function DocumentReviewDrawer({
               ),
               reasonHint: 'É isto que o motorista lê na app.',
               presets: DOCUMENT_REJECTION_PRESETS,
+              // The API refuses a rejection reason above 500 characters.
+              reasonMaxLength: 500,
               onApprove: approve,
               onReject,
               isPending
@@ -175,7 +189,11 @@ export function DocumentReviewDrawer({
             hint={EXPIRY_HINT}
           />
           <div>
-            <Button loading={isPending} onClick={renew}>
+            <Button
+              loading={isPending}
+              onClick={renew}
+              disabled={!expiry || !endOfDayInLuanda(expiry)}
+            >
               Renovar validade
             </Button>
           </div>

@@ -35,17 +35,20 @@ export function TopupReviewDrawer({
   onClose,
   onApprove,
   onReject,
-  isPending
+  isPending = false,
+  readOnly = false
 }: {
   item: WalletTopupRequestInterface
   /** Already resolved by the page; the wallet's user is the fallback. */
-  driver?: DriverEntity
+  driver?: Pick<DriverEntity, 'name' | 'photo' | 'phone'>
   driverName: string
   onClose: () => void
   /** Resolve `true` when the write went through, so the drawer can close. */
-  onApprove: (item: WalletTopupRequestInterface) => Promise<boolean>
-  onReject: (item: WalletTopupRequestInterface, reason: string) => Promise<boolean>
-  isPending: boolean
+  onApprove?: (item: WalletTopupRequestInterface) => Promise<boolean>
+  onReject?: (item: WalletTopupRequestInterface, reason: string) => Promise<boolean>
+  isPending?: boolean
+  /** Presentation only (driver detail, financial statement): no decision is offered. */
+  readOnly?: boolean
 }) {
   const { fetchWalletById } = useWalletsActions()
   const [wallet, setWallet] = useState<WalletInterface | null>(null)
@@ -88,7 +91,9 @@ export function TopupReviewDrawer({
   const decided = item.status === 'approved' || item.status === 'rejected'
   // A Unitel Money request closes through its own callback and the API
   // refuses both actions, so no decision is offered.
-  const canReview = item.status === 'pending' && item.method !== 'unitel_money'
+  const isUnitelPending = item.status === 'pending' && item.method === 'unitel_money'
+  const canReview =
+    !readOnly && !!onApprove && !!onReject && item.status === 'pending' && !isUnitelPending
 
   const media: MediaItem[] = item.proof_url
     ? [{ url: item.proof_url, label: 'Comprovativo' }]
@@ -111,10 +116,10 @@ export function TopupReviewDrawer({
         reasonHint: 'É isto que o motorista lê na app.',
         presets: TOPUP_REJECTION_PRESETS,
         onApprove: async () => {
-          if (await onApprove(item)) onClose()
+          if (await onApprove?.(item)) onClose()
         },
         onReject: async reason => {
-          if (await onReject(item, reason)) onClose()
+          if (await onReject?.(item, reason)) onClose()
         },
         isPending
       }
@@ -147,6 +152,12 @@ export function TopupReviewDrawer({
       decision={decision}
     >
       <div className="flex flex-col gap-6">
+        {isUnitelPending && !readOnly && (
+          <p className="rounded-lg bg-gray-100 p-3 text-sm text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+            Pagamento Unitel Money: fecha sozinho quando a Unitel confirmar.
+          </p>
+        )}
+
         {media.length === 0 && (
           <p className="text-sm text-gray-500 dark:text-gray-400">
             Este pedido não tem comprovativo.
@@ -207,6 +218,12 @@ export function TopupReviewDrawer({
                 : '—'}
             </dd>
           </div>
+          {item.status === 'failed' && item.failure_message && (
+            <div className="sm:col-span-2">
+              <dt className={dt}>Motivo</dt>
+              <dd className={dd}>{item.failure_message}</dd>
+            </div>
+          )}
           {decided && item.reviewed_by && (
             <>
               <div>

@@ -8,10 +8,6 @@ import { ListFooter } from '@/components/ListFooter'
 import { ListPage } from '@/components/list/ListPage'
 import { DataTable, type DataTableColumn } from '@/components/list/DataTable'
 import { SearchField } from '@/components/ui/search-field'
-import { useConfirm } from '@/hooks/useConfirm'
-import { showToast } from '@/utils/toasts'
-import { mapFirebaseError } from '@/helpers/mapFirebaseError'
-import type { ApplicationInterface } from '@/interfaces/IApplication'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
 
 // Data
@@ -22,7 +18,6 @@ import {
 
 // ViewModel
 import {
-  useApplicationsActions,
   useApplicationsList,
   useApplicationCount,
   useApplicationSearch,
@@ -40,7 +35,6 @@ export function ApplicationPage() {
 
   const [filters, setFilters] = useState<Partial<ApplicationEntity>>()
 
-  const { deleteApplication } = useApplicationsActions()
   const list = useApplicationsList({ filters, searchTerm: search.debounced })
   const { data: count, isError: countError, refetch: refetchCount } =
     useApplicationCount(filters)
@@ -50,7 +44,6 @@ export function ApplicationPage() {
   const isLoadingApplications = search.active ? found.isLoading : list.isLoading
   const isErrorApplications = search.active ? found.isError : !!list.error && list.items.length === 0
   const retryApplications = search.active ? found.refetch : list.refetch
-  const confirm = useConfirm()
 
   const breadcrumbs = [
     { label: 'Utilizadores' },
@@ -88,30 +81,6 @@ export function ApplicationPage() {
     handleNavigation(`${routsNameMain.users.applications.viewStr}${id}`)
   }
 
-  // Exclusão com confirmação
-  async function handleDeleteRow(item: ApplicationInterface) {
-    const name = `${item.first_name} ${item.last_name}`.trim()
-    const confirmed = await confirm({
-      title: `Eliminar a candidatura de ${name}?`,
-      description:
-        'A candidatura deixa de aparecer na lista. Esta acção não se pode desfazer.',
-      confirmLabel: 'Eliminar candidatura',
-      tone: 'danger'
-    })
-    if (!confirmed) return
-
-    try {
-      await deleteApplication.mutateAsync(item.id as string)
-      showToast('success', `Candidatura de ${name} eliminada.`)
-    } catch (error) {
-      const message = mapFirebaseError(error)
-      showToast(
-        'error',
-        `Não foi possível eliminar a candidatura. ${String(message)}`
-      )
-    }
-  }
-
   // Tabela
   const rowsTable = useMemo(
     () =>
@@ -119,7 +88,6 @@ export function ApplicationPage() {
         <TableRow
           key={item.id}
           rowItem={item}
-          handleDeleteRow={handleDeleteRow}
           openPageViewRow={openPageViewRow}
         />
       )),

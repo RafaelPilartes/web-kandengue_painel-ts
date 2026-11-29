@@ -48,6 +48,7 @@ import {
 } from '@/core/interfaces/IAdminDriverRepository'
 import {
   type DocumentWithValidity,
+  idCardSiblings,
   validityLabel
 } from '@/helpers/documentValidity'
 import { RIDE_TYPE_LABELS } from '@rafaelpilartes/kandengue-shared/constants'
@@ -82,7 +83,7 @@ import { ReviewCard, ReviewGrid } from '@/components/review/ReviewCard'
 import { DocumentReviewDrawer } from '@/components/review/DocumentReviewDrawer'
 import { VehicleReviewDrawer } from '@/pages/main/Vehicles/VehicleReviewDrawer'
 import { ModalEditDriver } from './components/ModalEditDriver'
-import { DriverTopupDrawer } from './components/DriverTopupDrawer'
+import { TopupReviewDrawer } from '@/pages/main/Finances/components/TopupReviewDrawer'
 import type { WalletTopupRequestInterface } from '@/interfaces/IWalletTopupRequest'
 import { mapFirebaseError } from '@/helpers/mapFirebaseError'
 import type { UserInterface } from '@/interfaces/IUser'
@@ -747,15 +748,7 @@ export function DriverViewPage() {
   const openDocument = rowsDataDocuments?.find(doc => doc.id === openDocumentId)
   const openVehicle = rowsDataVehicles?.find(vehicle => vehicle.id === openVehicleId)
   // An ID card is two documents: the drawer shows both sides together.
-  const idOtherSide =
-    openDocument?.type === 'id_front'
-      ? 'id_back'
-      : openDocument?.type === 'id_back'
-        ? 'id_front'
-        : null
-  const idSiblings = idOtherSide
-    ? filterDocsBy(rowsDataDocuments ?? [], 'type', idOtherSide).slice(0, 1)
-    : []
+  const idSiblings = idCardSiblings(openDocument, rowsDataDocuments ?? [])
 
   const memberSince = formatDateTimeFromFirestore(
     rowDataDriver.created_at as any
@@ -1434,7 +1427,13 @@ export function DriverViewPage() {
       )}
 
       {openTopup && (
-        <DriverTopupDrawer topup={openTopup} onClose={() => setOpenTopup(null)} />
+        <TopupReviewDrawer
+          readOnly
+          item={openTopup}
+          driver={rowDataDriver}
+          driverName={rowDataDriver.name}
+          onClose={() => setOpenTopup(null)}
+        />
       )}
 
       {openVehicle && (

@@ -115,7 +115,7 @@ describe('ReviewCard', () => {
         />
       </ReviewGrid>
     )
-    const card = screen.getByRole('button', { name: 'Abrir viatura LD-12-34-AB' })
+    const card = screen.getByRole('button', { name: /^Abrir viatura LD-12-34-AB/ })
     expect(card.textContent).toContain('Toyota Corolla')
     fireEvent.click(card)
     expect(onOpen).toHaveBeenCalledTimes(1)
@@ -124,10 +124,14 @@ describe('ReviewCard', () => {
 
 function Drawer({
   onApprove = vi.fn(async () => {}),
-  onReject = vi.fn(async () => {})
+  onReject = vi.fn(async () => {}),
+  withReject = true,
+  reasonMaxLength
 }: {
   onApprove?: () => Promise<void>
   onReject?: (reason: string) => Promise<void>
+  withReject?: boolean
+  reasonMaxLength?: number
 }) {
   return (
     <ConfirmProvider>
@@ -140,13 +144,18 @@ function Drawer({
         previousRejection={{ reason: 'Foto escura' }}
         decision={{
           approveLabel: 'Validar viatura',
-          rejectLabel: 'Recusar viatura',
+          ...(withReject
+            ? {
+                rejectLabel: 'Recusar viatura',
+                rejectConfirm: { title: 'Recusar a viatura LD-12-34-AB?' },
+                onReject
+              }
+            : {}),
           approveConfirm: { title: 'Validar a viatura LD-12-34-AB?' },
-          rejectConfirm: { title: 'Recusar a viatura LD-12-34-AB?' },
           reasonHint: 'É isto que o motorista lê na app.',
           presets: ['Foto desfocada ou ilegível', 'Documento fora da validade'],
+          reasonMaxLength,
           onApprove,
-          onReject,
           isPending: false
         }}
       >
@@ -208,5 +217,21 @@ describe('ReviewDrawer decision', () => {
     fireEvent.click(submit)
     await flush()
     expect(onReject).toHaveBeenCalledWith('Foto desfocada ou ilegível')
+  })
+
+  it('shows no reject action when the decision has none', () => {
+    render(<Drawer withReject={false} />)
+    expect(screen.queryByRole('button', { name: 'Recusar viatura' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Validar viatura' })).toBeTruthy()
+  })
+
+  it('caps the rejection reason at the given maximum length', async () => {
+    render(<Drawer reasonMaxLength={10} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Recusar viatura' }))
+    await flush()
+    pastOpenGuard()
+    const dialog = screen.getByText('Recusar a viatura LD-12-34-AB?').closest('[role=dialog]') as HTMLElement
+    const textarea = within(dialog).getByLabelText('Motivo da recusa') as HTMLTextAreaElement
+    expect(textarea.maxLength).toBe(10)
   })
 })

@@ -40,6 +40,7 @@ export const MissionCard: React.FC<MissionCardProps> = ({
       <button
         type="button"
         onClick={() => onOpen?.(mission)}
+        aria-label={`Abrir a missão de ${mission.target} ${mission.target === 1 ? 'corrida' : 'corridas'}, bónus de ${formatKwanza(mission.reward)}`}
         className="flex w-full flex-col gap-3 rounded-md border border-gray-200 bg-light p-4 text-left transition-colors hover:border-primary-300 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:bg-dark dark:hover:bg-gray-800"
       >
         <div className="flex items-center justify-between gap-2">

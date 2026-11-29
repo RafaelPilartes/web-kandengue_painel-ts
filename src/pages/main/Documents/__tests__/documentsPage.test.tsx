@@ -111,8 +111,8 @@ describe('DocumentsPage', () => {
   it('renders a card per document with type, driver and status', () => {
     can.mockReturnValue(true)
     renderPage()
-    expect(screen.getByLabelText('Abrir Carta de condução de Ana Silva')).toBeTruthy()
-    expect(screen.getByLabelText('Abrir Seguro de Ana Silva')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Abrir Carta de condução de Ana Silva/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Abrir Seguro de Ana Silva/ })).toBeTruthy()
     expect(screen.getAllByText(/Ana Silva · 923000000/)).toHaveLength(2)
     expect(screen.getByText('Documento da viatura')).toBeTruthy()
     expect(screen.getByText('2 resultados')).toBeTruthy()
@@ -137,7 +137,7 @@ describe('DocumentsPage', () => {
   it('opens the shared review drawer with the decision buttons for a permitted admin', () => {
     can.mockReturnValue(true)
     renderPage()
-    fireEvent.click(screen.getByLabelText('Abrir Carta de condução de Ana Silva'))
+    fireEvent.click(screen.getByRole('button', { name: /^Abrir Carta de condução de Ana Silva/ }))
     expect(screen.getByText('Aprovar documento')).toBeTruthy()
     expect(screen.getByText('Recusar documento')).toBeTruthy()
   })
@@ -145,7 +145,7 @@ describe('DocumentsPage', () => {
   it('hides the decision buttons without the permission', () => {
     can.mockReturnValue(false)
     renderPage()
-    fireEvent.click(screen.getByLabelText('Abrir Carta de condução de Ana Silva'))
+    fireEvent.click(screen.getByRole('button', { name: /^Abrir Carta de condução de Ana Silva/ }))
     expect(screen.queryByText('Aprovar documento')).toBeNull()
     expect(screen.queryByText('Recusar documento')).toBeNull()
   })
