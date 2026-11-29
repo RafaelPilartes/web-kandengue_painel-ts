@@ -618,7 +618,8 @@ export function TypeSpecificSection(props: SectionProps) {
             value={form.sponsor_whatsapp}
             onChange={e => set('sponsor_whatsapp', e.target.value)}
             error={errors.sponsor_whatsapp}
-            placeholder="+244 923 000 000"
+            placeholder="923 456 789"
+            hint="Número angolano, com ou sem +244."
           />
           <FormField
             label="Telefone"
@@ -626,7 +627,8 @@ export function TypeSpecificSection(props: SectionProps) {
             value={form.sponsor_phone}
             onChange={e => set('sponsor_phone', e.target.value)}
             error={errors.sponsor_phone}
-            placeholder="+244 923 000 000"
+            placeholder="923 456 789"
+            hint="Número angolano, com ou sem +244."
           />
         </div>
       </Section>
@@ -697,7 +699,8 @@ export function TypeSpecificSection(props: SectionProps) {
               value={form.end_cta_phone}
               onChange={e => set('end_cta_phone', e.target.value)}
               error={errors.end_cta_phone}
-              placeholder="+244 923 000 000"
+              placeholder="923 456 789"
+              hint="Número angolano, com ou sem +244."
             />
           )}
           {form.end_cta_kind === 'whatsapp' && (

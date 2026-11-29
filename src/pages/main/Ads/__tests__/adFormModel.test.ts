@@ -6,7 +6,8 @@ import {
   adToFormState,
   buildAdPayload,
   buildDuplicatePayload,
-  cleanPhone,
+  normalizeAdPhone,
+  PHONE_ERROR,
   copyName,
   emptyAdForm,
   errorLabel,
@@ -256,7 +257,7 @@ describe('buildAdPayload', () => {
 
     const story = buildAdPayload(validForm('story', noisy), 'draft')
     expect(story.slides).toEqual([{ image: image('a'), duration_ms: 5000 }])
-    expect(story.end_cta).toEqual({ kind: 'call', phone: '+244923000000' })
+    expect(story.end_cta).toEqual({ kind: 'call', phone: '244923000000' })
     expect(story).not.toHaveProperty('promo_code')
     expect(story).not.toHaveProperty('sponsor')
   })
@@ -285,7 +286,7 @@ describe('buildAdPayload', () => {
     expect(payload).not.toHaveProperty('subtitle')
     expect(payload).not.toHaveProperty('body')
     expect(payload).not.toHaveProperty('bg_color')
-    expect(payload.sponsor).toEqual({ name: 'Banco', whatsapp: '+244923000000' })
+    expect(payload.sponsor).toEqual({ name: 'Banco', whatsapp: '244923000000' })
   })
 
   it('builds the audience: no regions means the key is left out', () => {
@@ -300,12 +301,12 @@ describe('buildAdPayload', () => {
 
   it('serialises the whatsapp message of a story action only when there is one', () => {
     const plain = buildAdPayload(validForm('story', { end_cta_kind: 'whatsapp', end_cta_phone: '923 000 000' }), 'draft')
-    expect(plain.end_cta).toEqual({ kind: 'whatsapp', phone: '923000000' })
+    expect(plain.end_cta).toEqual({ kind: 'whatsapp', phone: '244923000000' })
     const withText = buildAdPayload(
       validForm('story', { end_cta_kind: 'whatsapp', end_cta_phone: '923000000', end_cta_message: ' Olá ' }),
       'draft'
     )
-    expect(withText.end_cta).toEqual({ kind: 'whatsapp', phone: '923000000', message: 'Olá' })
+    expect(withText.end_cta).toEqual({ kind: 'whatsapp', phone: '244923000000', message: 'Olá' })
   })
 })
 
@@ -326,7 +327,7 @@ describe('edit and duplicate', () => {
     priority: 70,
     audience: { region_codes: ['luanda'], user_age: 'existing', new_user_days: 10, rides: 'with' },
     slides: [{ image: image('s1'), duration_ms: 7500 }],
-    end_cta: { kind: 'whatsapp', phone: '+244923000000', message: 'Olá' },
+    end_cta: { kind: 'whatsapp', phone: '244923000000', message: 'Olá' },
     created_by: 'adm',
     created_at: new Date('2026-11-20T08:00:00Z'),
     stats_total: { views: 10, clicks: 1, cta_clicks: 0, story_completions: 3 }
@@ -379,7 +380,24 @@ describe('error labels', () => {
     ])
   })
 
-  it('cleanPhone keeps digits and a leading plus', () => {
-    expect(cleanPhone('+244 (923) 000-000')).toBe('+244923000000')
+  it('normalizeAdPhone mirrors the API: 9XXXXXXXX or 2XXXXXXXX, with or without 244 / +, spaces and dashes', () => {
+    expect(normalizeAdPhone('923 456 789')).toBe('244923456789')
+    expect(normalizeAdPhone('+244 923-456-789')).toBe('244923456789')
+    expect(normalizeAdPhone('(244) 923456789')).toBe('244923456789')
+    expect(normalizeAdPhone('244222123456')).toBe('244222123456')
+    expect(normalizeAdPhone('222123456')).toBe('244222123456')
+  })
+
+  it('normalizeAdPhone rejects what the API rejects', () => {
+    for (const bad of ['', 'abc', '123', '123456789', '+351 912 345 678', '9234567890', '92345678', '24492345678', '+1234567890123']) {
+      expect(normalizeAdPhone(bad), bad).toBeNull()
+    }
+  })
+
+  it('phones the API would refuse are refused in the form, with the one sentence', () => {
+    const e = validateAdForm(validForm('partner', { sponsor_whatsapp: '+351 912 345 678', sponsor_phone: '123456789' }))
+    expect(e.sponsor_whatsapp).toBe(PHONE_ERROR)
+    expect(e.sponsor_phone).toBe(PHONE_ERROR)
+    expect(PHONE_ERROR).toBe('Indique um número angolano (ex.: 923 456 789).')
   })
 })

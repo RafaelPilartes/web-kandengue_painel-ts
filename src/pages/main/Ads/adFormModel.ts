@@ -177,14 +177,25 @@ export function usesPromoCode(form: Pick<AdFormState, 'type' | 'end_cta_kind'>):
 export type AdFormErrors = Partial<Record<string, string>>
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/
-const PHONE_RE = /^\+?\d{9,15}$/
-
-/** A phone as typed ("+244 923 000 000") reduced to digits and an optional plus. */
-export function cleanPhone(raw: string): string {
-  return raw.replace(/[\s().-]/g, '')
+/**
+ * An Angolan number for an ad (WhatsApp or call button), reduced to the digits
+ * the API stores: `244` + 9 digits, the 9 starting with `9` (mobile) or `2`
+ * (landline). Mirrors the API's `normalizeAdPhone`; returns `null` when the
+ * input cannot be a valid number.
+ */
+export function normalizeAdPhone(raw: string): string | null {
+  const digits = raw.replace(/[\s\-().]/g, '').replace(/^\+/, '')
+  if (!/^\d+$/.test(digits)) return null
+  const full = digits.length === 9 ? `244${digits}` : digits
+  return /^244[29]\d{8}$/.test(full) ? full : null
 }
 
-const isPhone = (raw: string) => PHONE_RE.test(cleanPhone(raw))
+export const PHONE_ERROR = 'Indique um número angolano (ex.: 923 456 789).'
+
+const isPhone = (raw: string) => normalizeAdPhone(raw) !== null
+
+/** The number as the API wants it; only called after validation, so the fallback is never sent. */
+const phoneDigits = (raw: string) => normalizeAdPhone(raw) ?? raw.trim()
 
 function tooLong(value: string, max: number, label: string): string | undefined {
   return value.trim().length > max
@@ -244,9 +255,9 @@ export function validateAdForm(
     if (website && !isAllowedAdUrl(website))
       e.sponsor_website = 'O site tem de começar por https://.'
     if (whatsapp && !isPhone(whatsapp))
-      e.sponsor_whatsapp = 'Indique o número com indicativo, por exemplo +244923000000.'
+      e.sponsor_whatsapp = PHONE_ERROR
     if (phone && !isPhone(phone))
-      e.sponsor_phone = 'Indique o número com indicativo, por exemplo +244923000000.'
+      e.sponsor_phone = PHONE_ERROR
   }
 
   if (form.type === 'story') {
@@ -277,7 +288,7 @@ export function validateAdForm(
       case 'whatsapp':
       case 'call':
         if (!isPhone(form.end_cta_phone))
-          e.end_cta_phone = 'Indique o número com indicativo, por exemplo +244923000000.'
+          e.end_cta_phone = PHONE_ERROR
         if (form.end_cta_kind === 'whatsapp')
           set('end_cta_message', tooLong(form.end_cta_message, AD_TEXT_LIMITS.whatsapp_message, 'Mensagem'))
         break
@@ -331,13 +342,13 @@ function buildEndCta(form: AdFormState): AdCta | undefined {
     case 'whatsapp':
       return {
         kind: 'whatsapp',
-        phone: cleanPhone(form.end_cta_phone),
+        phone: phoneDigits(form.end_cta_phone),
         ...(optional(form.end_cta_message)
           ? { message: form.end_cta_message.trim() }
           : {})
       }
     case 'call':
-      return { kind: 'call', phone: cleanPhone(form.end_cta_phone) }
+      return { kind: 'call', phone: phoneDigits(form.end_cta_phone) }
     default:
       return undefined
   }
@@ -380,8 +391,8 @@ export function buildAdPayload(form: AdFormState, status: AdStatus): AdWritePayl
       name: form.sponsor_name.trim(),
       ...(form.sponsor_logo ? { logo: form.sponsor_logo } : {}),
       ...(optional(form.sponsor_website) ? { website: form.sponsor_website.trim() } : {}),
-      ...(optional(form.sponsor_whatsapp) ? { whatsapp: cleanPhone(form.sponsor_whatsapp) } : {}),
-      ...(optional(form.sponsor_phone) ? { phone: cleanPhone(form.sponsor_phone) } : {})
+      ...(optional(form.sponsor_whatsapp) ? { whatsapp: phoneDigits(form.sponsor_whatsapp) } : {}),
+      ...(optional(form.sponsor_phone) ? { phone: phoneDigits(form.sponsor_phone) } : {})
     }
   }
   if (form.type === 'story') {
