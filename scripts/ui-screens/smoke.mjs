@@ -10,7 +10,7 @@
 //   --group   a group id from routes.json, or `all`
 //   --only    comma-separated route ids (debugging)
 //   --out     report directory (default /tmp/ui-smoke); writes <group>.md, <group>.json and screenshots
-//   --theme   light | dark (default light)
+//   --theme   light | dark (default light). Dark skips the steps that WRITE (formValid) and writes <group>-dark.md
 //   --base    panel URL (default http://localhost:5174)
 //   --headed  show the browser
 //
@@ -23,6 +23,10 @@
 //   layout    clipped text, or interactive elements overlapping each other
 //   page      404 page, error boundary, no-access page, redirected to login
 //   step      a declared step did not behave (no growth, no modal, no error shown...)
+//   loading   a spinner / "A carregar…" text that is still there after 8 s
+//   style     a form control (input / select / textarea / react-select) with a transparent background
+//   list      a list that breaks the list rule: editable control inside an item, a Gravar/Guardar button
+//             below the list, or an item that does not open a detail
 //
 // Exit code is non-zero when any route has a failure. Valid-submit steps WRITE to
 // the emulator: restart the stack (stack.sh stop && start) to get clean data.
@@ -263,6 +267,27 @@ function inPageChecks({ badTextSource, moneyHeader, moneyExclude, moneyLabel }) 
     }
   }
 
+  // 6. form controls must have a solid background (light AND dark): a transparent control shows the page through it
+  const CONTROLS = [
+    'input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=range]):not([type=color]):not([type=submit]):not([type=button]):not([type=image]):not([type=reset])',
+    'select',
+    'textarea',
+    '[class*="react-select__control"]'
+  ].join(',')
+  out.transparent = []
+  for (const el of document.querySelectorAll(CONTROLS)) {
+    if (!visible(el)) continue
+    const isControl = /react-select__control/.test(el.className?.toString?.() ?? '')
+    // the inner input of a react-select is transparent by design: its control is what is checked
+    if (!isControl && el.closest('[class*="react-select__"]')) continue
+    const cs = getComputedStyle(el)
+    if (el.clientWidth <= 2 || el.clientHeight <= 2 || (cs.clip && cs.clip !== 'auto') || /inset\(/.test(cs.clipPath)) continue // sr-only
+    const bg = cs.backgroundColor
+    if (bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') continue
+    const label = el.getAttribute('aria-label') || el.placeholder || el.name || el.id || ''
+    out.transparent.push(`<${el.tagName.toLowerCase()}${el.type ? ` type=${el.type}` : ''}> ${isControl ? '(react-select) ' : ''}"${clean(label).slice(0, 40)}" ${String(el.className).replace(/\s+/g, ' ').slice(0, 70)}`)
+  }
+
   // the page must not stay frozen when no dialog is open (react-modal scroll lock leak)
   const dialogs = document.querySelectorAll('[role=dialog]').length
   out.frozen = dialogs === 0 && getComputedStyle(document.body).overflow === 'hidden'
@@ -291,6 +316,7 @@ async function domChecks(page) {
   }
   for (const t of r.text) if (!ALLOW.text.some(a => a.match.test(t))) add('text', t)
   for (const t of r.money) add('money', t)
+  for (const t of r.transparent) add('style', `transparent background (${themeKey}): ${t}`)
   for (const t of r.clipped) add('layout', `clipped: ${t}`)
   for (const t of r.overlap) add('layout', `overlap: ${t}`)
   if (r.rootHidden) {
@@ -364,8 +390,9 @@ const rowCount = async (page, sel) => {
 }
 const END_TEXT = /Não há mais resultados/
 
+/** Settles with a 8 s budget: a loading state that never resolves is a `loading` failure, not a hang. */
 async function pageSettle(page, ms = 300) {
-  await settle(page, { extraMs: ms })
+  await settle(page, { extraMs: ms, maxMs: 8000, report: what => add('loading', `still loading after 8 s: ${what}`) })
 }
 
 /** Evidence that the page is showing a validation error. */
@@ -426,7 +453,95 @@ async function closeAnyDialog(page) {
   }
 }
 
+/** What counts as one item of a list: a table row that opens its detail, or a card button "Abrir ...". */
+const ITEM_SEL = '[data-row-open], button[aria-label^="Abrir"], [role=button][aria-label^="Abrir"], a[aria-label^="Abrir"]'
+const EDITABLE_SEL =
+  'input:not([type=hidden]), select, textarea, [contenteditable=""], [contenteditable="true"], [class*="react-select__control"], [class*="react-select__input"]'
+
+let formShots = 0
+/** Screenshot of a form / modal / drawer state, kept per theme: <out>/forms/<theme>/<route>--<name>.png */
+async function formShot(page, name) {
+  const slug = String(name).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)
+  const file = path.join(outDir, 'forms', themeKey === 'dark' ? 'dark' : 'light', `${current.route.id}--${slug}.png`)
+  mkdirSync(path.dirname(file), { recursive: true })
+  await page.screenshot({ path: file, fullPage: false })
+  formShots++
+  current.formShots.push(path.relative(outDir, file))
+}
+
 const steps = {
+  /** Rafael's list rule: no editable control in an item, no Gravar/Guardar below the list, an item opens a detail. */
+  async listRules(page, s, route) {
+    const found = await page.evaluate(
+      ([itemSel, editSel]) => {
+        const vis = el => {
+          const r = el.getBoundingClientRect()
+          return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'
+        }
+        const clean = t => (t || '').replace(/\s+/g, ' ').trim()
+        const items = [...document.querySelectorAll(itemSel)].filter(vis)
+        const scopes = new Set(items)
+        if (!items.length) for (const tr of document.querySelectorAll('main tbody tr')) if (vis(tr)) scopes.add(tr)
+        const editable = []
+        for (const scope of scopes)
+          for (const e of scope.querySelectorAll(editSel))
+            if (vis(e) || /react-select__control/.test(e.className)) editable.push(`${e.tagName.toLowerCase()}${e.type ? `[${e.type}]` : ''} "${clean(e.getAttribute('aria-label') || e.placeholder || e.name || '').slice(0, 30)}" in "${clean(scope.getAttribute('aria-label') || scope.innerText).slice(0, 40)}"`)
+        const bottom = items.length ? Math.max(...items.map(i => i.getBoundingClientRect().bottom + scrollY)) : null
+        const first = items.length ? items[0].getBoundingClientRect().bottom + scrollY : null
+        const save = []
+        if (first !== null)
+          for (const b of document.querySelectorAll('button')) {
+            if (!vis(b) || b.closest('[role=dialog]')) continue
+            if (!/^(gravar|guardar)\b/i.test(clean(b.innerText))) continue
+            if (b.getBoundingClientRect().top + scrollY > first) save.push(clean(b.innerText))
+          }
+        return { count: items.length, editable, save, bottom }
+      },
+      [route.itemSel ?? ITEM_SEL, EDITABLE_SEL]
+    )
+    for (const e of found.editable.slice(0, 5)) add('list', `editable control inside a list item: ${e}`)
+    if (found.editable.length > 5) add('list', `... and ${found.editable.length - 5} more editable controls inside list items`)
+    for (const b of [...new Set(found.save)]) add('list', `"${b}" button below the list (nothing is edited in a list)`)
+    if (!found.count) {
+      if (!route.noOpen) add('list', `no openable item found (${route.itemSel ?? ITEM_SEL}); declare "noOpen": true on the route if it is not a list of openables`)
+      return
+    }
+    if (route.noOpen) return
+    // clicking the first item must open a detail: a route change or a dialog
+    const urlBefore = page.url()
+    const item = page.locator(route.itemSel ?? ITEM_SEL).filter({ visible: true }).first()
+    await item.scrollIntoViewIfNeeded({ timeout: 5000 })
+    await item.click({ timeout: 5000 })
+    const deadline = Date.now() + 6000
+    let opened = null
+    while (Date.now() < deadline && !opened) {
+      await page.waitForTimeout(250)
+      if (await dialogOpen(page)) opened = 'dialog'
+      else if (page.url() !== urlBefore) opened = 'url'
+    }
+    if (!opened) throw new Error('clicking the first item opened nothing (no route change, no dialog)')
+    await pageSettle(page, 300)
+    await domChecks(page) // the detail is a screen too
+    if (opened === 'dialog') {
+      await formShot(page, 'detail-drawer')
+      await closeAnyDialog(page)
+      if (await dialogOpen(page)) throw new Error('the item detail did not close with Esc')
+    } else {
+      await page.goBack({ waitUntil: 'load' }).catch(() => {})
+      await settle(page, { waitText: route.waitText, extraMs: 300 })
+    }
+  },
+
+  /** Runs the inner steps in order WITHOUT closing the dialog between them (open a drawer, then act inside it). */
+  async seq(page, s, route, run) {
+    for (const inner of s.steps) await run(inner)
+  },
+
+  /** A named screenshot of the current state (a form, a drawer). */
+  async shot(page, s) {
+    await formShot(page, s.name)
+  },
+
   async loadMore(page, s, route) {
     const sel = s.rows ?? route.rows ?? 'tbody tr'
     const before = await rowCount(page, sel)
@@ -478,14 +593,16 @@ const steps = {
     await t.click({ timeout: 5000 })
     await pageSettle(page, 400)
     if (s.expect) await page.getByText(nameRe(s.expect)).first().waitFor({ timeout: 8000 })
+    if (s.shot) await formShot(page, s.shot)
   },
 
   async click(page, s) {
     const scope = s.in ? page.locator(s.in) : await scopeOf(page)
-    const t = s.selector ? page.locator(s.selector).nth(s.nth ?? 0) : await find(scope, s.name, ['button', 'link', 'tab', 'text'])
+    const t = s.selector ? page.locator(s.selector).filter({ visible: true }).nth(s.nth ?? 0) : await find(scope, s.name, ['button', 'link', 'tab', 'text'])
     await t.click({ timeout: 5000 })
     await pageSettle(page, 400)
     if (s.expect) await page.getByText(nameRe(s.expect)).first().waitFor({ timeout: 8000 })
+    if (s.shot) await formShot(page, s.shot)
     if (s.then === 'escape') {
       await page.keyboard.press('Escape')
       await page.waitForTimeout(300)
@@ -500,6 +617,13 @@ const steps = {
     await page.keyboard.press('Escape')
     await page.mouse.click(2, 450) // a menu that ignores Esc closes on an outside click
     await page.waitForTimeout(200)
+  },
+
+  /** Picks an option of a native <select> by its visible label (filters that are not buttons). */
+  async select(page, s) {
+    await page.locator(s.selector ?? 'select').filter({ visible: true }).nth(s.nth ?? 0).selectOption({ label: s.option }, { timeout: 5000 })
+    await pageSettle(page, 400)
+    if (s.expect) await page.getByText(nameRe(s.expect)).first().waitFor({ timeout: 8000 })
   },
 
   async wait(page, s) {
@@ -524,6 +648,7 @@ const steps = {
     }
     await opener()
     await domChecks(page)
+    await formShot(page, `modal-${alts(s.open)[0]}`)
     // Esc
     await page.keyboard.press('Escape')
     await page.waitForTimeout(400)
@@ -570,6 +695,7 @@ const steps = {
 
   /** Submits a valid form (writes to the emulator) and checks the success feedback. */
   async formValid(page, s) {
+    if (themeKey === 'dark') return // dark pass: no writes (the light pass already wrote)
     const scope = await scopeOf(page)
     const wasOpen = await dialogOpen(page)
     const url = page.url()
@@ -580,6 +706,7 @@ const steps = {
     if (s.confirm) {
       // A ConfirmModal asks first; confirm it with the button it names.
       await page.locator('[role=dialog]').first().waitFor({ timeout: 6000 })
+      await page.waitForTimeout(600) // the confirm dialog ignores a click while it is still animating in
       const ok = await find(dialogLoc(page), s.confirm, ['button'])
       await ok.click({ timeout: 5000 })
     }
@@ -621,7 +748,8 @@ async function runStepGuarded(page, step, route) {
   if (process.env.SMOKE_VERBOSE) console.log('   step:', label)
   const before = current.failures.length
   try {
-    await withTimeout(runStep(page, step, route), STEP_TIMEOUT, `step timed out after ${STEP_TIMEOUT / 1000}s`)
+    const limit = step.action === 'seq' || step.action === 'modal' ? STEP_TIMEOUT * 3 : STEP_TIMEOUT
+    await withTimeout(runStep(page, step, route), limit, `step timed out after ${limit / 1000}s`)
     current.stepsRun.push({ label, ok: true })
   } catch (err) {
     acceptNativeDialogs = false
@@ -647,12 +775,12 @@ async function shoot(page) {
 
 // ── Run ─────────────────────────────────────────────────────────────────────
 async function smokeRoute(page, route) {
-  current = { route, id: route.id, group: route.group, path: route.path, failures: [], stepsRun: [], step: 'open', _seen: new Set() }
+  current = { route, id: route.id, group: route.group, path: route.path, failures: [], stepsRun: [], formShots: [], step: 'open', _seen: new Set() }
   const rec = current
   const rows = route.rows ?? 'tbody tr'
   try {
     await page.goto(base + resolvePath(ids, route.path), { waitUntil: 'load' })
-    await settle(page, { waitText: route.waitText, extraMs: 400 })
+    await settle(page, { waitText: route.waitText, extraMs: 400, maxMs: 15000, report: what => add('loading', `still loading after 15 s: ${what}`) })
     await domChecks(page)
     const minRows = route.minRows ?? (route.list ? 1 : 0)
     if (minRows && (await rowCount(page, rows)) < minRows)
@@ -663,7 +791,12 @@ async function smokeRoute(page, route) {
   }
   if (rec.failures.length) await shoot(page)
 
+  if (route.formShot) {
+    current.step = 'form screenshot'
+    await formShot(page, route.formShot === true ? 'form' : route.formShot).catch(() => {})
+  }
   const plan = []
+  if (route.list || route.listCheck) plan.push({ action: 'listRules' })
   if (route.list) plan.push({ action: 'loadMore' })
   if (route.search) plan.push({ action: 'search' })
   plan.push(...(route.smoke ?? []))
@@ -683,7 +816,7 @@ async function smokeRoute(page, route) {
       await settle(page, { waitText: route.waitText, extraMs: 300 })
     }
   }
-  report.push({ id: rec.id, group: rec.group, path: rec.path, steps: rec.stepsRun, failures: rec.failures })
+  report.push({ id: rec.id, group: rec.group, path: rec.path, steps: rec.stepsRun, formShots: rec.formShots, failures: rec.failures })
   current = null
 }
 
@@ -716,9 +849,9 @@ try {
 // ── Report ──────────────────────────────────────────────────────────────────
 function writeReport() {
 mkdirSync(outDir, { recursive: true })
-const name = groupArg
+const name = themeKey === 'dark' ? `${groupArg}-dark` : groupArg
 const total = report.reduce((n, r) => n + r.failures.length, 0)
-const lines = [`# UI smoke — ${groupArg}`, '', `${report.length} route(s), ${total} failure(s). Base ${base}, theme ${themeKey}.`, '']
+const lines = [`# UI smoke — ${groupArg}`, '', `${report.length} route(s), ${report.reduce((n, r) => n + r.steps.length, 0)} step(s), ${total} failure(s), ${formShots} form screenshot(s). Base ${base}, theme ${themeKey}.`, '']
 const byKind = {}
 for (const r of report) for (const f of r.failures) byKind[f.kind] = (byKind[f.kind] ?? 0) + 1
 lines.push('Failures by kind: ' + (Object.entries(byKind).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'), '')
@@ -735,5 +868,5 @@ writeFileSync(path.join(outDir, `${name}.json`), JSON.stringify({ base, theme: t
 return total
 }
 const totalFailures = writeReport()
-console.log(`\n${report.length} routes, ${totalFailures} failure(s). Report: ${path.join(outDir, `${groupArg}.md`)}`)
+console.log(`\n${report.length} routes, ${totalFailures} failure(s). Report: ${path.join(outDir, `${themeKey === 'dark' ? `${groupArg}-dark` : groupArg}.md`)}`)
 if (totalFailures) process.exit(1)

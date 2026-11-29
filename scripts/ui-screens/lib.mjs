@@ -52,12 +52,13 @@ export const resolvePath = (ids, p) =>
 
 // ── Page helpers ───────────────────────────────────────────────────────────
 export const LOADING_TEXT = ['A confirmar os seus acessos', 'Carregando', 'A carregar']
-export const SPINNER = '.animate-spin, [role="progressbar"], [aria-busy="true"], .skeleton, .animate-pulse'
+export const SPINNER = '.animate-spin, [role="progressbar"]:not([aria-valuenow]), [aria-busy="true"], .skeleton, .animate-pulse'
 
 /** Waits until nothing looks like it is loading. Never throws: a screenshot of a slow page beats none. */
-export async function settle(page, { waitText, extraMs = 600 } = {}) {
+export async function settle(page, { waitText, extraMs = 600, maxMs = 25000, report } = {}) {
   await page.waitForLoadState('load').catch(() => {})
-  const deadline = Date.now() + 25000
+  const deadline = Date.now() + maxMs
+  let settled = false
   if (waitText) await page.getByText(waitText, { exact: false }).first().waitFor({ timeout: 20000 }).catch(() => {})
   let calmSince = 0
   while (Date.now() < deadline) {
@@ -77,7 +78,10 @@ export async function settle(page, { waitText, extraMs = 600 } = {}) {
       .catch(() => true)
     if (!busy) {
       calmSince ||= Date.now()
-      if (Date.now() - calmSince > 500) break
+      if (Date.now() - calmSince > 500) {
+        settled = true
+        break
+      }
     } else {
       calmSince = 0
     }
@@ -88,12 +92,26 @@ export async function settle(page, { waitText, extraMs = 600 } = {}) {
   // Chart.js animates for about a second after the data arrives.
   const hasCanvas = await page.evaluate(() => !!document.querySelector('canvas')).catch(() => false)
   await page.waitForTimeout(hasCanvas ? Math.max(extraMs, 1800) : extraMs)
+  if (!settled && report) {
+    // what is still loading: the visible loading text or the first spinner class
+    const what = await page
+      .evaluate(([sel, texts]) => {
+        const body = document.body.innerText || ''
+        const t = texts.find(x => body.includes(x))
+        if (t) return `text "${(body.split('\n').find(l => l.includes(t)) || t).trim().slice(0, 60)}"`
+        const e = [...document.querySelectorAll(sel)].find(x => x.getBoundingClientRect().width > 0)
+        return e ? `<${e.tagName.toLowerCase()} class="${String(e.className).slice(0, 50)}">` : 'unknown'
+      }, [SPINNER, LOADING_TEXT])
+      .catch(() => 'unknown')
+    report(what)
+  }
+  return settled
 }
 
 /** Looks at what is on screen and says what is wrong, or null. */
 export async function problemOf(page, route) {
   const text = await page.evaluate(() => document.body.innerText || '')
-  if (!route.expect404 && /Algo está faltando\./.test(text)) return 'the 404 page is showing'
+  if (!route.expect404 && /Algo está faltando\.|Esta página não existe/.test(text)) return 'the 404 page is showing'
   if (/Something went wrong|Ocorreu um erro inesperado|Erro inesperado/i.test(text)) return 'an error boundary is showing'
   if (!route.expectNoAccess && /Sem acesso a esta página/.test(text)) return 'the "no access" page is showing'
   if (!route.public && page.url().includes('/login')) return 'redirected to the login screen'
@@ -101,9 +119,9 @@ export async function problemOf(page, route) {
   return null
 }
 
-export async function newThemedContext(browser, themeKey) {
+export async function newThemedContext(browser, themeKey, viewport = { width: 1440, height: 900 }) {
   const context = await browser.newContext({
-    viewport: { width: 1440, height: 900 },
+    viewport,
     locale: 'pt-PT',
     timezoneId: 'Africa/Luanda',
     reducedMotion: 'reduce'

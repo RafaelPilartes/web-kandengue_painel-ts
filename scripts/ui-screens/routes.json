@@ -84,8 +84,7 @@
         {
           "action": "modal",
           "open": [
-            "Criar motorista",
-            "Cadastrar motorista"
+            "Criar motorista"
           ],
           "close": [
             "Cancelar",
@@ -106,15 +105,6 @@
         {
           "action": "modal",
           "pre": "rowMenu",
-          "open": "Editar",
-          "close": [
-            "Cancelar",
-            "Fechar"
-          ]
-        },
-        {
-          "action": "modal",
-          "pre": "rowMenu",
           "open": [
             "Eliminar",
             "Excluir",
@@ -125,7 +115,8 @@
             "Fechar"
           ]
         }
-      ]
+      ],
+      "listCheck": true
     },
     {
       "id": "passengers-list",
@@ -191,10 +182,7 @@
         {
           "action": "modal",
           "open": [
-            "Criar passageiro",
-            "Criar utilizador",
-            "Cadastrar usuário",
-            "Cadastrar"
+            "Criar passageiro"
           ],
           "close": [
             "Cancelar",
@@ -215,15 +203,6 @@
         {
           "action": "modal",
           "pre": "rowMenu",
-          "open": "Editar",
-          "close": [
-            "Cancelar",
-            "Fechar"
-          ]
-        },
-        {
-          "action": "modal",
-          "pre": "rowMenu",
           "open": [
             "Eliminar",
             "Excluir",
@@ -234,7 +213,8 @@
             "Fechar"
           ]
         }
-      ]
+      ],
+      "listCheck": true
     },
     {
       "id": "admins-list",
@@ -283,8 +263,7 @@
         {
           "action": "modal",
           "open": [
-            "Criar administrador",
-            "Cadastrar administrador"
+            "Criar administrador"
           ],
           "close": [
             "Cancelar",
@@ -303,15 +282,21 @@
           ]
         },
         {
-          "action": "modal",
-          "pre": "rowMenu",
-          "open": "Editar",
-          "close": [
-            "Cancelar",
-            "Fechar"
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "[data-row-open]"
+            },
+            {
+              "action": "click",
+              "name": "Editar",
+              "shot": "edit-form"
+            }
           ]
         }
-      ]
+      ],
+      "listCheck": true
     },
     {
       "id": "applications-list",
@@ -330,18 +315,16 @@
       ],
       "list": true,
       "search": "Abel",
-      "smoke": [
-        {
-          "action": "rowMenu"
-        }
-      ]
+      "smoke": [],
+      "listCheck": true
     },
     {
       "id": "finance-users",
       "path": "/finance",
       "group": "g3-lists",
       "list": true,
-      "search": "Ana"
+      "search": "Ana",
+      "listCheck": true
     },
     {
       "id": "wallets-list",
@@ -385,7 +368,8 @@
           "action": "rowMenu"
         }
       ],
-      "searchExpect": false
+      "searchExpect": false,
+      "listCheck": true
     },
     {
       "id": "topup-requests-list",
@@ -419,24 +403,41 @@
       "list": true,
       "smoke": [
         {
-          "action": "modal",
-          "pre": "rowMenu",
-          "open": [
-            "Ver detalhes",
-            "Ver"
-          ],
-          "close": [
-            "Fechar",
-            "Cancelar"
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "button[aria-label^=\"Abrir o carregamento\"]"
+            },
+            {
+              "action": "shot",
+              "name": "detail-drawer"
+            },
+            {
+              "action": "click",
+              "name": "Rejeitar carregamento",
+              "shot": "reject-reason"
+            },
+            {
+              "action": "formInvalid",
+              "submit": "Rejeitar carregamento",
+              "fill": {
+                "css=textarea": "abc"
+              }
+            }
           ]
         }
-      ]
+      ],
+      "listCheck": true,
+      "itemSel": "button[aria-label^=\"Abrir o carregamento\"]",
+      "rows": "button[aria-label^=\"Abrir o carregamento\"]"
     },
     {
       "id": "balances-list",
       "path": "/finance/balances",
       "group": "g3-lists",
-      "minRows": 1
+      "minRows": 1,
+      "listCheck": true
     },
     {
       "id": "rides-list",
@@ -460,7 +461,8 @@
           "action": "rowMenu"
         }
       ],
-      "searchExpect": false
+      "searchExpect": false,
+      "listCheck": true
     },
     {
       "id": "rides-realtime",
@@ -480,7 +482,8 @@
       ],
       "list": true,
       "rows": "text:resultados",
-      "minRows": 1
+      "minRows": 1,
+      "listCheck": true
     },
     {
       "id": "rides-fare-review",
@@ -511,29 +514,35 @@
       "smoke": [
         {
           "action": "click",
-          "name": [
-            "Desvio de distância"
-          ]
+          "name": "Desvio de distância"
         },
         {
           "action": "click",
-          "name": [
-            "Reservas falhadas"
-          ]
+          "name": "Reservas falhadas"
         },
         {
           "action": "click",
-          "name": [
-            "Marcadas pelo servidor"
-          ]
+          "name": "Marcadas pelo servidor"
         },
         {
           "action": "click",
-          "name": [
-            "Todos os motivos"
+          "name": "Todos os motivos"
+        },
+        {
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "[data-row-open]"
+            },
+            {
+              "action": "shot",
+              "name": "fare-review-drawer"
+            }
           ]
         }
-      ]
+      ],
+      "listCheck": true
     },
     {
       "id": "driver-detail",
@@ -622,6 +631,14 @@
         {
           "action": "tab",
           "name": "Missões"
+        },
+        {
+          "action": "modal",
+          "open": "Editar",
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ]
         }
       ]
     },
@@ -648,6 +665,14 @@
         {
           "action": "wait",
           "ms": 300
+        },
+        {
+          "action": "modal",
+          "open": "Editar",
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ]
         }
       ]
     },
@@ -666,7 +691,10 @@
         },
         {
           "action": "tab",
-          "name": "Áreas de Atuação"
+          "name": [
+            "Áreas de actuação",
+            "Áreas de Atuação"
+          ]
         },
         {
           "action": "tab",
@@ -681,7 +709,8 @@
       "states": [],
       "list": true,
       "search": "NATAL25",
-      "rows": "tbody tr"
+      "rows": "tbody tr",
+      "listCheck": true
     },
     {
       "id": "promotion-create",
@@ -691,29 +720,35 @@
         {
           "action": "formInvalid",
           "submit": [
-            "Criar Promoção",
             "Criar promoção"
           ]
         },
         {
           "action": "formValid",
           "fill": {
-            "css=input[placeholder=\"EX: BEMVINDO2024\"]": "SMOKE{{rand}}",
+            "css=input[placeholder*=\"BEMVINDO\" i]": "SMOKE{{rand}}",
             "css=input[type=date] >> nth=0": "2026-12-01",
             "css=input[type=date] >> nth=1": "2026-12-31"
           },
           "submit": [
-            "Criar Promoção",
             "Criar promoção"
           ]
         }
-      ]
+      ],
+      "formShot": "create-form"
     },
     {
       "id": "promotion-view",
       "path": "/promotions/view/{promotion}",
       "group": "g5-promos-misc",
-      "smoke": []
+      "smoke": [
+        {
+          "action": "click",
+          "name": "Editar promoção",
+          "shot": "edit-from-detail"
+        }
+      ],
+      "followNavigation": true
     },
     {
       "id": "promotion-edit",
@@ -726,11 +761,11 @@
             "css=input[type=date] >> nth=0": ""
           },
           "submit": [
-            "Atualizar Promoção",
-            "Guardar"
+            "Guardar alterações"
           ]
         }
-      ]
+      ],
+      "formShot": "edit-form"
     },
     {
       "id": "withdrawals-list",
@@ -738,26 +773,27 @@
       "group": "g5-promos-misc",
       "smoke": [
         {
-          "action": "click",
-          "name": "Pendente"
+          "action": "select",
+          "option": "Pendente"
         },
         {
-          "action": "click",
-          "name": "Aprovado"
+          "action": "select",
+          "option": "Aprovado"
         },
         {
-          "action": "click",
-          "name": "Rejeitado"
+          "action": "select",
+          "option": "Rejeitado"
         },
         {
-          "action": "click",
-          "name": "Pago"
+          "action": "select",
+          "option": "Pago"
         },
         {
-          "action": "click",
-          "name": "Todos"
+          "action": "select",
+          "option": "Todos os estados"
         }
-      ]
+      ],
+      "listCheck": true
     },
     {
       "id": "withdrawal-view",
@@ -777,20 +813,20 @@
       ],
       "smoke": [
         {
-          "action": "modal",
-          "open": "Rejeitar saque",
-          "close": [
-            "Cancelar",
-            "Fechar"
-          ],
+          "action": "seq",
           "steps": [
             {
+              "action": "click",
+              "name": "Rejeitar saque",
+              "shot": "reject-reason"
+            },
+            {
               "action": "formInvalid",
-              "submit": [
-                "Rejeitar saque",
-                "Rejeitar",
-                "Confirmar"
-              ]
+              "submit": "Rejeitar saque",
+              "fill": {
+                "css=textarea": "abc"
+              },
+              "expectError": "/5|caracter/"
             }
           ]
         }
@@ -802,27 +838,30 @@
       "group": "g5-promos-misc",
       "smoke": [
         {
-          "action": "modal",
-          "open": [
-            "Recusar viatura",
-            "Recusar"
-          ],
-          "close": [
-            "Cancelar",
-            "Fechar"
-          ],
+          "action": "seq",
           "steps": [
             {
+              "action": "click",
+              "selector": "button[aria-label^=\"Abrir a viatura\"]"
+            },
+            {
+              "action": "shot",
+              "name": "detail-drawer"
+            },
+            {
+              "action": "click",
+              "name": "Recusar viatura",
+              "shot": "reject-reason"
+            },
+            {
               "action": "formInvalid",
-              "submit": [
-                "Recusar viatura",
-                "Recusar",
-                "Confirmar"
-              ]
+              "submit": "Recusar viatura"
             }
           ]
         }
-      ]
+      ],
+      "listCheck": true,
+      "itemSel": "button[aria-label^=\"Abrir a viatura\"]"
     },
     {
       "id": "documents-queue",
@@ -841,25 +880,30 @@
       ],
       "smoke": [
         {
-          "action": "modal",
-          "open": [
-            "Recusar documento"
-          ],
-          "close": [
-            "Cancelar",
-            "Fechar"
-          ],
+          "action": "seq",
           "steps": [
             {
+              "action": "click",
+              "selector": "button[aria-label^=\"Abrir \"]"
+            },
+            {
+              "action": "shot",
+              "name": "detail-drawer"
+            },
+            {
+              "action": "click",
+              "name": "Recusar documento",
+              "shot": "reject-reason"
+            },
+            {
               "action": "formInvalid",
-              "submit": [
-                "Recusar documento",
-                "Recusar"
-              ]
+              "submit": "Recusar documento"
             }
           ]
         }
-      ]
+      ],
+      "listCheck": true,
+      "itemSel": "button[aria-label^=\"Abrir\"]:not([aria-label^=\"Abrir o menu\"])"
     },
     {
       "id": "missions-list",
@@ -883,8 +927,7 @@
         {
           "action": "modal",
           "open": [
-            "Criar missão",
-            "Nova Missão"
+            "Criar missão"
           ],
           "close": [
             "Cancelar",
@@ -904,14 +947,22 @@
           ]
         },
         {
-          "action": "modal",
-          "open": "Editar",
-          "close": [
-            "Cancelar",
-            "Fechar"
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "button.flex-col.rounded-md.border.w-full"
+            },
+            {
+              "action": "click",
+              "name": "Editar",
+              "shot": "edit-form"
+            }
           ]
         }
-      ]
+      ],
+      "listCheck": true,
+      "itemSel": "button.flex-col.rounded-md.border.w-full"
     },
     {
       "id": "notifications-list",
@@ -945,8 +996,7 @@
         {
           "action": "modal",
           "open": [
-            "Enviar notificação",
-            "Enviar Notificação"
+            "Enviar notificação"
           ],
           "close": [
             "Cancelar",
@@ -960,9 +1010,20 @@
           ]
         },
         {
-          "action": "rowMenu"
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "[data-row-open]"
+            },
+            {
+              "action": "shot",
+              "name": "delete-drawer"
+            }
+          ]
         }
-      ]
+      ],
+      "listCheck": true
     },
     {
       "id": "audit-logs",
@@ -980,16 +1041,8 @@
         }
       ],
       "list": true,
-      "smoke": [
-        {
-          "action": "click",
-          "selector": "tbody tr:first-child"
-        },
-        {
-          "action": "click",
-          "name": "Limpar filtros"
-        }
-      ]
+      "smoke": [],
+      "listCheck": true
     },
     {
       "id": "home",
@@ -1052,7 +1105,8 @@
       "path": "/finance/reports",
       "group": "g6-dash-frame",
       "list": true,
-      "minRows": 1
+      "minRows": 1,
+      "listCheck": true
     },
     {
       "id": "login",
@@ -1080,7 +1134,7 @@
       "group": "g6-dash-frame",
       "public": true,
       "expect404": true,
-      "expectText": "Algo está faltando"
+      "expectText": "Esta página não existe"
     },
     {
       "id": "work-tasks",
@@ -1258,19 +1312,80 @@
           ]
         },
         {
-          "action": "modal",
-          "open": "Ver perfis",
-          "close": [
-            "Fechar",
-            "Cancelar"
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "[data-row-open]"
+            },
+            {
+              "action": "click",
+              "name": "Editar",
+              "shot": "edit-form"
+            }
+          ]
+        },
+        {
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "[data-row-open]"
+            },
+            {
+              "action": "click",
+              "name": "Novo perfil",
+              "shot": "new-profile"
+            }
+          ]
+        },
+        {
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "[data-row-open]"
+            },
+            {
+              "action": "click",
+              "name": "/Abrir o perfil/",
+              "shot": "profile-line"
+            }
           ]
         }
-      ]
+      ],
+      "listCheck": true
     },
     {
       "id": "pricing-profiles",
       "path": "/pricing/profiles",
-      "group": "g7-pricing-settings"
+      "group": "g7-pricing-settings",
+      "listCheck": true,
+      "smoke": [],
+      "itemSel": "a[href^=\"/pricing/profiles?region=\"]"
+    },
+    {
+      "id": "pricing-profiles-region",
+      "path": "/pricing/profiles?region=AO-LUA",
+      "group": "g7-pricing-settings",
+      "listCheck": true,
+      "waitText": "Área de operação",
+      "smoke": [
+        {
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "[data-row-open]"
+            },
+            {
+              "action": "click",
+              "name": "Editar",
+              "shot": "drawer-edit"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "pricing-profile-new",
@@ -1284,7 +1399,8 @@
           },
           "submit": "Rever e gravar"
         }
-      ]
+      ],
+      "formShot": "form"
     },
     {
       "id": "pricing-profile-edit",
@@ -1293,7 +1409,8 @@
       "smoke": [
         {
           "action": "click",
-          "name": "Adicionar faixa"
+          "name": "Adicionar faixa",
+          "shot": "band-modal"
         },
         {
           "action": "click",
@@ -1306,12 +1423,30 @@
           },
           "submit": "Rever e gravar"
         }
-      ]
+      ],
+      "formShot": "edit-form"
     },
     {
       "id": "pricing-rules",
       "path": "/pricing/rules",
-      "group": "g7-pricing-settings"
+      "group": "g7-pricing-settings",
+      "listCheck": true,
+      "smoke": [
+        {
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "[data-row-open]"
+            },
+            {
+              "action": "click",
+              "name": "Editar",
+              "shot": "drawer-edit"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "pricing-rule-new",
@@ -1319,10 +1454,28 @@
       "group": "g7-pricing-settings",
       "smoke": [
         {
+          "action": "tab",
+          "name": "Onde",
+          "shot": "tab-where"
+        },
+        {
+          "action": "tab",
+          "name": "Avançado",
+          "shot": "tab-advanced"
+        },
+        {
+          "action": "tab",
+          "name": "Quando se aplica"
+        },
+        {
           "action": "formInvalid",
-          "submit": "Gravar regra"
+          "submit": [
+            "Criar regra",
+            "Gravar regra"
+          ]
         }
-      ]
+      ],
+      "formShot": "form"
     },
     {
       "id": "pricing-rule-edit",
@@ -1331,9 +1484,11 @@
       "smoke": [
         {
           "action": "click",
-          "name": "Adicionar janela"
+          "name": "Adicionar janela",
+          "shot": "window-added"
         }
-      ]
+      ],
+      "formShot": "edit-form"
     },
     {
       "id": "pricing-weather",
@@ -1375,6 +1530,18 @@
       "path": "/pricing/simulator",
       "group": "g7-pricing-settings",
       "smoke": [
+        {
+          "action": "tab",
+          "name": "Repartição"
+        },
+        {
+          "action": "tab",
+          "name": "Regras aplicadas"
+        },
+        {
+          "action": "tab",
+          "name": "A conta"
+        },
         {
           "action": "click",
           "name": "Chuva forte"
@@ -1437,24 +1604,39 @@
       "smoke": [
         {
           "action": "tab",
-          "name": [
-            "Indicações",
-            "Referência"
+          "name": "Indicações",
+          "shot": "tab-referral"
+        },
+        {
+          "action": "tab",
+          "name": "Versões das apps",
+          "shot": "tab-versions"
+        },
+        {
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "[data-row-open]"
+            },
+            {
+              "action": "shot",
+              "name": "app-version-drawer"
+            }
           ]
         },
         {
           "action": "tab",
-          "name": "Versões das apps"
+          "name": "Dados bancários",
+          "shot": "tab-bank"
         },
         {
           "action": "tab",
-          "name": "Dados bancários"
-        },
-        {
-          "action": "tab",
-          "name": "Regiões"
+          "name": "Regiões",
+          "shot": "tab-regions"
         }
-      ]
+      ],
+      "followNavigation": false
     }
   ]
 }
