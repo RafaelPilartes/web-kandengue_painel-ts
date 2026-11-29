@@ -717,7 +717,7 @@ const steps = {
     if (s.confirm) {
       // A ConfirmModal asks first; confirm it with the button it names.
       await page.locator('[role=dialog]').first().waitFor({ timeout: 6000 })
-      await page.waitForTimeout(600) // the confirm dialog ignores a click while it is still animating in
+      await page.waitForTimeout(900) // ConfirmModal ignores clicks for OPEN_GUARD_MS (800 ms) after opening
       const ok = await find(dialogLoc(page), s.confirm, ['button'])
       await ok.click({ timeout: 5000 })
     }

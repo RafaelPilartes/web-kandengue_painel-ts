@@ -37,6 +37,7 @@ export function ReviewCard({
   return (
     <button
       type="button"
+      data-review-card
       onClick={onOpen}
       className={cn(
         'flex w-full min-h-24 items-start gap-3 rounded-xl border border-gray-200 bg-light p-3 text-left transition-colors',

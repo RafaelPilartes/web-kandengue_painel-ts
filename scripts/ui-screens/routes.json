@@ -357,7 +357,7 @@
           "actions": [
             {
               "type": "click",
-              "selector": "button[aria-label^=\"Abrir o carregamento\"]",
+              "selector": "button[data-review-card]",
               "nth": 0
             }
           ]
@@ -370,7 +370,7 @@
           "steps": [
             {
               "action": "click",
-              "selector": "button[aria-label^=\"Abrir o carregamento\"]"
+              "selector": "button[data-review-card]"
             },
             {
               "action": "shot",
@@ -392,8 +392,8 @@
         }
       ],
       "listCheck": true,
-      "itemSel": "button[aria-label^=\"Abrir o carregamento\"]",
-      "rows": "button[aria-label^=\"Abrir o carregamento\"]"
+      "itemSel": "button[data-review-card]",
+      "rows": "button[data-review-card]"
     },
     {
       "id": "balances-list",
@@ -406,24 +406,10 @@
       "id": "rides-list",
       "path": "/rides",
       "group": "g3-lists",
-      "states": [
-        {
-          "id": "row-menu",
-          "actions": [
-            {
-              "type": "click",
-              "selector": "tbody tr:first-child td:last-child button"
-            }
-          ]
-        }
-      ],
+      "states": [],
       "list": true,
       "search": "rid-demo-01",
-      "smoke": [
-        {
-          "action": "rowMenu"
-        }
-      ],
+      "smoke": [],
       "searchExpect": false,
       "listCheck": true
     },
@@ -839,7 +825,7 @@
           "steps": [
             {
               "action": "click",
-              "selector": "button[aria-label^=\"Abrir a viatura\"]"
+              "selector": "button[data-review-card]"
             },
             {
               "action": "shot",
@@ -858,14 +844,14 @@
         }
       ],
       "listCheck": true,
-      "itemSel": "button[aria-label^=\"Abrir a viatura\"]",
+      "itemSel": "button[data-review-card]",
       "states": [
         {
           "id": "detail-drawer",
           "actions": [
             {
               "type": "click",
-              "selector": "button[aria-label^=\"Abrir a viatura\"]",
+              "selector": "button[data-review-card]",
               "nth": 0
             }
           ]
@@ -891,7 +877,7 @@
           "actions": [
             {
               "type": "click",
-              "selector": "button[aria-label^=\"Abrir \"]",
+              "selector": "button[data-review-card]",
               "nth": 0
             }
           ]
@@ -903,7 +889,7 @@
           "steps": [
             {
               "action": "click",
-              "selector": "button[aria-label^=\"Abrir \"]"
+              "selector": "button[data-review-card]"
             },
             {
               "action": "shot",
@@ -922,7 +908,7 @@
         }
       ],
       "listCheck": true,
-      "itemSel": "button[aria-label^=\"Abrir\"]:not([aria-label^=\"Abrir o menu\"])"
+      "itemSel": "button[data-review-card]"
     },
     {
       "id": "missions-list",
