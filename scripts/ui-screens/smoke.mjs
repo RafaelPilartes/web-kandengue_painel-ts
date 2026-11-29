@@ -284,6 +284,17 @@ function inPageChecks({ badTextSource, moneyHeader, moneyExclude, moneyLabel }) 
     if (el.clientWidth <= 2 || el.clientHeight <= 2 || (cs.clip && cs.clip !== 'auto') || /inset\(/.test(cs.clipPath)) continue // sr-only
     const bg = cs.backgroundColor
     if (bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') continue
+    // an input embedded in a solid, bordered field box (at most 2 levels up) looks filled: fine
+    if (!isControl) {
+      let box = el.parentElement
+      let embedded = false
+      for (let d = 0; d < 2 && box && !embedded; d++, box = box.parentElement) {
+        const bcs = getComputedStyle(box)
+        const solid = bcs.backgroundColor !== 'rgba(0, 0, 0, 0)' && bcs.backgroundColor !== 'transparent'
+        if (solid && parseFloat(bcs.borderTopWidth) > 0) embedded = true
+      }
+      if (embedded) continue
+    }
     const label = el.getAttribute('aria-label') || el.placeholder || el.name || el.id || ''
     out.transparent.push(`<${el.tagName.toLowerCase()}${el.type ? ` type=${el.type}` : ''}> ${isControl ? '(react-select) ' : ''}"${clean(label).slice(0, 40)}" ${String(el.className).replace(/\s+/g, ' ').slice(0, 70)}`)
   }

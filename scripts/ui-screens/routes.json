@@ -298,7 +298,9 @@
       "group": "g3-lists",
       "list": true,
       "search": "Ana",
-      "listCheck": true
+      "listCheck": true,
+      "smoke": false,
+      "skipReason": "D2: duplicado morto, fora do menu"
     },
     {
       "id": "wallets-list",
@@ -444,7 +446,9 @@
       "list": true,
       "rows": "text:resultados",
       "minRows": 1,
-      "listCheck": true
+      "listCheck": true,
+      "noOpen": true,
+      "noOpenReason": "the cards select the ride on the map by design"
     },
     {
       "id": "rides-fare-review",
