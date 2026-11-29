@@ -532,12 +532,23 @@ function bandStart(band: RateBandInterface): { hour: number; minute: number } {
  */
 export function previewFare(
   input: PricingProfileInput,
-  ride: { distance_km: number; wait_minutes: number; bandIndex: number }
+  ride: {
+    distance_km: number
+    wait_minutes: number
+    bandIndex: number
+    /** The ride's local minute of the day; without it the band's own start is used. */
+    minuteOfDay?: number
+  }
 ): SimulationResult {
   try {
     const band = input.rate_bands[ride.bandIndex] ?? input.rate_bands[0]
     if (!band) return { ok: false, error: 'O perfil não tem faixas.' }
-    const { hour, minute } = bandStart(band)
+    // Overlapping bands: the band's start can fall inside another band, so
+    // the quote is computed at the time the admin chose when there is one.
+    const { hour, minute } =
+      ride.minuteOfDay === undefined
+        ? bandStart(band)
+        : { hour: Math.floor(ride.minuteOfDay / 60), minute: ride.minuteOfDay % 60 }
     return simulateFare({
       profile: inputToPreviewProfile(input),
       rules: [],

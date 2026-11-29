@@ -4,7 +4,7 @@ import { useState, useMemo } from 'react'
 import { ExportListButton } from '@/components/ExportListButton'
 import { ListFooter } from '@/components/ListFooter'
 import { ListPage } from '@/components/list/ListPage'
-import { ReviewCard, ReviewGrid } from '@/components/review/ReviewCard'
+import { ReviewCard, ReviewGrid, ReviewGridSkeleton } from '@/components/review/ReviewCard'
 import { EmptyState } from '@/components/ui/empty-state'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { SearchField } from '@/components/ui/search-field'
@@ -150,6 +150,7 @@ export function WalletTopupRequestsPage() {
     }
   }
 
+  const isFiltered = search.active || !!driverId || !!statusFilter.status
   const onlyPendingQueue =
     !search.active && !driverId && statusFilter.status === 'pending'
 
@@ -226,19 +227,7 @@ export function WalletTopupRequestsPage() {
         }
       >
         {isLoadingRequests ? (
-          <div
-            aria-busy="true"
-            aria-label="A carregar os carregamentos"
-            className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3"
-          >
-            {Array.from({ length: 6 }, (_, i) => (
-              <div
-                key={i}
-                aria-hidden="true"
-                className="h-24 animate-pulse rounded-xl bg-gray-200 dark:bg-gray-700"
-              />
-            ))}
-          </div>
+          <ReviewGridSkeleton label="A carregar os carregamentos…" />
         ) : isErrorRequests ? (
           <EmptyState
             variant="error"
@@ -250,16 +239,20 @@ export function WalletTopupRequestsPage() {
         ) : walletTopupRequests.length === 0 ? (
           <EmptyState
             compact
-            variant={onlyPendingQueue ? 'empty' : 'filtered'}
+            variant={onlyPendingQueue || !isFiltered ? 'empty' : 'filtered'}
             title={
               onlyPendingQueue
                 ? 'Não há carregamentos por decidir'
-                : 'Nenhum carregamento corresponde à pesquisa'
+                : isFiltered
+                  ? 'Nenhum carregamento corresponde à pesquisa'
+                  : 'Ainda não há carregamentos'
             }
             description={
               onlyPendingQueue
                 ? 'Os pedidos novos aparecem aqui. Escolha "Todos" no estado para ver os já decididos.'
-                : 'Experimente outro termo ou retire os filtros.'
+                : isFiltered
+                  ? 'Experimente outro termo ou retire os filtros.'
+                  : 'Os pedidos de carregamento dos motoristas aparecem aqui.'
             }
           />
         ) : (

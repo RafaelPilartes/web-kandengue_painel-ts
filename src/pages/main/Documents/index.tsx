@@ -7,7 +7,7 @@ import { Panel } from '@/components/ui/panel'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { EmptyState } from '@/components/ui/empty-state'
 import { StatusBadge } from '@/components/ui/status-badge'
-import { ReviewCard, ReviewGrid } from '@/components/review/ReviewCard'
+import { ReviewCard, ReviewGrid, ReviewGridSkeleton } from '@/components/review/ReviewCard'
 import { DocumentReviewDrawer } from '@/components/review/DocumentReviewDrawer'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
 import { EntitySearchSelect } from '@/components/selects/EntitySearchSelect'
@@ -136,12 +136,7 @@ export function DocumentsPage() {
       </FilterBar>
 
       {loading ? (
-        <div
-          role="status"
-          className="flex w-full justify-center py-16 text-sm text-gray-500 dark:text-gray-400"
-        >
-          A carregar os documentos…
-        </div>
+        <ReviewGridSkeleton label="A carregar os documentos…" />
       ) : list.error && queue.length === 0 ? (
         <Panel>
           <EmptyState

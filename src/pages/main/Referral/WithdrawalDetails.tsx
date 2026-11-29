@@ -21,6 +21,7 @@ import { WITHDRAWAL_REJECTION_PRESETS } from '@/constants/reviewReasons'
 
 const earningColumns: DataTableColumn[] = [
   { key: 'ride', header: 'Corrida', width: 'min-w-[6rem]' },
+  { key: 'promotion', header: 'Promoção', width: 'min-w-[6rem]' },
   { key: 'type', header: 'Tipo de recompensa', width: 'min-w-[8rem]' },
   { key: 'amount', header: 'Valor', width: 'min-w-[7rem]' },
   { key: 'status', header: 'Estado', width: 'min-w-[8rem]' },
@@ -242,6 +243,9 @@ export function WithdrawalDetailsPage() {
                 <tr key={e.id} className="transition-colors">
                   <td className="px-3 py-3">
                     <CopyIdButton value={e.ride_id} label="ID da corrida" />
+                  </td>
+                  <td className="px-3 py-3">
+                    <CopyIdButton value={e.promotion_id} label="ID da promoção" />
                   </td>
                   <td className="px-3 py-3">
                     <StatusBadge domain="rewardType" value={e.reward_type} />

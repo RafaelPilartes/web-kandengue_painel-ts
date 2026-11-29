@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Panel } from '@/components/ui/panel'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { EmptyState } from '@/components/ui/empty-state'
-import { ReviewCard, ReviewGrid } from '@/components/review/ReviewCard'
+import { ReviewCard, ReviewGrid, ReviewGridSkeleton } from '@/components/review/ReviewCard'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { showToast } from '@/utils/toasts'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
@@ -131,12 +131,7 @@ export function VehiclesPage() {
       </FilterBar>
 
       {loading ? (
-        <div
-          role="status"
-          className="flex w-full justify-center py-16 text-sm text-gray-500 dark:text-gray-400"
-        >
-          A carregar as viaturas…
-        </div>
+        <ReviewGridSkeleton label="A carregar as viaturas…" />
       ) : list.error && queue.length === 0 ? (
         <Panel>
           <EmptyState

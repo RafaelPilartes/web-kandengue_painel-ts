@@ -192,6 +192,18 @@ describe('previewFare', () => {
     expect(result.ok).toBe(true)
   })
 
+  it('quotes at the chosen minute, not at the start of the band', () => {
+    const atStart = previewFare(saved, { distance_km: 5, wait_minutes: 0, bandIndex: 1 })
+    const atNoon = previewFare(saved, { distance_km: 5, wait_minutes: 0, bandIndex: 1, minuteOfDay: 12 * 60 })
+    expect(atStart.ok && atNoon.ok).toBe(true)
+    if (atStart.ok && atNoon.ok) {
+      const utcMinutes = (d: Date) => d.getUTCHours() * 60 + d.getUTCMinutes()
+      expect(utcMinutes(atNoon.now)).toBe(
+        (((12 * 60 - saved.utc_offset_minutes) % 1440) + 1440) % 1440
+      )
+    }
+  })
+
   it('fails with a message, not an exception, on broken bands', () => {
     const result = previewFare({ ...saved, rate_bands: [] }, { distance_km: 5, wait_minutes: 0, bandIndex: 0 })
     expect(result.ok).toBe(false)

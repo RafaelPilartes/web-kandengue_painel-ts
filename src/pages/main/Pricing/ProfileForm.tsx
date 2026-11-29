@@ -214,8 +214,13 @@ export function PricingProfileFormPage() {
     previewMinute === null ? null : bandIndexAtMinute(form.rate_bands, previewMinute)
   const bandIndex = Math.min(appliedBand ?? 0, form.rate_bands.length - 1)
   const preview = useMemo(
-    () => previewFare(input, { distance_km: previewKm, wait_minutes: previewWait, bandIndex }),
-    [input, previewKm, previewWait, bandIndex]
+    () => previewFare(input, {
+        distance_km: previewKm,
+        wait_minutes: previewWait,
+        bandIndex,
+        minuteOfDay: previewMinute ?? undefined
+      }),
+    [input, previewKm, previewWait, bandIndex, previewMinute]
   )
   // A saved profile that is off sells nothing, so there is no "before" price.
   const previousInactive = !!savedInput && !savedInput.active
@@ -224,10 +229,11 @@ export function PricingProfileFormPage() {
     const before = previewFare(savedInput, {
       distance_km: previewKm,
       wait_minutes: previewWait,
-      bandIndex
+      bandIndex,
+      minuteOfDay: previewMinute ?? undefined
     })
     return before.ok ? before.fare.total : null
-  }, [savedInput, previewKm, previewWait, bandIndex])
+  }, [savedInput, previewKm, previewWait, bandIndex, previewMinute])
 
   // "With insurance the passenger pays at least X": the lib's own total for a 0 km ride.
   const minimumWithInsurance = useMemo(() => {
