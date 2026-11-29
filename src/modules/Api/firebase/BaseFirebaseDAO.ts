@@ -347,12 +347,21 @@ export abstract class BaseFirebaseDAO<
           ];
         }),
       );
-      const snap = await getAggregateFromServer(
-        query(this.ref, ...this.aggregateConstraints(q)),
-        fields,
+      // ⚠️ One aggregation PER key. Together, Firestore only counts (and sums)
+      // the documents that have EVERY summed field, and it needs one composite
+      // index with all of them: in production four panel totals failed with
+      // FAILED_PRECONDITION, and the driver totals counted 4 of 5 rides. The
+      // emulator shows neither, so the unit test pins it.
+      const base = query(this.ref, ...this.aggregateConstraints(q));
+      const values = await Promise.all(
+        keys.map(async (k) => {
+          const snap = await getAggregateFromServer(base, {
+            [k]: (fields as Record<string, unknown>)[k],
+          } as never);
+          return (snap.data() as Record<string, number | null>)[k] ?? 0;
+        }),
       );
-      const data = snap.data() as Record<string, number | null>;
-      return Object.fromEntries(keys.map((k) => [k, data[k] ?? 0])) as Record<
+      return Object.fromEntries(keys.map((k, i) => [k, values[i]])) as Record<
         K,
         number
       >;
