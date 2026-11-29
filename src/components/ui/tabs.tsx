@@ -89,6 +89,8 @@ export interface DetailTab {
   /** A total the page already reads from a server count; never a list length. */
   count?: number
   icon?: React.ReactNode
+  /** A dot on the tab: something inside it needs attention (e.g. a form error). */
+  alert?: boolean
   content: React.ReactNode
 }
 
@@ -99,14 +101,24 @@ export interface DetailTab {
  */
 export function DetailTabs({
   defaultValue,
+  value: controlled,
   onValueChange,
+  keepMounted = false,
   tabs
 }: {
   defaultValue: string
+  /** Makes the selection controlled (a form switches to the tab with an error). */
+  value?: string
   onValueChange?: (value: string) => void
+  /**
+   * Renders every panel and only hides the inactive ones, so the fields of a
+   * form keep their values and still take part in its validation.
+   */
+  keepMounted?: boolean
   tabs: DetailTab[]
 }) {
-  const [value, setValue] = React.useState(defaultValue)
+  const [inner, setValue] = React.useState(defaultValue)
+  const value = controlled ?? inner
   const baseId = React.useId()
   // A `defaultValue` that is not in `tabs` falls back to the first tab, so
   // one tab is always in the tab order.
@@ -171,6 +183,13 @@ export function DetailTabs({
             >
               {tab.icon}
               {tab.label}
+              {tab.alert && (
+                <span
+                  role="img"
+                  aria-label="com erros"
+                  className="h-2 w-2 rounded-full bg-red-500"
+                />
+              )}
               {tab.count !== undefined && (
                 <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-gray-700 dark:bg-gray-700 dark:text-gray-200">
                   {tab.count}
@@ -184,13 +203,14 @@ export function DetailTabs({
         <div
           key={tab.value}
           role="tabpanel"
+          data-tab={tab.value}
           id={`${baseId}-panel-${tab.value}`}
           aria-labelledby={`${baseId}-tab-${tab.value}`}
           hidden={tab.value !== current}
           tabIndex={0}
           className="mt-4"
         >
-          {tab.value === current ? tab.content : null}
+          {keepMounted || tab.value === current ? tab.content : null}
         </div>
       ))}
     </div>

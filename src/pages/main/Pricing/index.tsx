@@ -31,6 +31,7 @@ import {
 } from '@/utils/pricingByRegion'
 import { ProfileDetailDrawer, bandSummary, serviceLabel } from './ProfileDetailDrawer'
 import { formatKwanza } from '@/utils/number'
+import { operatingAreaLabel } from '@/constants/pricingLabels'
 import type { PricingProfileInterface } from '@rafaelpilartes/kandengue-shared/interfaces'
 
 /**
@@ -46,19 +47,6 @@ import type { PricingProfileInterface } from '@rafaelpilartes/kandengue-shared/i
  * of them, neither shows the province list. That is what makes a province
  * shareable as a link and the browser's back button work.
  */
-
-/** The human name of an operating area. */
-const GROUP_LABELS: Record<string, string> = {
-  'grande-luanda': 'Grande Luanda'
-}
-
-function groupLabel(key: string): string {
-  return (
-    GROUP_LABELS[key] ??
-    // A group that nobody has named yet still reads better than its key.
-    key.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase())
-  )
-}
 
 /** Base price of the first band, and how many more bands the detail has. */
 function BasePrice({ profile }: { profile: PricingProfileInterface }) {
@@ -351,7 +339,7 @@ export function PricingProfilesPage() {
                       </div>
                       {region.group && (
                         <div className="text-xs text-gray-500 dark:text-gray-400">
-                          {groupLabel(region.group)}
+                          {operatingAreaLabel(region.group)}
                         </div>
                       )}
                     </td>
@@ -381,7 +369,7 @@ export function PricingProfilesPage() {
               {selectedRegion.region.group && (
                 <div className="rounded-md border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900 dark:border-sky-800/50 dark:bg-sky-900/20 dark:text-sky-200">
                   <strong>
-                    Área de operação: {groupLabel(selectedRegion.region.group)}
+                    Área de operação: {operatingAreaLabel(selectedRegion.region.group)}
                   </strong>
                   <p className="mt-1 text-xs">
                     Uma corrida pode terminar em qualquer província desta área
@@ -462,7 +450,7 @@ export function PricingProfilesPage() {
                     {isArea && (
                       <header>
                         <h2 className="text-sm font-bold text-sky-900 dark:text-sky-200">
-                          Área de operação: {groupLabel(group.key as string)}
+                          Área de operação: {operatingAreaLabel(group.key as string)}
                         </h2>
                         <p className="text-xs text-sky-800 dark:text-sky-300">
                           Estas províncias contam como uma só para o destino de

@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Panel } from '@/components/ui/panel'
 import { useConfirm } from '@/hooks/useConfirm'
 import { routsNameMain } from '@/constants/routsName'
+import { stackGroupLabel } from '@/constants/pricingLabels'
 import { usePricingRulesViewModel } from '@/viewModels/PricingViewModel'
 import { showToast } from '@/utils/toasts'
 import type { PricingRuleInterface } from '@rafaelpilartes/kandengue-shared/interfaces'
@@ -15,7 +16,6 @@ import {
   RuleDetailDrawer,
   conditionsSummary,
   effectAmount,
-  groupLabel,
   scopeSummary
 } from './RuleDetailDrawer'
 
@@ -113,7 +113,7 @@ export function PricingRulesPage() {
                   {rule.name}
                 </div>
                 <div className="text-xs text-gray-500 dark:text-gray-400">
-                  Grupo {groupLabel(rule.stack_group)} · prioridade {rule.priority}
+                  Grupo {stackGroupLabel(rule.stack_group)} · prioridade {rule.priority}
                 </div>
               </td>
               <td className="px-3 py-3 font-medium text-dark dark:text-light">
