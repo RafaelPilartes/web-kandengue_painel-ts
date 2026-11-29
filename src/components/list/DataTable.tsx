@@ -188,7 +188,8 @@ export function DataTable({
   )
 }
 
-const INTERACTIVE = 'a, button, input, select, textarea, label, [role=menu], [role=menuitem]'
+const INTERACTIVE =
+  'a, button, input, select, textarea, label, summary, [role=menu], [role=menuitem], [role=button], [role=checkbox], [role=switch], [data-row-ignore]'
 
 /**
  * A list row that opens its detail: focusable, opens on click or Enter/Space,
@@ -211,6 +212,8 @@ export function DataRow({
 
   const handleClick = (event: MouseEvent<HTMLTableRowElement>) => {
     if ((event.target as HTMLElement).closest(INTERACTIVE)) return
+    // Dragging to copy a phone or an email ends in a click on the row: not an open.
+    if (window.getSelection()?.toString()) return
     onOpen()
   }
   const handleKeyDown = (event: KeyboardEvent<HTMLTableRowElement>) => {
@@ -230,6 +233,10 @@ export function DataRow({
       onKeyDown={handleKeyDown}
       className={cn(
         'cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-200',
+        // `box-shadow` is not painted on table rows by every engine: tint the cells
+        // and mark the first one too, so a keyboard-focused row is never unmarked.
+        'focus-visible:[&>td]:bg-primary-50 dark:focus-visible:[&>td]:bg-gray-700',
+        'focus-visible:[&>td:first-child]:shadow-[inset_3px_0_0_theme(colors.primary.200)]',
         className
       )}
     >
