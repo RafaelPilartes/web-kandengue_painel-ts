@@ -825,6 +825,43 @@
       ]
     },
     {
+      "id": "documents-queue",
+      "path": "/documents",
+      "group": "g5-promos-misc",
+      "states": [
+        {
+          "id": "review-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "button[aria-label^='Abrir '][aria-label*=' de ']"
+            }
+          ]
+        }
+      ],
+      "smoke": [
+        {
+          "action": "modal",
+          "open": [
+            "Recusar documento"
+          ],
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ],
+          "steps": [
+            {
+              "action": "formInvalid",
+              "submit": [
+                "Recusar documento",
+                "Recusar"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "missions-list",
       "path": "/missions",
       "group": "g5-promos-misc",

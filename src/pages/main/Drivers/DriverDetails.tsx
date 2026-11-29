@@ -71,6 +71,7 @@ import {
   useWalletTopupRequestsList
 } from '@/viewModels/WalletTopupRequestViewModel'
 import { showToast, showToastLoading, updateToast } from '@/utils/toasts'
+import { useAccess } from '@/hooks/useAccess'
 import {
   getDocumentTypeLabel,
   getUserStatusLabel,
@@ -103,6 +104,7 @@ import { WalletStatement } from '@/components/wallet/WalletStatement'
 const DRIVER_FULL_READ_LIMIT = 50
 
 export function DriverViewPage() {
+  const { can } = useAccess()
   const { driverId } = useParams<{ driverId: string }>()
   const navigate = useNavigate()
 
@@ -1444,6 +1446,7 @@ export function DriverViewPage() {
               doc => doc.vehicle_id === openVehicle.id
             ) as unknown as DocumentEntity[]
           }
+          canDecide={can('manage_vehicles')}
           isPending={isReviewingVehicle}
           onClose={() => setOpenVehicleId(null)}
           onApprove={() => handleValidateVehicle(openVehicle, 'validated')}
@@ -1457,7 +1460,7 @@ export function DriverViewPage() {
           document={openDocument}
           siblings={idSiblings}
           ownerName={rowDataDriver.name}
-          canDecide
+          canDecide={can('manage_drivers')}
           isPending={isDecidingDocument}
           onClose={() => setOpenDocumentId(null)}
           onApprove={expiresAt => handleDecideDocument(openDocument, 'approved', { expiresAt })}

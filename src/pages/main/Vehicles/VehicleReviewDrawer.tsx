@@ -42,6 +42,7 @@ export function VehicleReviewDrawer({
   vehicle,
   driver,
   documents,
+  canDecide,
   isPending,
   onClose,
   onApprove,
@@ -50,6 +51,8 @@ export function VehicleReviewDrawer({
   vehicle: VehicleEntity
   driver?: DriverEntity
   documents: DocumentEntity[]
+  /** Holds `manage_vehicles`, which the review route requires. Without it the drawer is read-only. */
+  canDecide: boolean
   isPending: boolean
   onClose: () => void
   onApprove: () => Promise<void>
@@ -91,7 +94,7 @@ export function VehicleReviewDrawer({
       }
       // A validated vehicle is not withdrawn from here: the API refuses it.
       decision={
-        vehicle.status !== 'validated'
+        canDecide && vehicle.status !== 'validated'
           ? {
               approveLabel: 'Validar viatura',
               rejectLabel: 'Recusar viatura',

@@ -42,6 +42,7 @@ import { PricingProfileFormPage } from '@/pages/main/Pricing/ProfileForm'
 import { PricingRulesPage } from '@/pages/main/Pricing/RulesPage'
 import { PricingRuleFormPage } from '@/pages/main/Pricing/RuleForm'
 import { VehiclesPage } from '@/pages/main/Vehicles'
+import { DocumentsPage } from '@/pages/main/Documents'
 import { FareReviewPage } from '@/pages/main/Rides/FareReview'
 import { WeatherPage } from '@/pages/main/Pricing/Weather'
 import { BalancesPage } from '@/pages/main/Finances/Balances'
@@ -230,6 +231,17 @@ export function Router() {
               <React.Suspense fallback={<Loading />}>
                 <Private>
                   <VehiclesPage />
+                </Private>
+              </React.Suspense>
+            }
+          />
+          {/* Documentos — fila de validação */}
+          <Route
+            path={routsNameMain.documents.index}
+            element={
+              <React.Suspense fallback={<Loading />}>
+                <Private>
+                  <DocumentsPage />
                 </Private>
               </React.Suspense>
             }

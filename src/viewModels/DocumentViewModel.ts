@@ -1,5 +1,6 @@
 // viewModels/DocumentViewModel.ts
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCursorList } from '@/hooks/useCursorList'
 import { documentUseCase } from '@/domain/usecases/documentUseCase'
 import { DocumentEntity } from '@/core/entities/Document'
 import { firebaseCollections } from '@/constants/firebaseCollections'
@@ -164,3 +165,66 @@ export function useDocumentsActions() {
   }
 }
 
+
+
+const DOCUMENTS_PAGE_SIZE = 20
+/** One driver has a handful of documents: a single bounded read is enough. */
+const DRIVER_DOCUMENTS_LIMIT = 50
+
+export interface DocumentQueueFilters {
+  status?: DocumentEntity['status']
+  type?: DocumentEntity['type']
+  /** Driver id; switches the query to the (user.id, created_at) index. */
+  driverId?: string
+}
+
+const documentKeys = {
+  list: (f: DocumentQueueFilters) => [firebaseCollections.documents.root, 'queue', f] as const,
+  count: (f: DocumentQueueFilters) => [firebaseCollections.documents.root, 'queue-count', f] as const
+}
+
+/**
+ * The "documents to validate" queue, newest first.
+ *
+ * - without a driver: `status [+ type] + created_at desc`, server side, with a
+ *   cursor (the two composite indexes in `firestore.indexes.json`);
+ * - with a driver: `user.id + created_at desc` (the index that already
+ *   existed) and status/type are applied here, on the page read — one driver
+ *   has few documents, so this saves two more indexes.
+ */
+export function useDocumentsList({ status, type, driverId }: DocumentQueueFilters) {
+  const filters = driverId
+    ? ({ 'user.id': driverId } as unknown as Partial<DocumentEntity>)
+    : ({ status, type } as Partial<DocumentEntity>)
+
+  const list = useCursorList<DocumentEntity>({
+    queryKey: documentKeys.list({ status, type, driverId }),
+    fetchPage: after =>
+      documentUseCase.executeGetPage({
+        filters,
+        orderDirection: 'desc',
+        limit: driverId ? DRIVER_DOCUMENTS_LIMIT : DOCUMENTS_PAGE_SIZE,
+        after
+      })
+  })
+
+  const items = driverId
+    ? list.items.filter(
+        doc => (!status || doc.status === status) && (!type || doc.type === type)
+      )
+    : list.items
+  return { ...list, items }
+}
+
+/** Server total for the queue filters; not asked for when a driver is chosen. */
+export function useDocumentsCount({ status, type, driverId }: DocumentQueueFilters) {
+  return useQuery({
+    queryKey: documentKeys.count({ status, type, driverId }),
+    queryFn: () =>
+      documentUseCase.executeCount({
+        filters: { status, type } as Partial<DocumentEntity>
+      }),
+    enabled: !driverId,
+    staleTime: 1000 * 60
+  })
+}

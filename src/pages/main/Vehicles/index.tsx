@@ -24,6 +24,7 @@ import { useDocumentsByVehicleIds } from '@/hooks/useDocumentsByVehicleIds'
 import type { VehicleEntity } from '@/core/entities/Vehicle'
 import type { VehicleStatusEnumType } from '@/types/enum'
 import { VEHICLE_TYPE_LABELS } from '@rafaelpilartes/kandengue-shared/constants'
+import { useAccess } from '@/hooks/useAccess'
 import { VehicleReviewDrawer, formatReviewDate } from './VehicleReviewDrawer'
 
 /**
@@ -42,6 +43,7 @@ export function VehiclesPage() {
   )
 
   const [openId, setOpenId] = useState<string>()
+  const { can } = useAccess()
   const { reviewVehicle } = useVehiclesActions()
   const list = useVehiclesList(status)
   const { data: count } = useVehiclesCount(status)
@@ -197,6 +199,7 @@ export function VehiclesPage() {
           vehicle={opened}
           driver={driversById.get(opened.user_id)}
           documents={documentsByVehicleId.get(opened.id) ?? []}
+          canDecide={can('manage_vehicles')}
           isPending={reviewVehicle.isPending}
           onClose={() => setOpenId(undefined)}
           onApprove={() => handleValidate(opened)}

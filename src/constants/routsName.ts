@@ -65,6 +65,12 @@ export const routsNameMain = {
   },
 
   // ============================================
+  // DOCUMENTOS — fila de validação
+  documents: {
+    index: '/documents'
+  },
+
+  // ============================================
   // CORRIDAS
   rides: {
     index: '/rides',
