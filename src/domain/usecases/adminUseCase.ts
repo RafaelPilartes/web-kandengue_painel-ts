@@ -3,11 +3,11 @@ import { BaseUseCase } from './BaseUseCase'
 import { AppError } from '@/domain/errors/AppError'
 import type { AdminEntity } from '@/core/entities/Admin'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
-import type { FieldPath } from '@/core/interfaces/IBaseRepository'
-
-// Defaults do DAO antigo — preservados aqui para o motor novo (que usa 50).
-const LEGACY_PAGE_SIZE = 500
-const LEGACY_FIELD_PAGE_SIZE = 10
+import type {
+  AggregateQuery,
+  FieldPath,
+  QueryOptions
+} from '@/core/interfaces/IBaseRepository'
 
 export class AdminUseCase extends BaseUseCase {
   protected readonly context = 'AdminUseCase'
@@ -16,21 +16,22 @@ export class AdminUseCase extends BaseUseCase {
     return ApiRepository.admins
   }
 
-  executeGetAll(
-    limit?: number,
-    offset?: number,
-    searchTerm?: string,
-    filters?: Partial<AdminEntity>
+  /** One cursor page, straight from the repository (no offset shim). */
+  executeGetPage(
+    options: QueryOptions<AdminEntity>
   ): Promise<ListResponseType<AdminEntity[]>> {
-    return this.run('getAll', async () => {
-      const base = { searchTerm, filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
-      return this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_PAGE_SIZE,
-        after
-      })
-    })
+    return this.run('getPage', () => this.repository.getAll(options))
+  }
+
+  executeCount(q?: AggregateQuery<AdminEntity>): Promise<number> {
+    return this.run('count', () => this.repository.count(q))
+  }
+
+  executeSearch(
+    term: string,
+    opts?: { filters?: Partial<AdminEntity>; limit?: number }
+  ): Promise<AdminEntity[]> {
+    return this.run('search', () => this.repository.search(term, opts))
   }
 
   executeGetById(id: string): Promise<AdminEntity | null> {
@@ -48,27 +49,6 @@ export class AdminUseCase extends BaseUseCase {
     return this.run('getOneByField', () =>
       this.repository.getOneByField(field, value)
     )
-  }
-
-  executeGetAllByField(
-    field: FieldPath<AdminEntity>,
-    value: unknown,
-    limit?: number,
-    offset?: number
-  ): Promise<ListResponseType<AdminEntity[]>> {
-    return this.run('getAllByField', async () => {
-      const filters = { [field]: value } as Partial<AdminEntity>
-      const base = { filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
-
-      const { data, pagination } = await this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_FIELD_PAGE_SIZE,
-        after
-      })
-
-      return { data, pagination }
-    })
   }
 
   executeCreate(admin: Omit<AdminEntity, 'id'>): Promise<AdminEntity> {

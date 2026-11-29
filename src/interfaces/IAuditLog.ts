@@ -25,6 +25,8 @@ export type AuditModule =
   | 'promotions'
   | 'withdrawals'
   | 'pricing'
+  | 'departments'
+  | 'work'
   | 'system'
 
 export interface AuditLocation {

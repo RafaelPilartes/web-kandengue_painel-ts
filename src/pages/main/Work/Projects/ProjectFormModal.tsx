@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { SelectField, TextAreaField, TextField } from '@/components/ui/field'
 import type { WorkProject } from '@/modules/Api/rest/work.dao'
 import { showToast } from '@/utils/toasts'
-import { useWorkProjects } from '@/viewModels/WorkViewModel'
+import { useProjectMutations } from '@/viewModels/WorkViewModel'
 import { dueDateToIso, isoToDay, useWorkContext } from '../shared'
 
 /** Create or edit a project, in the side panel. */
@@ -24,7 +24,7 @@ export function ProjectFormModal({
 }) {
   const ctx = useWorkContext()
   const formId = useId()
-  const { create, update } = useWorkProjects()
+  const { create, update } = useProjectMutations()
   const [name, setName] = useState(project?.name ?? '')
   const [description, setDescription] = useState(project?.description ?? '')
   const [departmentId, setDepartmentId] = useState(

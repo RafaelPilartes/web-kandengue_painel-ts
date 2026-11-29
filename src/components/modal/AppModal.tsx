@@ -6,19 +6,6 @@ import ReactModal from 'react-modal'
 import { cn } from '@/lib/tailwind-merge'
 
 /*
- * `setAppElement` diz ao react-modal o que esconder dos leitores de ecrã
- * enquanto o modal está aberto (`aria-hidden` na raiz da aplicação).
- *
- * Sem isto, a biblioteca avisa na consola — e o que se fazia era calá-la com
- * `ariaHideApp={false}` em cada um dos onze modais, que é desligar a função
- * em vez de a configurar. O resultado era um leitor de ecrã a ler o modal e
- * a página por baixo ao mesmo tempo.
- */
-if (typeof document !== 'undefined' && document.getElementById('root')) {
-  ReactModal.setAppElement('#root')
-}
-
-/*
  * Acima do cabeçalho (`z-20`) e da barra lateral (`z-[19]`). O valor antigo
  * era `zIndex: 10`, e por isso o modal abria POR BAIXO dos dois.
  *
@@ -58,24 +45,34 @@ const BODY_OPEN_CLASS = 'ReactModal__Body--open'
 
 let openModals = 0
 
+const appRoot = () => document.getElementById('root')
+
 /** Exported for the tests, which need a clean count between cases. */
 export function resetScrollLockForTests() {
   openModals = 0
   document.body.classList.remove(BODY_OPEN_CLASS)
+  appRoot()?.removeAttribute('aria-hidden')
 }
 
+/*
+ * Scroll lock AND screen-reader hiding of the app behind the modal. react-modal
+ * has a second leaking counter for `aria-hidden` (same cause as above), so
+ * `ariaHideApp` is off and the same effect hides and restores `#root`.
+ */
 function useBodyScrollLock(isOpen: boolean) {
   useEffect(() => {
     if (!isOpen) return
 
     openModals += 1
     document.body.classList.add(BODY_OPEN_CLASS)
+    appRoot()?.setAttribute('aria-hidden', 'true')
 
     return () => {
       openModals -= 1
       if (openModals <= 0) {
         openModals = 0
         document.body.classList.remove(BODY_OPEN_CLASS)
+        appRoot()?.removeAttribute('aria-hidden')
       }
     }
   }, [isOpen])
@@ -105,7 +102,9 @@ export interface AppModalProps {
   variant?: ModalVariant
   /** Rodapé fixo, fora da área que faz scroll. */
   footer?: ReactNode
-  children: ReactNode
+  /** Skips the body band when there is nothing to put in it (a plain confirm). */
+  hideBody?: boolean
+  children?: ReactNode
   className?: string
 }
 
@@ -127,6 +126,7 @@ export function AppModal({
   size = 'md',
   variant = 'drawer',
   footer,
+  hideBody = false,
   children,
   className
 }: AppModalProps) {
@@ -164,6 +164,7 @@ export function AppModal({
       // The lock is `useBodyScrollLock`'s: react-modal's own counter leaks
       // under StrictMode. See the note above it.
       bodyOpenClassName={null}
+      ariaHideApp={false}
       overlayClassName={cn(
         'modal-overlay fixed inset-0 flex bg-gray-950/40 dark:bg-black/60',
         Z_INDEX,
@@ -203,9 +204,11 @@ export function AppModal({
         </button>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-6 py-5">
-        {children}
-      </div>
+      {!hideBody && (
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-6 py-5">
+          {children}
+        </div>
+      )}
 
       {footer && (
         <footer className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-gray-200 bg-gray-50 px-6 py-4 dark:border-gray-700 dark:bg-baseBgDark/40">

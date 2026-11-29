@@ -8,14 +8,4 @@
  * and the old signature for the 70-odd call sites that print the number next
  * to a column header already saying Kz.
  */
-import { formatAmount } from '@rafaelpilartes/kandengue-shared/functions'
-
 export { formatAmount, formatKwanza } from '@rafaelpilartes/kandengue-shared/functions'
-
-/**
- * The number alone, in the Angolan form: `4 136,00`.
- *
- * @deprecated prefer `formatKwanza`, which carries the currency.
- */
-export const formatMoney = (val: number, decimals: number = 2) =>
-  formatAmount(val, { decimals })

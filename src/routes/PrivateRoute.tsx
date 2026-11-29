@@ -2,7 +2,7 @@ import { Navigate, useLocation } from 'react-router-dom'
 import { useAdminStore } from '../stores/userStore'
 import type { Props } from '../types/props'
 import { useEffect } from 'react'
-import { useAdminsViewModel } from '@/viewModels/AdminViewModel'
+import { useAdminsActions } from '@/viewModels/AdminViewModel'
 import { showToast } from '@/utils/toasts'
 import { routsNameMain } from '@/constants/routsName'
 import { auditService } from '@/observability/audit'
@@ -23,13 +23,16 @@ import { holds, permissionFor } from './access'
  */
 export function Private({ children }: Props) {
   const { currentAdminData, removeAdmin } = useAdminStore()
-  const { admins, isLoadingAdmins, fetchAdminByEmail } = useAdminsViewModel(100)
+  const { fetchAdminByEmail } = useAdminsActions()
 
   useEffect(() => {
     // Verificação de admin em tempo real
     async function checkAdmin() {
-      if (currentAdminData && !isLoadingAdmins) {
-        const adminFound = await fetchAdminByEmail(currentAdminData.email)
+      if (currentAdminData) {
+        // A refused read counts as "not available" here, as before.
+        const adminFound = await fetchAdminByEmail(
+          currentAdminData.email
+        ).catch(() => null)
 
         if (!adminFound) {
           showToast(
@@ -42,13 +45,10 @@ export function Private({ children }: Props) {
     }
 
     checkAdmin()
-  }, [
-    admins,
-    currentAdminData,
-    isLoadingAdmins,
-    fetchAdminByEmail,
-    removeAdmin
-  ])
+  // `fetchAdminByEmail` is a new function on every render; depending on it
+  // would re-run the check each time. The check follows the admin in session.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentAdminData, removeAdmin])
 
   useEffect(() => {
     if (currentAdminData) {

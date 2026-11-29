@@ -4,11 +4,17 @@ import { Link } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Panel } from '@/components/ui/panel'
+import { StatCard } from '@/components/ui/stat-card'
 import { routsNameMain } from '@/constants/routsName'
 import type { WorkTask } from '@/modules/Api/rest/work.dao'
 import { useAdminStore } from '@/stores/userStore'
 import { isOverdue, PRIORITY_TONE, projectPath } from '@/pages/main/Work/shared'
-import { useWorkProjects, useWorkTasks } from '@/viewModels/WorkViewModel'
+import { mineTotals } from '@/pages/main/Work/myWork'
+import {
+  useWorkProjects,
+  useWorkTaskCounts,
+  useWorkTasks
+} from '@/viewModels/WorkViewModel'
 
 /**
  * What this admin has open, before the operation's numbers.
@@ -24,7 +30,7 @@ const DUE_SOON_DAYS = 7
 
 const dayLabel = (iso: string | null) => {
   if (!iso) return 'Sem prazo'
-  return new Date(iso).toLocaleDateString('pt-PT', {
+  return new Date(iso).toLocaleDateString('pt-AO', {
     day: '2-digit',
     month: 'short'
   })
@@ -32,75 +38,110 @@ const dayLabel = (iso: string | null) => {
 
 export function MyWorkPanel() {
   const meId = useAdminStore(s => s.currentAdminData?.id) ?? ''
-  const { tasks, isLoading } = useWorkTasks()
   const { projects } = useWorkProjects()
 
-  const mine = useMemo(
+  // The API filters by person, so nothing is filtered in the browser: tasks
+  // assigned to me and tasks I created are two server queries, and only the
+  // ones due inside the window are read (the lists show five each).
+  const until = useMemo(() => {
+    const d = new Date()
+    d.setDate(d.getDate() + DUE_SOON_DAYS)
+    d.setHours(23, 59, 59, 0)
+    return d.toISOString()
+  }, [])
+  const assigned = useWorkTasks({ assignee_id: meId, due_to: until }, !!meId)
+  const created = useWorkTasks({ created_by: meId, due_to: until }, !!meId)
+  const isLoading = assigned.isLoading || created.isLoading
+
+  const mine = useMemo(() => {
+    const byId = new Map(
+      [...assigned.tasks, ...created.tasks].map(t => [t.id, t])
+    )
+    return [...byId.values()].filter(t => t.status !== 'done')
+  }, [assigned.tasks, created.tasks])
+
+  const overdue = useMemo(
     () =>
-      tasks.filter(
-        t =>
-          !t.archived &&
-          t.status !== 'done' &&
-          (t.assignee_ids.includes(meId) || t.created_by === meId)
-      ),
-    [tasks, meId]
+      mine
+        .filter(t => isOverdue(t))
+        .sort((a, b) => (a.due_date ?? '').localeCompare(b.due_date ?? '')),
+    [mine]
   )
 
-  const overdue = useMemo(() => mine.filter(t => isOverdue(t)), [mine])
+  const dueSoon = useMemo(
+    () =>
+      mine
+        .filter(t => !isOverdue(t) && t.due_date)
+        .sort((a, b) => (a.due_date ?? '').localeCompare(b.due_date ?? ''))
+        .slice(0, 5),
+    [mine]
+  )
 
-  const dueSoon = useMemo(() => {
-    const limit = new Date()
-    limit.setDate(limit.getDate() + DUE_SOON_DAYS)
-    return mine
-      .filter(
-        t => !isOverdue(t) && t.due_date && new Date(t.due_date) <= limit
-      )
-      .sort((a, b) => (a.due_date ?? '').localeCompare(b.due_date ?? ''))
-      .slice(0, 5)
-  }, [mine])
+  // The tiles are server counts. Three calls give the exact union of "assigned
+  // to me" and "created by me" (see `mineTotals`).
+  const enabled = !!meId
+  const assignedCounts = useWorkTaskCounts({ assignee_id: meId }, enabled).counts
+  const createdCounts = useWorkTaskCounts({ created_by: meId }, enabled).counts
+  const bothCounts = useWorkTaskCounts(
+    { assignee_id: meId, created_by: meId },
+    enabled
+  ).counts
+  const counts = [assignedCounts, createdCounts, bothCounts]
+  const totals =
+    assignedCounts && createdCounts && bothCounts
+      ? mineTotals(assignedCounts, createdCounts, bothCounts)
+      : // ⚠️ TEMPORARY: `null` is the old API without `/tasks/counts` (404): fall
+        // back to the tasks loaded above. `undefined` is still loading.
+        counts.some(c => c === null)
+        ? { open: mine.length, overdue: overdue.length }
+        : null
 
-  /** A project is "mine" when I own it or I am on one of its tasks. */
+  /*
+   * ⚠️ Stays client-side: "a project is mine when I own it or I am on one of
+   * its tasks" has no server query yet. It reads the owner plus the projects
+   * of the tasks loaded above, so a project whose only link is a task due
+   * after the window is not listed. Needs `GET /projects?member=me`.
+   */
   const myProjects = useMemo(() => {
     const fromTasks = new Set(
-      tasks
-        .filter(t => t.assignee_ids.includes(meId) || t.created_by === meId)
-        .map(t => t.project_id)
-        .filter(Boolean) as string[]
+      mine.map(t => t.project_id).filter(Boolean) as string[]
     )
     return projects.filter(
       p => p.status !== 'archived' && (p.owner_id === meId || fromTasks.has(p.id))
     )
-  }, [projects, tasks, meId])
+  }, [projects, mine, meId])
 
   return (
-    <Panel className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-dark dark:text-light">
-          O meu trabalho
-        </h2>
+    <Panel
+      title="O meu trabalho"
+      className="gap-5"
+      actions={
         <Link
           to={routsNameMain.work.tasks}
-          className="text-sm text-primary-200 hover:underline"
+          className="text-sm text-primary-300 hover:underline dark:text-primary-100"
         >
           Ver todas as tarefas
         </Link>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <CountTile
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard
+          className="border border-gray-200 dark:border-gray-700"
           icon={<CheckCircle2 size={18} />}
           label="Tarefas abertas"
-          value={mine.length}
+          value={totals ? totals.open : '—'}
           to={routsNameMain.work.tasks}
         />
-        <CountTile
+        <StatCard
+          className="border border-gray-200 dark:border-gray-700"
           icon={<Timer size={18} />}
-          label="Atrasadas"
-          value={overdue.length}
-          tone={overdue.length > 0 ? 'danger' : 'neutral'}
+          label="Tarefas atrasadas"
+          value={totals ? totals.overdue : '—'}
+          tone={totals && totals.overdue > 0 ? 'danger' : 'neutral'}
           to={routsNameMain.work.tasks}
         />
-        <CountTile
+        <StatCard
+          className="border border-gray-200 dark:border-gray-700"
           icon={<FolderKanban size={18} />}
           label="Projectos"
           value={myProjects.length}
@@ -112,7 +153,7 @@ export function MyWorkPanel() {
         <p className="py-6 text-center text-sm text-gray-500">
           A carregar o seu trabalho…
         </p>
-      ) : mine.length === 0 ? (
+      ) : mine.length === 0 && totals?.open === 0 ? (
         <EmptyState
           icon={<CheckCircle2 size={32} />}
           title="Não tem tarefas abertas"
@@ -154,45 +195,6 @@ export function MyWorkPanel() {
         </div>
       )}
     </Panel>
-  )
-}
-
-function CountTile({
-  icon,
-  label,
-  value,
-  to,
-  tone = 'neutral'
-}: {
-  icon: React.ReactNode
-  label: string
-  value: number
-  to: string
-  tone?: 'neutral' | 'danger'
-}) {
-  return (
-    <Link
-      to={to}
-      className="flex items-center gap-3 rounded-lg border border-gray-200 p-4 transition-colors hover:border-primary-200 dark:border-gray-700"
-    >
-      <span
-        className={
-          tone === 'danger' && value > 0
-            ? 'text-red-600 dark:text-red-400'
-            : 'text-gray-500 dark:text-gray-400'
-        }
-      >
-        {icon}
-      </span>
-      <span className="min-w-0">
-        <span className="block text-2xl font-semibold leading-none text-dark dark:text-light">
-          {value}
-        </span>
-        <span className="block text-xs text-gray-500 dark:text-gray-400">
-          {label}
-        </span>
-      </span>
-    </Link>
   )
 }
 

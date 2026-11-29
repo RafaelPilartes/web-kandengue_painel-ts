@@ -1,49 +1,28 @@
 // viewModels/DocumentViewModel.ts
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCursorList } from '@/hooks/useCursorList'
 import { documentUseCase } from '@/domain/usecases/documentUseCase'
 import { DocumentEntity } from '@/core/entities/Document'
-import type { ListResponseType } from '@/interfaces/IApiResponse'
 import { firebaseCollections } from '@/constants/firebaseCollections'
 import { withAudit } from '@/observability/audit'
+import { filterDocsBy } from '@/helpers/documents'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 
-export function useDocumentsViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
-  filters?: Partial<DocumentEntity>
-) {
+/**
+ * Mutations, fetchers and helpers of documents — no list query, so a caller
+ * that only acts does not fire a list read.
+ */
+export function useDocumentsActions() {
   const queryClient = useQueryClient()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de documentos */
-  const {
-    data: documentsResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<DocumentEntity[]>>({
-    queryKey: [
-      firebaseCollections.documents.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () => documentUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 1000 * 60 // cache 1min
-  })
 
   /** Buscar lista de documentos por field */
   const fetchAllDocumentsByField = async (
     field: FieldPath<DocumentEntity>,
     value: any,
-    limit?: number,
-    offset?: number
+    limit?: number
   ) => {
     try {
-      return await documentUseCase.executeGetAllByField(field, value, limit, offset)
+      return await documentUseCase.executeGetAllByField(field, value, limit)
     } catch (err) {
       console.error('Erro ao buscar documentos por campo:', err)
       return null
@@ -171,21 +150,7 @@ export function useDocumentsViewModel(
     }
   }
 
-  // Calculate Driver Earnings
-  function filterDocsBy(
-    documents: DocumentEntity[],
-    key: keyof DocumentEntity,
-    prop: string
-  ): DocumentEntity[] {
-    return documents.filter(document => document?.[key] === prop)
-  }
-
   return {
-    documents: documentsResponse?.data ?? [],
-    pagination: documentsResponse?.pagination,
-    loading,
-    error,
-    refresh: refetch,
 
     fetchAllDocumentsByField,
     fetchOneDocumentsByField,
@@ -198,4 +163,72 @@ export function useDocumentsViewModel(
     updateDocument,
     deleteDocument
   }
+}
+
+
+
+const DOCUMENTS_PAGE_SIZE = 20
+/** One driver has a handful of documents: a single bounded read is enough. */
+const DRIVER_DOCUMENTS_LIMIT = 50
+
+export interface DocumentQueueFilters {
+  status?: DocumentEntity['status']
+  type?: DocumentEntity['type']
+  /** Driver id; switches the query to the (user.id, created_at) index. */
+  driverId?: string
+}
+
+const documentKeys = {
+  list: (f: DocumentQueueFilters) => [firebaseCollections.documents.root, 'queue', f] as const,
+  count: (f: DocumentQueueFilters) => [firebaseCollections.documents.root, 'queue-count', f] as const
+}
+
+/**
+ * The "documents to validate" queue, newest first.
+ *
+ * - without a driver: `status [+ type] + created_at desc`, server side, with a
+ *   cursor (the three composite indexes in `firestore.indexes.json`: status, status+type and type, each with created_at desc);
+ * - with a driver: `user.id + created_at desc` (the index that already
+ *   existed) and status/type are applied here, on the page read — one driver
+ *   has few documents, so this saves two more indexes.
+ */
+export function useDocumentsList({ status, type, driverId }: DocumentQueueFilters) {
+  const filters = driverId
+    ? ({ 'user.id': driverId } as unknown as Partial<DocumentEntity>)
+    : ({ status, type } as Partial<DocumentEntity>)
+
+  const list = useCursorList<DocumentEntity>({
+    queryKey: documentKeys.list({ status, type, driverId }),
+    fetchPage: after =>
+      documentUseCase.executeGetPage({
+        filters,
+        orderDirection: 'desc',
+        limit: driverId ? DRIVER_DOCUMENTS_LIMIT : DOCUMENTS_PAGE_SIZE,
+        after
+      })
+  })
+
+  const items = driverId
+    ? list.items.filter(
+        doc => (!status || doc.status === status) && (!type || doc.type === type)
+      )
+    : list.items
+  return { ...list, items }
+}
+
+/**
+ * Server total for the queue filters. With a driver, the filters are only
+ * equalities (user.id, status, type), which need no composite index.
+ */
+export function useDocumentsCount({ status, type, driverId }: DocumentQueueFilters) {
+  return useQuery({
+    queryKey: documentKeys.count({ status, type, driverId }),
+    queryFn: () =>
+      documentUseCase.executeCount({
+        filters: (driverId
+          ? { 'user.id': driverId, status, type }
+          : { status, type }) as unknown as Partial<DocumentEntity>
+      }),
+    staleTime: 1000 * 60
+  })
 }

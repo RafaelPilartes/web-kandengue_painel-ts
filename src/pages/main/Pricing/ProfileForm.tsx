@@ -1,20 +1,26 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { AlertTriangle, ArrowLeft, Plus, Save, Trash2 } from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
 import { Spinner } from 'phosphor-react'
-import { AppModal } from '@/components/modal/AppModal'
-import { Breadcrumbs } from '@/components/Breadcrumbs'
+import { ConfirmModal, type ConfirmResult } from '@/components/modal/ConfirmModal'
+import { CopyField } from '@/components/CopyField'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { FormField, SelectField } from '@/components/ui/field'
+import { FarePreview } from '@/components/ui/fare-preview'
+import { PageHeader } from '@/components/ui/page-header'
+import { Panel } from '@/components/ui/panel'
+import { SettingsGroup } from '@/components/ui/settings-group'
 import { routsNameMain } from '@/constants/routsName'
-import { usePricingProfilesViewModel } from '@/viewModels/PricingViewModel'
-import type {
-  PricingProfileInput,
-  PricingProfileView
-} from '@/core/interfaces/IPricingRepository'
+import {
+  useAdminRegionsViewModel,
+  usePricingProfilesViewModel
+} from '@/viewModels/PricingViewModel'
 import { showToast } from '@/utils/toasts'
+import { formatKwanza } from '@/utils/number'
 import {
   DEFAULT_DISCOUNT_DRIVER_SHARE_PERCENT,
   DEFAULT_MIN_FINAL_FARE_PERCENT,
-  DEFAULT_REGION,
   RIDE_TYPE_LABELS,
   VEHICLE_TYPE_LABELS
 } from '@rafaelpilartes/kandengue-shared/constants'
@@ -25,119 +31,69 @@ import {
 } from '@rafaelpilartes/kandengue-shared/enums'
 import {
   pricingProfileId,
+  parseClockTime,
   validatePricingProfile,
   vehicleTypesForRide
 } from '@rafaelpilartes/kandengue-shared/functions'
-import type { RateBandInterface } from '@rafaelpilartes/kandengue-shared/interfaces'
+import {
+  bandIndexAtMinute,
+  bandTitle,
+  buildProfileDiff,
+  buildRideEffects,
+  emptyState,
+  formToInput,
+  hasBigChange,
+  mapProfileError,
+  previewFare,
+  profileToForm,
+  type FormState
+} from '@/utils/pricingProfileForm'
+import { ProfileReview } from './ProfileReview'
+import { BandsSection } from './bands/BandsSection'
 
 // A validação é a da lib, a correr no browser antes de gravar — as faixas a
 // cobrir as 24 h sem sobreposição, os payouts a somar 100, a combinação
 // corrida × veículo a existir. A API corre-a outra vez ao gravar.
 
-const inputClasses =
-  'w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-900 dark:text-white text-sm focus:ring-4 focus:ring-primary-500/10 focus:border-primary-500 outline-none shadow-sm disabled:bg-gray-50 disabled:text-gray-500 disabled:cursor-not-allowed'
+const NBSP = ' '
 
-// As faixas de produção das entregas, como ponto de partida de um perfil novo.
-const DEFAULT_BANDS: RateBandInterface[] = [
-  { start_time: '06:30', end_time: '17:31', base_fare: 750, price_per_km: 200, price_per_minute: 50, wait_time_free_minutes: 5 },
-  { start_time: '17:31', end_time: '06:30', base_fare: 1000, price_per_km: 250, price_per_minute: 75, wait_time_free_minutes: 5 }
-]
-
-type FormState = {
-  region: string
-  ride_type: RideType
-  vehicle_type: VehicleType
-  rate_bands: RateBandInterface[]
-  min_fare: number
-  insurance_percent: number
-  driver_percent: number
-  company_percent: number
-  pension_fund_percent: number
-  max_surcharge_percent: number
-  min_final_fare_percent: number
-  discount_driver_share_percent: number
-  utc_offset_minutes: number
-  active: boolean
-  note: string
+// Module-level so the dialog's focus effect does not re-run on every render.
+const NOTE_REASON = {
+  label: 'Nota para o registo (opcional)',
+  hint: 'Fica no histórico de preços com o seu nome.',
+  placeholder: 'ex.: subida acordada com a direcção a 20/11',
+  minLength: 0,
+  // The API refuses a note longer than 300 characters.
+  maxLength: 300
 }
 
-const emptyState: FormState = {
-  region: DEFAULT_REGION,
-  ride_type: 'delivery',
-  vehicle_type: 'motorcycle',
-  rate_bands: DEFAULT_BANDS,
-  min_fare: 0,
-  insurance_percent: 5,
-  driver_percent: 80,
-  company_percent: 15,
-  pension_fund_percent: 5,
-  max_surcharge_percent: 100,
-  min_final_fare_percent: DEFAULT_MIN_FINAL_FARE_PERCENT,
-  discount_driver_share_percent: DEFAULT_DISCOUNT_DRIVER_SHARE_PERCENT,
-  utc_offset_minutes: 60,
-  active: false,
-  note: ''
-}
-
-function profileToForm(p: PricingProfileView): FormState {
-  return {
-    region: p.region,
-    ride_type: p.ride_type,
-    vehicle_type: p.vehicle_type,
-    rate_bands: p.rate_bands,
-    min_fare: p.min_fare,
-    insurance_percent: p.insurance_percent,
-    driver_percent: p.payouts.driver_percent,
-    company_percent: p.payouts.company_percent,
-    pension_fund_percent: p.payouts.pension_fund_percent,
-    max_surcharge_percent: p.max_surcharge_percent,
-    min_final_fare_percent: p.min_final_fare_percent ?? DEFAULT_MIN_FINAL_FARE_PERCENT,
-    discount_driver_share_percent:
-      p.discount_driver_share_percent ?? DEFAULT_DISCOUNT_DRIVER_SHARE_PERCENT,
-    utc_offset_minutes: p.utc_offset_minutes,
-    active: p.active,
-    note: ''
-  }
-}
-
-function formToInput(form: FormState): PricingProfileInput {
-  return {
-    region: form.region.trim(),
-    ride_type: form.ride_type,
-    vehicle_type: form.vehicle_type,
-    rate_bands: form.rate_bands,
-    min_fare: Number(form.min_fare),
-    insurance_percent: Number(form.insurance_percent),
-    payouts: {
-      driver_percent: Number(form.driver_percent),
-      company_percent: Number(form.company_percent),
-      pension_fund_percent: Number(form.pension_fund_percent)
-    },
-    max_surcharge_percent: Number(form.max_surcharge_percent),
-    min_final_fare_percent: Number(form.min_final_fare_percent),
-    discount_driver_share_percent: Number(form.discount_driver_share_percent),
-    utc_offset_minutes: Number(form.utc_offset_minutes),
-    active: form.active,
-    note: form.note.trim() || undefined
-  }
-}
-
-function Field({
-  label,
-  hint,
-  children
+function ActiveSwitch({
+  checked,
+  onChange
 }: {
-  label: string
-  hint?: string
-  children: React.ReactNode
+  checked: boolean
+  onChange: (value: boolean) => void
 }) {
   return (
-    <label className="flex flex-col gap-1">
-      <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">
-        {label}
-      </span>
-      {children}
-      {hint && <span className="text-xs text-gray-400">{hint}</span>}
+    <label className="inline-flex cursor-pointer items-center gap-3 text-sm font-medium text-dark dark:text-light">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label="Perfil activo"
+        onClick={() => onChange(!checked)}
+        className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-200 focus-visible:ring-offset-2 ${
+          checked ? 'bg-emerald-600' : 'bg-gray-300 dark:bg-gray-600'
+        }`}
+      >
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+            checked ? 'translate-x-5' : 'translate-x-0'
+          }`}
+        />
+      </button>
+      {checked ? 'Activo' : 'Inactivo'}
     </label>
   )
 }
@@ -149,6 +105,7 @@ export function PricingProfileFormPage() {
   const isEdit = !!profileId
 
   const { profiles, loading, saveProfile } = usePricingProfilesViewModel()
+  const { regions } = useAdminRegionsViewModel()
   const [form, setForm] = useState<FormState>(() => {
     const ride = search.get('ride') as RideType | null
     const vehicle = search.get('vehicle') as VehicleType | null
@@ -169,7 +126,13 @@ export function PricingProfileFormPage() {
     }
   })
   const [submitting, setSubmitting] = useState(false)
-  const [confirmActivation, setConfirmActivation] = useState(false)
+  const [reviewOpen, setReviewOpen] = useState(false)
+  const [saveError, setSaveError] = useState<string | undefined>()
+  // The preview's own inputs: a ride of X km with Y min of waiting, in a band.
+  const [previewKm, setPreviewKm] = useState(5)
+  const [previewWait, setPreviewWait] = useState(0)
+  // Local time of the ride, in the profile's own time zone.
+  const [previewTime, setPreviewTime] = useState('12:00')
 
   const existing = useMemo(
     () => (isEdit ? profiles.find(p => p.id === profileId) ?? null : null),
@@ -206,22 +169,83 @@ export function PricingProfileFormPage() {
 
   const allowedVehicles = vehicleTypesForRide(form.ride_type)
   const derivedId = pricingProfileId(form.region, form.ride_type, form.vehicle_type)
+  const regionName = regions.find(r => r.code === form.region)?.name ?? form.region
+  const serviceLabel = `${RIDE_TYPE_LABELS[form.ride_type]} · ${VEHICLE_TYPE_LABELS[form.vehicle_type]}`
+  const humanName = `${regionName} · ${serviceLabel}`
 
-  // Os erros da lib, ao vivo: o admin vê o que falta antes de carregar em gravar.
+  const input = useMemo(() => formToInput(form), [form])
+  const savedInput = useMemo(
+    () => (existing ? formToInput(profileToForm(existing)) : null),
+    [existing]
+  )
+
+  // The lib's errors, live, each one with the Portuguese name of its field.
   const errors = useMemo(() => {
-    const { note, ...fields } = formToInput(form)
+    const { note, ...fields } = input
     void note // a nota é da auditoria, não do perfil
-    return validatePricingProfile({ ...fields, id: derivedId, version: 0 })
-  }, [form, derivedId])
+    return validatePricingProfile({ ...fields, id: derivedId, version: 0 }).map(
+      mapProfileError
+    )
+  }, [input, derivedId])
+
+  const errorOf = (key: string) => errors.find(e => e.field === key)?.message
+  const looseErrors = errors.filter(
+    e => !e.field || e.field === 'bands' || e.field === 'service'
+  )
+
+  const diff = useMemo(
+    () => (savedInput ? buildProfileDiff(savedInput, input) : []),
+    [savedInput, input]
+  )
+  // A new profile always has something to save; an existing one only when it differs.
+  // A profile marked for review can be confirmed without touching a number:
+  // saving is what removes the mark.
+  const hasChanges = isEdit ? diff.length > 0 || needsReview : true
+  const effects = useMemo(
+    () => (reviewOpen ? buildRideEffects(savedInput, input) : []),
+    [reviewOpen, savedInput, input]
+  )
+
+  // The band the ride falls in, by the lib's own resolver; a gap falls back to the first.
+  const previewMinute = /^\d\d:\d\d$/.test(previewTime)
+    ? parseClockTime(previewTime as Parameters<typeof parseClockTime>[0])
+    : null
+  const appliedBand =
+    previewMinute === null ? null : bandIndexAtMinute(form.rate_bands, previewMinute)
+  const bandIndex = Math.min(appliedBand ?? 0, form.rate_bands.length - 1)
+  const preview = useMemo(
+    () => previewFare(input, {
+        distance_km: previewKm,
+        wait_minutes: previewWait,
+        bandIndex,
+        minuteOfDay: previewMinute ?? undefined
+      }),
+    [input, previewKm, previewWait, bandIndex, previewMinute]
+  )
+  // A saved profile that is off sells nothing, so there is no "before" price.
+  const previousInactive = !!savedInput && !savedInput.active
+  const previousTotal = useMemo(() => {
+    if (!savedInput || !savedInput.active) return null
+    const before = previewFare(savedInput, {
+      distance_km: previewKm,
+      wait_minutes: previewWait,
+      bandIndex,
+      minuteOfDay: previewMinute ?? undefined
+    })
+    return before.ok ? before.fare.total : null
+  }, [savedInput, previewKm, previewWait, bandIndex, previewMinute])
+
+  // "With insurance the passenger pays at least X": the lib's own total for a 0 km ride.
+  const minimumWithInsurance = useMemo(() => {
+    if (!(input.min_fare > 0) || errors.length > 0) return null
+    const result = previewFare(input, { distance_km: 0, wait_minutes: 0, bandIndex })
+    return result.ok && (result.fare.breakdown.min_fare_adjustment ?? 0) > 0
+      ? result.fare.total
+      : null
+  }, [input, errors.length, bandIndex])
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm(prev => ({ ...prev, [key]: value }))
-
-  const updateBand = (index: number, patch: Partial<RateBandInterface>) =>
-    setForm(prev => ({
-      ...prev,
-      rate_bands: prev.rate_bands.map((band, i) => (i === index ? { ...band, ...patch } : band))
-    }))
 
   const handleRideChange = (rideType: RideType) => {
     const allowed = vehicleTypesForRide(rideType)
@@ -232,30 +256,49 @@ export function PricingProfileFormPage() {
     }))
   }
 
-  const performSave = async () => {
+  const performSave = async (note: string) => {
     setSubmitting(true)
+    setSaveError(undefined)
     try {
-      const saved = await saveProfile.mutateAsync(formToInput(form))
-      showToast('success', `Perfil ${saved.id} gravado (v${saved.version})`)
-      navigate(routsNameMain.pricing.profiles)
+      const saved = await saveProfile.mutateAsync(formToInput({ ...form, note }))
+      showToast('success', `Gravado — ${humanName} passou a v${saved.version}.`)
+      setReviewOpen(false)
+      navigate(
+        `${routsNameMain.pricing.profiles}?region=${encodeURIComponent(form.region)}`
+      )
     } catch (err) {
-      showToast('error', (err as Error).message || 'Não foi possível gravar o perfil')
+      // The dialog stays open with the message inside it, so what was typed is not lost.
+      setSaveError((err as Error).message || 'Não foi possível gravar o perfil.')
     } finally {
       setSubmitting(false)
     }
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleResolve = (result: ConfirmResult) => {
+    if (submitting) return
+    if (result === false) {
+      setReviewOpen(false)
+      setSaveError(undefined)
+      return
+    }
+    void performSave(typeof result === 'object' ? result.reason : '')
+  }
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    // `noValidate` keeps the browser's bubbles off the screen's own messages,
+    // but its number rules (integers in Kz, 0.1 steps in %) still apply.
+    if (!e.currentTarget.checkValidity()) {
+      e.currentTarget.reportValidity()
+      return
+    }
     if (errors.length > 0) {
-      showToast('error', 'O perfil tem erros. Corrige-os antes de gravar.')
+      showToast('error', 'O perfil tem erros. Corrija-os antes de gravar.')
       return
     }
-    if (requiresActivationConfirm) {
-      setConfirmActivation(true)
-      return
-    }
-    void performSave()
+    if (!hasChanges) return
+    setSaveError(undefined)
+    setReviewOpen(true)
   }
 
   if (isEdit && loading) {
@@ -269,44 +312,58 @@ export function PricingProfileFormPage() {
   if (isEdit && !loading && !existing) {
     return (
       <div className="flex flex-col gap-4">
-        <p className="text-gray-600">Perfil {profileId} não encontrado.</p>
-        <Link to={routsNameMain.pricing.profiles} className="text-primary-200 hover:underline">
+        <p className="text-gray-600 dark:text-gray-300">Perfil não encontrado.</p>
+        <Link to={routsNameMain.pricing.profiles} className="text-primary-300 hover:underline dark:text-primary-100">
           Voltar aos perfis
         </Link>
       </div>
     )
   }
 
+  const backTo = `${routsNameMain.pricing.profiles}?region=${encodeURIComponent(form.region)}`
+  const advancedDiffers = [
+    form.max_surcharge_percent !== emptyState.max_surcharge_percent,
+    form.min_final_fare_percent !== DEFAULT_MIN_FINAL_FARE_PERCENT,
+    form.discount_driver_share_percent !== DEFAULT_DISCOUNT_DRIVER_SHARE_PERCENT,
+    form.utc_offset_minutes !== emptyState.utc_offset_minutes
+  ].filter(Boolean).length
+  const payoutSum = form.driver_percent + form.company_percent + form.pension_fund_percent
+  const payoutOk = Math.abs(payoutSum - 100) <= 1e-3
+  const surchargeCap = Number.isFinite(form.max_surcharge_percent) ? form.max_surcharge_percent : 0
+
   return (
-    <form onSubmit={handleSubmit} className="w-full flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <Breadcrumbs
-            items={[
-              { label: 'Preços' },
-              { label: 'Perfis de preço', to: routsNameMain.pricing.profiles },
-              { label: isEdit ? 'Editar' : 'Novo' }
-            ]}
-          />
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
-            {isEdit ? `Editar ${profileId}` : 'Novo perfil de preço'}
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 font-mono">{derivedId}</p>
-        </div>
-        <Link
-          to={routsNameMain.pricing.profiles}
-          className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 dark:text-gray-300"
-        >
-          <ArrowLeft size={16} /> Voltar
-        </Link>
-      </div>
+    <form onSubmit={handleSubmit} className="flex w-full flex-col gap-6" noValidate>
+      <PageHeader
+        title={isEdit ? humanName : 'Novo perfil de preço'}
+        description={
+          isEdit
+            ? `O preço que o passageiro vê ao pedir este serviço (${serviceLabel}) em ${regionName}.`
+            : 'Escolha o serviço e defina os preços. Só os perfis activos entram na cotação.'
+        }
+        meta={
+          existing
+            ? `Versão ${existing.version}${existing.updated_at ? ` · actualizado a ${existing.updated_at.toLocaleDateString('pt-AO', { day: '2-digit', month: 'short', year: 'numeric' })}` : ''}`
+            : undefined
+        }
+        breadcrumbs={[
+          { label: 'Preços' },
+          { label: 'Perfis de preço', to: routsNameMain.pricing.profiles },
+          { label: isEdit ? regionName : 'Novo perfil' }
+        ]}
+        backTo={backTo}
+        backLabel="Perfis de preço"
+        status={needsReview ? <Badge tone="warning">Preços por rever</Badge> : undefined}
+        actions={
+          <ActiveSwitch checked={form.active} onChange={v => update('active', v)} />
+        }
+      />
 
       {needsReview && (
-        <div className="p-4 rounded-xl bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800/50 flex flex-row items-start gap-2">
+        <div className="flex flex-row items-start gap-2 rounded-md border border-orange-200 bg-orange-50 p-4 dark:border-orange-800/50 dark:bg-orange-900/20">
           <AlertTriangle
             size={16}
-            className="mt-0.5 text-orange-600 dark:text-orange-400 shrink-0"
-            aria-hidden
+            className="mt-0.5 shrink-0 text-orange-600 dark:text-orange-400"
+            aria-hidden="true"
           />
           <div className="flex flex-col gap-1">
             <span className="text-sm font-semibold text-orange-900 dark:text-orange-200">
@@ -315,283 +372,311 @@ export function PricingProfileFormPage() {
             <span className="text-xs text-orange-800 dark:text-orange-300">
               Este perfil foi criado automaticamente com os valores de Luanda e
               ninguém os confirmou para esta província. Ao gravar, a marca
-              desaparece — grava só depois de olhar para os números.
+              desaparece — grave só depois de olhar para os números.
             </span>
           </div>
         </div>
       )}
 
-      {/* Identidade */}
-      <section className="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-xl p-5 grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Field label="Região" hint="Código ISO 3166-2:AO, ex.: AO-LUA">
-          <input
-            className={inputClasses}
-            value={form.region}
-            disabled={isEdit}
-            onChange={e => update('region', e.target.value.toUpperCase())}
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="flex min-w-0 flex-col gap-6">
+          {!isEdit && (
+            <Panel title="Que serviço" description="Não se muda depois: para outro serviço, cria-se outro perfil.">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <SelectField
+                  label="Província"
+                  value={form.region}
+                  error={errorOf('service')}
+                  onChange={e => update('region', e.target.value)}
+                  options={[
+                    ...(regions.some(r => r.code === form.region)
+                      ? []
+                      : [{ value: form.region, label: form.region }]),
+                    ...regions.map(r => ({ value: r.code, label: r.name }))
+                  ]}
+                />
+                <SelectField
+                  label="Tipo de corrida"
+                  value={form.ride_type}
+                  onChange={e => handleRideChange(e.target.value as RideType)}
+                  options={RIDE_TYPES.map(t => ({ value: t, label: RIDE_TYPE_LABELS[t] }))}
+                />
+                <SelectField
+                  label="Veículo"
+                  hint="Só as combinações que existem."
+                  value={form.vehicle_type}
+                  onChange={e => update('vehicle_type', e.target.value as VehicleType)}
+                  options={allowedVehicles.map(v => ({ value: v, label: VEHICLE_TYPE_LABELS[v] }))}
+                />
+              </div>
+            </Panel>
+          )}
+
+          <BandsSection
+            bands={form.rate_bands}
+            onChange={bands => update('rate_bands', bands)}
+            error={errorOf('bands')}
           />
-        </Field>
-        <Field label="Tipo de corrida">
-          <select
-            className={inputClasses}
-            value={form.ride_type}
-            disabled={isEdit}
-            onChange={e => handleRideChange(e.target.value as RideType)}
-          >
-            {RIDE_TYPES.map(t => (
-              <option key={t} value={t}>
-                {RIDE_TYPE_LABELS[t]}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Veículo" hint="Só as combinações válidas">
-          <select
-            className={inputClasses}
-            value={form.vehicle_type}
-            disabled={isEdit}
-            onChange={e => update('vehicle_type', e.target.value as VehicleType)}
-          >
-            {allowedVehicles.map(v => (
-              <option key={v} value={v}>
-                {VEHICLE_TYPE_LABELS[v]}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Estado" hint="Só os activos entram na cotação">
-          <label className="inline-flex items-center gap-2 py-2 text-sm text-gray-800 dark:text-gray-100">
-            <input
-              type="checkbox"
-              checked={form.active}
-              onChange={e => update('active', e.target.checked)}
-            />
-            {form.active ? 'Activo' : 'Inactivo'}
-          </label>
-        </Field>
-      </section>
 
-      {/* Faixas horárias */}
-      <section className="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-xl p-5 flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
-            Faixas horárias
-          </h2>
-          <button
-            type="button"
-            onClick={() =>
-              update('rate_bands', [
-                ...form.rate_bands,
-                { start_time: '00:00', end_time: '00:00', base_fare: 0, price_per_km: 0, price_per_minute: 0, wait_time_free_minutes: 0 }
-              ])
+          <Panel
+            title="Preço mínimo"
+            description="Uma corrida curta nunca fica abaixo deste valor. Aplica-se antes do seguro."
+          >
+            <div className="max-w-md">
+              <FormField
+                label="Mínimo por corrida"
+                unit="Kz"
+                type="number"
+                min={0}
+                hint="0 = sem mínimo. O seguro soma-se por cima: com 1 500 Kz e seguro de 5 %, o passageiro paga 1 575 Kz."
+                value={form.min_fare}
+                error={errorOf('min_fare')}
+                onChange={e => update('min_fare', Number(e.target.value))}
+              />
+            </div>
+            {minimumWithInsurance !== null && (
+              <p className="text-sm text-gray-700 dark:text-gray-200">
+                Com o seguro de {form.insurance_percent}{NBSP}%, uma corrida curta custa ao
+                passageiro <strong>{formatKwanza(minimumWithInsurance)}</strong>.
+              </p>
+            )}
+          </Panel>
+
+          <Panel
+            title="Para onde vai o dinheiro"
+            description="Como se divide o subtotal. O seguro não se divide."
+          >
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <FormField
+                label="Motorista"
+                unit="%"
+                type="number"
+                min={0}
+                max={100}
+                step="0.1"
+                hint="Do subtotal da corrida."
+                value={form.driver_percent}
+                error={errorOf('driver_percent')}
+                onChange={e => update('driver_percent', Number(e.target.value))}
+              />
+              <FormField
+                label="Empresa"
+                unit="%"
+                type="number"
+                min={0}
+                max={100}
+                step="0.1"
+                hint="Fica também com os cêntimos dos arredondamentos."
+                value={form.company_percent}
+                error={errorOf('company_percent')}
+                onChange={e => update('company_percent', Number(e.target.value))}
+              />
+              <FormField
+                label="Fundo de pensões"
+                unit="%"
+                type="number"
+                min={0}
+                max={100}
+                step="0.1"
+                hint="Não paga parte de nenhum desconto."
+                value={form.pension_fund_percent}
+                error={errorOf('pension_fund_percent')}
+                onChange={e => update('pension_fund_percent', Number(e.target.value))}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <div
+                className="flex h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"
+                aria-hidden="true"
+              >
+                <span className="bg-emerald-600" style={{ width: `${Math.min(100, Math.max(0, form.driver_percent))}%` }} />
+                <span className="bg-sky-600" style={{ width: `${Math.min(100, Math.max(0, form.company_percent))}%` }} />
+                <span className="bg-amber-500" style={{ width: `${Math.min(100, Math.max(0, form.pension_fund_percent))}%` }} />
+              </div>
+              <p
+                className={`text-xs ${payoutOk ? 'text-gray-600 dark:text-gray-300' : 'text-primary-300 dark:text-primary-100'}`}
+                role={payoutOk ? undefined : 'alert'}
+              >
+                Os três somam 100{NBSP}%. Agora somam {Math.round(payoutSum * 100) / 100}{NBSP}%
+                {payoutOk ? ' ✓' : '.'}
+              </p>
+              {errorOf('payouts') && (
+                <p className="text-xs text-primary-300 dark:text-primary-100">{errorOf('payouts')}</p>
+              )}
+            </div>
+          </Panel>
+
+          <Panel title="Seguro" description="Cobrado por cima do subtotal; não se divide.">
+            <div className="max-w-md">
+              <FormField
+                label="Seguro"
+                unit="% do subtotal"
+                type="number"
+                min={0}
+                max={100}
+                step="0.1"
+                hint="Não entra na divisão com o motorista."
+                value={form.insurance_percent}
+                error={errorOf('insurance_percent')}
+                onChange={e => update('insurance_percent', Number(e.target.value))}
+              />
+            </div>
+          </Panel>
+
+          <SettingsGroup
+            title="Avançado"
+            description="Definições que protegem casos raros. Raramente se mudam."
+            advanced={{
+              label: `Mostrar as 4 definições${advancedDiffers > 0 ? ` (${advancedDiffers} diferente${advancedDiffers > 1 ? 's' : ''} do habitual)` : ''}`,
+              defaultOpen:
+                !!errorOf('max_surcharge_percent') ||
+                !!errorOf('min_final_fare_percent') ||
+                !!errorOf('discount_driver_share_percent'),
+              children: (
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <FormField
+                    label="Tecto dos acréscimos"
+                    unit="% de partida + km"
+                    type="number"
+                    min={0}
+                    hint="Por muitas regras que se somem (chuva, hora de ponta), o acréscimo não passa disto."
+                    value={form.max_surcharge_percent}
+                    error={errorOf('max_surcharge_percent')}
+                    onChange={e => update('max_surcharge_percent', Number(e.target.value))}
+                  />
+                  <FormField
+                    label="Garantia ao motorista no fecho"
+                    unit="% do cotado"
+                    type="number"
+                    min={0}
+                    max={100}
+                    hint="Se a viagem real for mais curta do que a rota, o subtotal não desce abaixo desta parte do que foi cotado."
+                    value={form.min_final_fare_percent}
+                    error={errorOf('min_final_fare_percent')}
+                    onChange={e => update('min_final_fare_percent', Number(e.target.value))}
+                  />
+                  <FormField
+                    label="Parte do desconto paga pelo motorista"
+                    unit="% do desconto"
+                    type="number"
+                    min={0}
+                    max={100}
+                    hint="Numa promoção, o resto sai da empresa; o fundo nunca absorve."
+                    value={form.discount_driver_share_percent}
+                    error={errorOf('discount_driver_share_percent')}
+                    onChange={e => update('discount_driver_share_percent', Number(e.target.value))}
+                  />
+                  <FormField
+                    label="Fuso horário"
+                    unit="min de UTC"
+                    type="number"
+                    hint="Angola: 60. Muda a hora a que as faixas começam."
+                    value={form.utc_offset_minutes}
+                    onChange={e => update('utc_offset_minutes', Number(e.target.value))}
+                  />
+                </div>
+              )
+            }}
+          >
+            <p className="text-sm text-gray-600 dark:text-gray-300">
+              Tecto dos acréscimos {form.max_surcharge_percent}{NBSP}% · garantia no fecho{' '}
+              {form.min_final_fare_percent}{NBSP}% · desconto pago pelo motorista{' '}
+              {form.discount_driver_share_percent}{NBSP}% · fuso {form.utc_offset_minutes} min.
+            </p>
+          </SettingsGroup>
+        </div>
+
+        <div className="xl:sticky xl:top-4">
+          <FarePreview
+            distanceKm={previewKm}
+            waitMinutes={previewWait}
+            onDistanceChange={setPreviewKm}
+            onWaitChange={setPreviewWait}
+            time={previewTime}
+            onTimeChange={setPreviewTime}
+            appliedBandLabel={
+              appliedBand === null ? null : bandTitle(form.rate_bands, appliedBand)
             }
-            className="inline-flex items-center gap-1 text-xs font-medium text-primary-200 hover:underline"
-          >
-            <Plus size={14} /> Acrescentar faixa
-          </button>
+            result={preview}
+            previousTotal={previousTotal}
+            previousInactive={previousInactive}
+            hasErrors={errors.length > 0}
+            inactive={!form.active}
+            surchargeCapPercent={surchargeCap}
+            simulatorHref={routsNameMain.pricing.simulator}
+          />
         </div>
-        <p className="text-xs text-gray-500">
-          Têm de cobrir as 24 h sem sobreposição; o fim é exclusivo e pode
-          passar a meia-noite (17:31 → 06:30).
-        </p>
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs uppercase text-gray-500">
-                <th className="px-2 py-2">Início</th>
-                <th className="px-2 py-2">Fim</th>
-                <th className="px-2 py-2">Base (Kz)</th>
-                <th className="px-2 py-2">Por km</th>
-                <th className="px-2 py-2">Por min. espera</th>
-                <th className="px-2 py-2">Min. grátis</th>
-                <th className="px-2 py-2"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {form.rate_bands.map((band, i) => (
-                <tr key={`${i}-${band.start_time}`}>
-                  <td className="px-2 py-1">
-                    <input className={inputClasses} value={band.start_time} onChange={e => updateBand(i, { start_time: e.target.value })} placeholder="HH:mm" />
-                  </td>
-                  <td className="px-2 py-1">
-                    <input className={inputClasses} value={band.end_time} onChange={e => updateBand(i, { end_time: e.target.value })} placeholder="HH:mm" />
-                  </td>
-                  <td className="px-2 py-1">
-                    <input className={inputClasses} type="number" min={0} value={band.base_fare} onChange={e => updateBand(i, { base_fare: Number(e.target.value) })} />
-                  </td>
-                  <td className="px-2 py-1">
-                    <input className={inputClasses} type="number" min={0} value={band.price_per_km} onChange={e => updateBand(i, { price_per_km: Number(e.target.value) })} />
-                  </td>
-                  <td className="px-2 py-1">
-                    <input className={inputClasses} type="number" min={0} value={band.price_per_minute} onChange={e => updateBand(i, { price_per_minute: Number(e.target.value) })} />
-                  </td>
-                  <td className="px-2 py-1">
-                    <input className={inputClasses} type="number" min={0} value={band.wait_time_free_minutes} onChange={e => updateBand(i, { wait_time_free_minutes: Number(e.target.value) })} />
-                  </td>
-                  <td className="px-2 py-1">
-                    <button
-                      type="button"
-                      aria-label="Remover faixa"
-                      disabled={form.rate_bands.length <= 1}
-                      onClick={() => update('rate_bands', form.rate_bands.filter((_, j) => j !== i))}
-                      className="p-2 text-gray-400 hover:text-red-600 disabled:opacity-30"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      </div>
 
-      {/* Mínimo, seguro, repartição, tecto, 75% e 30/70 */}
-      <section className="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-xl p-5 grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Field label="Tarifa mínima (Kz)" hint="0 = sem mínimo">
-          <input className={inputClasses} type="number" min={0} value={form.min_fare} onChange={e => update('min_fare', Number(e.target.value))} />
-        </Field>
-        <Field label="Seguro (%)" hint="Cobrado por cima do subtotal; não se reparte">
-          <input className={inputClasses} type="number" min={0} max={100} step="0.1" value={form.insurance_percent} onChange={e => update('insurance_percent', Number(e.target.value))} />
-        </Field>
-        <Field label="Tecto do acréscimo (%)" hint="Do custo base + distância">
-          <input className={inputClasses} type="number" min={0} value={form.max_surcharge_percent} onChange={e => update('max_surcharge_percent', Number(e.target.value))} />
-        </Field>
-        <Field label="Fuso (min. de UTC)" hint="Angola: 60">
-          <input className={inputClasses} type="number" value={form.utc_offset_minutes} onChange={e => update('utc_offset_minutes', Number(e.target.value))} />
-        </Field>
-        <Field label="Motorista (%)">
-          <input className={inputClasses} type="number" min={0} max={100} step="0.1" value={form.driver_percent} onChange={e => update('driver_percent', Number(e.target.value))} />
-        </Field>
-        <Field label="Empresa (%)">
-          <input className={inputClasses} type="number" min={0} max={100} step="0.1" value={form.company_percent} onChange={e => update('company_percent', Number(e.target.value))} />
-        </Field>
-        <Field label="Fundo de pensões (%)" hint="Os três somam 100">
-          <input className={inputClasses} type="number" min={0} max={100} step="0.1" value={form.pension_fund_percent} onChange={e => update('pension_fund_percent', Number(e.target.value))} />
-        </Field>
-        <div />
-        <Field label="Limite inferior no fecho (%)" hint="O subtotal com a distância real não desce abaixo desta % do cotado">
-          <input className={inputClasses} type="number" min={0} max={100} value={form.min_final_fare_percent} onChange={e => update('min_final_fare_percent', Number(e.target.value))} />
-        </Field>
-        <Field label="Desconto que sai do motorista (%)" hint="O resto sai da empresa; o fundo nunca absorve">
-          <input className={inputClasses} type="number" min={0} max={100} value={form.discount_driver_share_percent} onChange={e => update('discount_driver_share_percent', Number(e.target.value))} />
-        </Field>
-        <Field label="Nota para a auditoria" hint="Opcional">
-          <input className={inputClasses} value={form.note} onChange={e => update('note', e.target.value)} maxLength={300} />
-        </Field>
-      </section>
-
-      {errors.length > 0 && (
-        <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-200 text-sm">
-          <p className="font-semibold mb-1">A validação da lib recusa este perfil:</p>
+      {looseErrors.length > 0 && (
+        <div role="alert" className="rounded-md bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-200">
+          <p className="mb-1 font-semibold">Corrija antes de gravar:</p>
           <ul className="list-disc pl-5">
-            {errors.map(e => (
-              <li key={e}>{e}</li>
+            {looseErrors.map(e => (
+              <li key={e.message}>{e.message}</li>
             ))}
           </ul>
         </div>
       )}
 
-      <div className="flex justify-end gap-2">
-        <Link
-          to={routsNameMain.pricing.profiles}
-          className="px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-sm text-gray-700 dark:text-gray-200"
-        >
-          Cancelar
-        </Link>
-        <button
-          type="submit"
-          disabled={submitting || errors.length > 0}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-200 text-white text-sm font-medium disabled:opacity-50"
-        >
-          {submitting ? <Spinner size={16} className="animate-spin" /> : <Save size={16} />}
-          Gravar perfil
-        </button>
+      <div className="flex flex-col gap-3 rounded-md bg-light p-4 dark:bg-dark md:flex-row md:items-center md:justify-between">
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-sm text-gray-600 dark:text-gray-300" aria-live="polite">
+            {!isEdit
+              ? 'Perfil novo, por gravar.'
+              : diff.length === 0 && needsReview
+                ? 'Preços por confirmar: grave para tirar a marca.'
+                : hasChanges
+                ? `${diff.length} ${diff.length === 1 ? 'alteração por gravar' : 'alterações por gravar'}`
+                : 'Nada para gravar.'}
+          </span>
+          <div className="max-w-xs">
+            <CopyField value={derivedId} />
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to={backTo}
+            className="inline-flex h-10 items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-800 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-gray-700"
+          >
+            Cancelar
+          </Link>
+          <Button type="submit" disabled={errors.length > 0 || !hasChanges || submitting}>
+            Rever e gravar
+          </Button>
+        </div>
       </div>
 
-      {/*
-       * Activating a profile whose prices nobody reviewed is the one action on
-       * this screen that cannot be undone by editing: from the moment it is
-       * saved, passengers in this province are quoted these numbers. It asks
-       * out loud.
-       */}
-      <AppModal
-        isOpen={confirmActivation}
-        onClose={() => setConfirmActivation(false)}
-        title="Activar com preços por rever?"
-        size="md"
-        variant="center"
-        footer={
-          <>
-            <button
-              type="button"
-              onClick={() => setConfirmActivation(false)}
-              className="px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-sm text-gray-700 dark:text-gray-200"
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => {
-                setConfirmActivation(false)
-                void performSave()
-              }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-medium disabled:opacity-50"
-            >
-              {submitting ? (
-                <Spinner size={16} className="animate-spin" />
-              ) : (
-                <AlertTriangle size={16} aria-hidden />
-              )}
-              Sim, activar
-            </button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-3 text-sm text-gray-700 dark:text-gray-200">
-          <p>
-            O perfil{' '}
-            <span className="font-mono font-semibold">{derivedId}</span> está
-            marcado como <strong>preços por rever</strong>: foi criado
-            automaticamente com os valores de Luanda e ninguém os confirmou
-            para esta província.
-          </p>
-          <p>
-            Ao activar, estes preços passam a ser os que os passageiros desta
-            província vêem nas cotações — <strong>imediatamente</strong>.
-          </p>
-          <div className="p-3 rounded-lg bg-gray-50 dark:bg-gray-700/40 flex flex-col gap-1 text-xs">
-            <span>
-              <span className="text-gray-500 dark:text-gray-400">Região:</span>{' '}
-              <span className="font-mono">{form.region}</span>
-            </span>
-            <span>
-              <span className="text-gray-500 dark:text-gray-400">Serviço:</span>{' '}
-              {RIDE_TYPE_LABELS[form.ride_type]} ·{' '}
-              {VEHICLE_TYPE_LABELS[form.vehicle_type]}
-            </span>
-            <span>
-              <span className="text-gray-500 dark:text-gray-400">
-                Tarifa mínima:
-              </span>{' '}
-              {form.min_fare} Kz
-            </span>
-            {form.rate_bands.map(band => (
-              <span key={`${band.start_time}-${band.end_time}`}>
-                <span className="text-gray-500 dark:text-gray-400">
-                  {band.start_time}–{band.end_time}:
-                </span>{' '}
-                {band.base_fare} Kz + {band.price_per_km}/km
-              </span>
-            ))}
-          </div>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            A marca de "preços por rever" sai com esta gravação, e a alteração
-            fica registada com o teu nome.
-          </p>
-        </div>
-      </AppModal>
+      {reviewOpen && (
+        <ConfirmModal
+          isOpen
+          size="lg"
+          title={`Rever alterações — ${humanName}`}
+          tone={requiresActivationConfirm ? 'danger' : 'primary'}
+          confirmLabel={
+            !isEdit
+              ? 'Criar perfil'
+              : requiresActivationConfirm
+                ? 'Sim, activar e gravar'
+                : `Gravar v${(existing?.version ?? 0) + 1}`
+          }
+          cancelLabel="Voltar a editar"
+          busy={submitting}
+          error={saveError}
+          reason={NOTE_REASON}
+          onResolve={handleResolve}
+        >
+          <ProfileReview
+            serviceName={humanName}
+            isNew={!isEdit}
+            rows={diff}
+            effects={effects}
+            bigChange={isEdit && hasBigChange(effects, diff)}
+            needsReviewActivation={requiresActivationConfirm}
+            needsReview={needsReview}
+          />
+        </ConfirmModal>
+      )}
     </form>
   )
 }

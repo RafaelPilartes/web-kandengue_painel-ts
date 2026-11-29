@@ -4,36 +4,38 @@ import { Spinner } from 'phosphor-react'
 
 // Components
 import { Breadcrumbs } from '@/components/Breadcrumbs'
-import ExportToExcel from '@/components/ExportToExcel'
-import { Pagination } from '@/components/Pagination'
+import { ExportListButton } from '@/components/ExportListButton'
+import { ListFooter } from '@/components/ListFooter'
 import { InputWithButton } from '@/components/input/InputWithButton'
-import { SelectCustom } from '@/components/selects/SelectCustom'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
 
 // Data
 import { routsNameMain } from '@/constants/routsName'
-import { rowPerPageOptions, userStatusOptions } from '@/data/selectOption'
+import { userStatusOptions } from '@/data/selectOption'
 
 // ViewModel
-import { useUsersViewModel } from '@/viewModels/UserViewModel'
+import {
+  useUsersList,
+  useUserCount,
+  useUserSearch,
+  fetchUsersPage
+} from '@/viewModels/UserViewModel'
+import { useSearchTerm } from '@/hooks/useSearchTerm'
+import { toUserExportRows } from '@/utils/exportRows'
 import type { UserEntity } from '@/core/entities/User'
 
 export function FinancesPage() {
   // Filtros
-  const [termForSearch, setTermForSearch] = useState<string>('')
+  const search = useSearchTerm()
 
   const [filters, setFilters] = useState<Partial<UserEntity>>()
 
-  // Paginação
-  const [currentPage, setCurrentPage] = useState(0) // página atual (0-based)
-  const [docsPerPage, setDocsPerPage] = useState(8) // limite por página
+  const list = useUsersList({ filters, searchTerm: search.debounced })
+  const { data: count } = useUserCount(filters)
+  const found = useUserSearch(search.active ? search.debounced : '', filters)
 
-  const { users, pagination, isLoadingUsers, dataToExport } = useUsersViewModel(
-    docsPerPage,
-    currentPage * docsPerPage,
-    termForSearch,
-    filters
-  )
+  const users = search.active ? (found.data ?? []) : list.items
+  const isLoadingUsers = search.active ? found.isLoading : list.isLoading
 
   // Consts
   const namePageUppercase = 'Usuários'
@@ -56,14 +58,8 @@ export function FinancesPage() {
         status: valueSelected as UserEntity['status']
       }))
     }
-    setCurrentPage(0) // sempre resetar para página inicial ao filtrar
   }
 
-  // Change rows per page
-  const handleSelectChange = (value: number) => {
-    const rowsPerPage = value === -1 ? 8 : value
-    setDocsPerPage(rowsPerPage)
-  }
 
   return (
     <div className="w-full h-full flex flex-col gap-6">
@@ -96,23 +92,23 @@ export function FinancesPage() {
             Cadastrar {namePageSingular}
           </button>
 
-          <ExportToExcel
-            data={dataToExport}
+          <ExportListButton
+            count={count}
+            fetchPage={(after, limit) => fetchUsersPage({ filters, limit, after })}
+            toRows={toUserExportRows}
             filename="users"
-            sheetName="Useristradores"
-            titlePage="Lista de Useristradores"
-            imageSrc="/logo/logo.png"
-            orientation="landscape"
-            scale={0.8}
+            title="Utilizadores"
+            searchRows={search.active ? users : null}
           />
         </div>
 
         <div className="w-full max-w-sm">
           <InputWithButton
-            onChange={e => setTermForSearch(e.target.value)}
-            placeholder="Pesquisar..."
+            onChange={e => search.setTerm(e.target.value)}
+            // Prefix search: matches the start of the name, phone, email or the exact ID.
+            placeholder="Pesquisar por nome, telefone, email ou ID"
             icon={<IoSearchSharp size={20} />}
-            onButtonClick={() => setCurrentPage(0)} // resetar página ao buscar
+            onButtonClick={() => undefined} // the search runs as you type
           />
         </div>
       </div>
@@ -162,42 +158,14 @@ export function FinancesPage() {
             </tbody>
           </table>
 
-          {/* Footer da tabela */}
-          <div className="pt-4 flex flex-row max-w-s-960:flex-col justify-between items-center max-w-s-960:items-start gap-1 max-w-s-960:gap-3">
-            <p className="text-xs flex flex-row gap-1 whitespace-nowrap">
-              Mostrando
-              <strong>
-                {users?.length ? currentPage * docsPerPage + 1 : 0}
-              </strong>
-              a
-              <strong>
-                {currentPage * docsPerPage + (users?.length ?? 0)}
-              </strong>
-              de
-              <strong>{pagination?.count ?? 0}</strong> {namePageLowercase}
-            </p>
-
-            <div className="flex flex-row justify-center items-center gap-4 mb-3 max-w-s-640:flex-wrap">
-              <div className="flex flex-row max-w-s-640:w-full max-w-s-640:flex-col justify-center items-center gap-4 mb-3 max-w-s-640:flex-wrap">
-                <span className="">Registos por página: </span>
-
-                <span className="max-w-24">
-                  <SelectCustom
-                    options={rowPerPageOptions}
-                    selectedValue={docsPerPage}
-                    onChange={value => handleSelectChange(Number(value))}
-                    padding="2"
-                  />
-                </span>
-              </div>
-              <Pagination
-                currentPage={currentPage}
-                totalDocs={pagination?.count ?? 0}
-                docsPerPage={docsPerPage}
-                onPageChange={setCurrentPage}
-              />
-            </div>
-          </div>
+          <ListFooter
+            count={count}
+            searching={search.active}
+            searchResults={users.length}
+            hasMore={!!list.hasNextPage}
+            loadingMore={list.isFetchingNextPage}
+            onLoadMore={() => list.fetchNextPage()}
+          />
         </div>
       </div>
 

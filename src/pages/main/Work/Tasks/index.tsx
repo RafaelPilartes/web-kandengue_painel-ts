@@ -1,5 +1,5 @@
 import { ClipboardCheck, Columns3, List, Plus } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -10,10 +10,12 @@ import { Panel } from '@/components/ui/panel'
 import type { WorkTask } from '@/modules/Api/rest/work.dao'
 import { showToast } from '@/utils/toasts'
 import {
+  useOpenTask,
   useTaskMutations,
-  useWorkProjects,
-  useWorkTasks
+  useTaskViews,
+  useWorkProjects
 } from '@/viewModels/WorkViewModel'
+import { ListFooter } from '@/components/ListFooter'
 import { useWorkContext } from '../shared'
 import { TaskBoard } from './TaskBoard'
 import { TaskTable } from './TaskTable'
@@ -50,16 +52,16 @@ export function WorkTasksPage() {
     }
   }, [params, setParams])
 
-  const { tasks, isLoading, isError } = useWorkTasks({
-    department_id: departmentId || undefined,
-    project_id: projectId || undefined,
-    assignee_id: assigneeId || undefined
-  })
-  const { move } = useTaskMutations()
-  const open = useMemo(
-    () => tasks.find(t => t.id === openId) ?? null,
-    [tasks, openId]
+  const { board, list, counts, countsError, loaded, isLoading, isError } = useTaskViews(
+    {
+      department_id: departmentId || undefined,
+      project_id: projectId || undefined,
+      assignee_id: assigneeId || undefined
+    },
+    view
   )
+  const { move } = useTaskMutations()
+  const open = useOpenTask(openId, loaded)
   const filtered = !!(departmentId || projectId || assigneeId)
 
   const changeView = (v: View) => {
@@ -170,7 +172,7 @@ export function WorkTasksPage() {
             description="Tente outra vez dentro de momentos."
           />
         </Panel>
-      ) : tasks.length === 0 ? (
+      ) : loaded.length === 0 ? (
         <Panel>
           <EmptyState
             icon={<ClipboardCheck size={36} />}
@@ -193,13 +195,24 @@ export function WorkTasksPage() {
         </Panel>
       ) : view === 'board' ? (
         <TaskBoard
-          tasks={tasks}
+          columns={board}
+          counts={counts}
+          countsError={countsError}
           onOpen={t => setOpenId(t.id)}
           onMove={onMove}
         />
       ) : (
         <Panel>
-          <TaskTable tasks={tasks} onOpen={t => setOpenId(t.id)} />
+          <TaskTable tasks={list.tasks} onOpen={t => setOpenId(t.id)} />
+          <ListFooter
+            count={
+              counts === undefined ? undefined : (counts?.total ?? list.tasks.length)
+            }
+            searching={false}
+            hasMore={list.hasMore}
+            loadingMore={list.loadingMore}
+            onLoadMore={list.loadMore}
+          />
         </Panel>
       )}
 

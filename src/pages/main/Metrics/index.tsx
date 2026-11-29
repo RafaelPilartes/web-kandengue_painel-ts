@@ -1,10 +1,16 @@
 // pages/reports/RidesReports.tsx
-import { useMemo, useState } from 'react'
-import { Breadcrumbs } from '@/components/Breadcrumbs'
-import { routsNameMain } from '@/constants/routsName'
-import { useRidesViewModel } from '@/viewModels/RideViewModel'
-import { formatMoney, formatKwanza } from '@/utils/number'
-import { Bar, Line, Pie } from 'react-chartjs-2'
+import { useMemo, useState } from "react";
+import { PageHeader } from "@/components/ui/page-header";
+import { Panel } from "@/components/ui/panel";
+import { CopyIdButton } from "@/components/CopyIdButton";
+import { StatCard } from "@/components/ui/stat-card";
+import { useChartOptions } from "@/hook/useChartTheme";
+import { routsNameMain } from "@/constants/routsName";
+import { useRidePickups } from "@/viewModels/RideViewModel";
+import { useDailyMetrics } from "@/viewModels/useDailyMetrics";
+import { useEntitiesByIds } from "@/hooks/useEntitiesByIds";
+import { formatAmount, formatKwanza } from "@/utils/number";
+import { Bar, Line, Pie } from "react-chartjs-2";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -15,30 +21,38 @@ import {
   Legend,
   ArcElement,
   PointElement,
-  LineElement
-} from 'chart.js'
-import { rideStatusOptions, rideTypeOptions } from '@/data/selectOption'
-import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
-import { DatePickerCustom } from '@/components/selects/DatePickerCustom'
-import type {
-  BreakdownType,
-  PayoutsBreakdownType,
-  RideFareInterface
-} from '@/interfaces/IRideFare'
-import { monthKey, monthLabel, rangeMonths, toDate } from '@/helpers/metrics'
-import { getRideStatusLabel, getRideTypeLabel } from '@/utils/gettersLabels'
-import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet'
-import { customPickupIcon } from '@/data/customPickupIcon'
+  LineElement,
+  type ChartOptions,
+} from "chart.js";
+import { rideStatusOptions, rideTypeOptions } from "@/data/selectOption";
+import { SelectSearchableCustom } from "@/components/selects/SelectSearchableCustom";
+import { DatePickerCustom } from "@/components/selects/DatePickerCustom";
 import {
-  CheckCircleIcon,
-  Crown,
-  ShieldCheckIcon,
-  XCircleIcon
-} from 'lucide-react'
-import { FaUserGroup } from 'react-icons/fa6'
-import { CurrencyDollar } from 'phosphor-react'
-import { formatDateTimeFromFirestore } from '@/utils/date'
-
+  addDays,
+  luandaDayOf,
+  luandaDayRange,
+} from "@rafaelpilartes/kandengue-shared/functions";
+import {
+  RIDE_TYPES,
+  type RideStatusType,
+  type RideType,
+} from "@rafaelpilartes/kandengue-shared/enums";
+import { RIDE_STATUSES } from "@/constants/rideStatus";
+import {
+  byMonth,
+  latestComputedAt,
+  summaryGapWarning,
+  summaryGaps,
+  updatedAtLabel,
+  sumDays,
+  sumMap,
+  topDrivers as rankTopDrivers,
+} from "@/utils/dailyMetrics";
+import { monthSeries } from "@/utils/dailyCharts";
+import { SummaryStatus } from "@/components/ui/summary-state";
+import { getRideStatusLabel, getRideTypeLabel } from "@/utils/gettersLabels";
+import { MapContainer, Marker, Popup, TileLayer } from "react-leaflet";
+import { customPickupIcon } from "@/data/customPickupIcon";
 // Registrar chart.js
 ChartJS.register(
   CategoryScale,
@@ -49,583 +63,498 @@ ChartJS.register(
   Legend,
   ArcElement,
   PointElement,
-  LineElement
-)
+  LineElement,
+);
+
+/** The daily summaries cover at most this many days at once. */
+const MAX_RANGE_DAYS = 399;
+
+/** 'YYYY-MM-DD' to a number of days, for comparing two Luanda days. */
+const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
 
 export function MetricsPage() {
-  const { rides } = useRidesViewModel(5000)
+  const today = useMemo(() => luandaDayOf(new Date()), []);
 
-  const dateStartMonth = () => {
-    const dateStar = new Date()
-    dateStar.setDate(dateStar.getDate() - 30)
-    return dateStar.toISOString().slice(0, 10)
-  }
-  const dateEndMonth = () => {
-    return new Date().toISOString().slice(0, 10)
-  }
+  // 📌 Filtros locais — as datas são dias de Luanda ('YYYY-MM-DD').
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [typeFilter, setTypeFilter] = useState<string>("all");
+  const [selectedDateStart, setSelectedDateStart] = useState<string>(() =>
+    addDays(today, -30),
+  );
+  const [selectedDateEnd, setSelectedDateEnd] = useState<string>(today);
 
-  // 📌 Filtros locais
-  const [statusFilter, setStatusFilter] = useState<string>('all')
-  const [typeFilter, setTypeFilter] = useState<string>('all')
-  const [selectedDateStart, setSelectedDateStart] =
-    useState<string>(dateStartMonth)
-  const [selectedDateEnd, setSelectedDateEnd] = useState<string>(dateEndMonth)
+  const status = (statusFilter || "all") as "all" | RideStatusType;
+  const type = (typeFilter || "all") as "all" | RideType;
 
-  const convertToDate = (dateString: string) => {
-    const [day, month, year] = dateString.split('/')
-    return new Date(`${year}-${month}-${day}`)
-  }
+  // A cleared or inverted range falls back to something readable instead of
+  // reading nothing; a range wider than the summaries allow is clamped.
+  const { fromDay, toDay, clamped } = useMemo(() => {
+    let from = selectedDateStart || addDays(today, -30);
+    let to = selectedDateEnd || today;
+    if (from > to) [from, to] = [to, from];
+    const tooWide = dayNumber(to) - dayNumber(from) > MAX_RANGE_DAYS;
+    return {
+      fromDay: tooWide ? addDays(to, -MAX_RANGE_DAYS) : from,
+      toDay: to,
+      clamped: tooWide,
+    };
+  }, [selectedDateStart, selectedDateEnd, today]);
 
-  // 🔎 Filtrando
-  const filteredRides = rides.filter(ride => {
-    const rideDateTime = formatDateTimeFromFirestore(
-      ride.created_at as any
-    ).date
+  const summaries = useDailyMetrics(fromDay, toDay);
+  const { docs, isLoading: isLoadingSummaries } = summaries;
+  // Until the summaries are real, every figure derived from them is a dash:
+  // a total that failed or is still loading must not read as 0.
+  const notReady = isLoadingSummaries || summaries.isError;
+  const dash = <T,>(value: T): T | string => (notReady ? "—" : value);
+  const computedAt = latestComputedAt(docs);
 
-    // Convertendo a data da corrida para o formato "YYYY-MM-DD"
-    const rideDate = convertToDate(rideDateTime)
-
-    // Convertendo as datas de início e fim para objetos Date
-    const startDate = convertToDate(selectedDateStart)
-    const endDate = convertToDate(selectedDateEnd)
-
-    const isDateInRange = rideDate >= startDate && rideDate <= endDate
-
-    return (
-      (statusFilter === 'all' || ride.status === statusFilter) &&
-      (typeFilter === 'all' || ride.type === typeFilter) &&
-      isDateInRange
-    )
-  })
-
-  // Parse date range
-  const start = useMemo(
-    () => new Date(selectedDateStart + 'T00:00:00'),
-    [selectedDateStart]
-  )
-  const end = useMemo(() => {
-    const date = new Date(selectedDateEnd + 'T23:59:59')
-    return date
-  }, [selectedDateEnd])
+  // The pickup map reads rides, capped; everything else is a summary.
+  const pickupRange = useMemo(
+    () => ({
+      gte: luandaDayRange(fromDay).start,
+      lt: luandaDayRange(toDay).end,
+    }),
+    [fromDay, toDay],
+  );
+  const { data: pickupRides = [] } = useRidePickups(pickupRange);
 
   // The screen lives under "Financeiro" since 2026-10-31; the trail says so.
-  const namePageReportsDetails = 'Relatórios de Corridas'
+  const namePageReportsDetails = "Relatórios de corridas";
 
   const itemsBreadcrumbs = [
-    { label: 'Início', to: routsNameMain.home },
-    { label: 'Financeiro', to: routsNameMain.finance.reports.index },
-    { label: namePageReportsDetails }
-  ]
+    { label: "Início", to: routsNameMain.home },
+    { label: "Financeiro" },
+    { label: namePageReportsDetails },
+  ];
 
-  // 📊 Cálculos
   /* -----------------------------
-       Metrics
+       Totals from the summaries.
+       The status filter picks the "how many rides" series; the type filter
+       picks the series of completed rides and the money. The summaries have
+       no status x type cross, so the two never combine.
        ----------------------------- */
   const metrics = useMemo(() => {
-    const totalRides = filteredRides.length
-    let completed = 0
-    let canceled = 0
-    let totalRevenue = 0
-    let totalDistance = 0
-    let sumBaseFare = 0
-    let sumDistanceCost = 0
-    let sumWaitCost = 0
-    let sumInsurance = 0
-    let sumDiscount = 0
-    let sumDriverEarnings = 0
-    let sumCompanyEarnings = 0
-    let sumPensionFund = 0
+    const byStatus = sumMap(docs, "rides_created_by_status");
+    const completedByType = sumMap(docs, "rides_completed_by_type");
+    const fareByType = sumMap(docs, "fare_total_by_type");
 
-    for (const rideFor of filteredRides) {
-      const fare = rideFor.fare ?? ({} as RideFareInterface)
-      const breakdown = fare.breakdown ?? ({} as BreakdownType)
-      const payouts = fare.payouts ?? ({} as PayoutsBreakdownType)
-
-      // totals
-      const totalFor = Number(fare.total ?? 0)
-      totalRevenue += totalFor
-
-      totalDistance += Number(rideFor.distance ?? 0)
-
-      sumBaseFare += Number(breakdown.base_fare ?? 0)
-      sumDistanceCost += Number(breakdown.distance_cost ?? 0)
-      sumWaitCost += Number(breakdown.wait_cost ?? 0)
-      sumInsurance += Number(breakdown.insurance_fee ?? 0)
-      sumDiscount += Number(breakdown.discount ?? 0)
-
-      sumDriverEarnings += Number(payouts.driver_earnings ?? 0)
-      sumCompanyEarnings += Number(payouts.company_earnings ?? 0)
-      sumPensionFund += Number(payouts.pension_fund ?? 0)
-
-      if (rideFor.status === 'completed') completed++
-      if (rideFor.status === 'canceled') canceled++
-    }
-
-    const avgTicket = totalRides === 0 ? 0 : totalRevenue / totalRides
-    const avgDistance = totalRides === 0 ? 0 : totalDistance / totalRides
+    const totalRides =
+      status === "all" ? sumDays(docs, "rides_created") : byStatus[status];
+    const completed = sumDays(docs, "rides_completed");
+    const completedInScope = type === "all" ? completed : completedByType[type];
+    const totalRevenue =
+      type === "all" ? sumDays(docs, "fare_total") : fareByType[type];
+    const distanceKm = sumDays(docs, "distance_km_total");
 
     return {
       totalRides,
       completed,
-      canceled,
+      canceled: sumDays(docs, "rides_canceled"),
       totalRevenue,
-      avgTicket,
-      avgDistance,
+      avgTicket: completedInScope === 0 ? 0 : totalRevenue / completedInScope,
+      avgDistance: completed === 0 ? 0 : distanceKm / completed,
       breakdownTotals: {
-        base: sumBaseFare,
-        distance: sumDistanceCost,
-        wait: sumWaitCost,
-        insurance: sumInsurance,
-        discount: sumDiscount
+        base: sumDays(docs, "base_fare_total"),
+        distance: sumDays(docs, "distance_cost_total"),
+        wait: sumDays(docs, "wait_cost_total"),
+        insurance: sumDays(docs, "insurance_fee"),
+        discount: sumDays(docs, "discount_total"),
       },
       payoutsTotals: {
-        driver: sumDriverEarnings,
-        company: sumCompanyEarnings,
-        pension: sumPensionFund
-      }
-    }
-  }, [filteredRides])
+        driver: sumDays(docs, "driver_earnings"),
+        company: sumDays(docs, "company_earnings"),
+        pension: sumDays(docs, "pension_fund"),
+      },
+    };
+  }, [docs, status, type]);
 
   /* -----------------------------
        Charts: rides by month & revenue by month
        ----------------------------- */
   const { ridesByMonthData, revenueByMonthData } = useMemo(() => {
-    // Determine months range (use start/end from filters)
-    const keys = rangeMonths(start, end)
-    const countsMap: Record<string, number> = {}
-    const revenueMap: Record<string, number> = {}
-    for (const k of keys) {
-      countsMap[k] = 0
-      revenueMap[k] = 0
-    }
+    const rides =
+      status !== "all"
+        ? byMonth(docs, "rides_created_by_status", status)
+        : type !== "all"
+          ? byMonth(docs, "rides_completed_by_type", type)
+          : byMonth(docs, "rides_created");
+    const revenue =
+      type === "all"
+        ? byMonth(docs, "fare_total")
+        : byMonth(docs, "fare_total_by_type", type);
 
-    for (const rideInFor of filteredRides) {
-      const date = toDate(rideInFor.created_at)
-      const key = monthKey(date)
-      if (!(key in countsMap)) {
-        // if ride is outside month keys (possible if start/end odd), add dynamically
-        countsMap[key] = 0
-        revenueMap[key] = 0
-      }
-      countsMap[key] += 1
-      revenueMap[key] += Number(rideInFor.fare?.total ?? 0)
-    }
+    const ridesSeries = monthSeries(rides, fromDay, toDay);
+    const revenueSeries = monthSeries(revenue, fromDay, toDay);
 
-    // Ordered keys
-    const orderedKeys = Object.keys(countsMap).sort()
-    const labels = orderedKeys.map(key => monthLabel(key))
-    const counts = orderedKeys.map(key => countsMap[key] ?? 0)
-    const revenues = orderedKeys.map(key => revenueMap[key] ?? 0)
-
-    const ridesByMonthData = {
-      labels,
-      datasets: [
-        {
-          label: 'Corridas',
-          data: counts,
-          tension: 0.3,
-          fill: false,
-          backgroundColor: 'rgba(235, 37, 37, 0.6)',
-          borderWidth: 2
-        }
-      ]
-    }
-
-    const revenueByMonthData = {
-      labels,
-      datasets: [
-        {
-          label: 'Receita (Kz)',
-          data: revenues,
-          backgroundColor: 'rgba(37,99,235,0.6)',
-          borderWidth: 1
-        }
-      ]
-    }
-
-    return { ridesByMonthData, revenueByMonthData, monthLabels: labels }
-  }, [filteredRides, start, end])
+    return {
+      ridesByMonthData: {
+        labels: ridesSeries.labels,
+        datasets: [
+          {
+            label: "Corridas",
+            data: ridesSeries.values,
+            tension: 0.3,
+            fill: false,
+            backgroundColor: "rgba(235, 37, 37, 0.6)",
+            borderWidth: 2,
+          },
+        ],
+      },
+      revenueByMonthData: {
+        labels: revenueSeries.labels,
+        datasets: [
+          {
+            label: "Total pago pelos clientes",
+            data: revenueSeries.values,
+            backgroundColor: "rgba(37,99,235,0.6)",
+            borderWidth: 1,
+          },
+        ],
+      },
+    };
+  }, [docs, status, type, fromDay, toDay]);
 
   /* -----------------------------
        Distribution by type & status
        ----------------------------- */
   const ridesByType = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const rideInFor of filteredRides)
-      map.set(
-        getRideTypeLabel(rideInFor.type),
-        (map.get(rideInFor.type) ?? 0) + 1
-      )
-    const labels = Array.from(map.keys())
-    const data = labels.map(k => map.get(k) ?? 0)
-    return { labels, data }
-  }, [filteredRides])
+    const totals = sumMap(docs, "rides_completed_by_type");
+    const types = type === "all" ? RIDE_TYPES : [type];
+    return {
+      labels: types.map((t) => getRideTypeLabel(t)),
+      data: types.map((t) => totals[t]),
+    };
+  }, [docs, type]);
 
   const ridesByStatus = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const rideInFor of filteredRides)
-      map.set(
-        getRideStatusLabel(rideInFor.status),
-        (map.get(rideInFor.status) ?? 0) + 1
-      )
-    const labels = Array.from(map.keys())
-    const data = labels.map(k => map.get(k) ?? 0)
-    return { labels, data }
-  }, [filteredRides])
+    const totals = sumMap(docs, "rides_created_by_status");
+    const statuses = (status === "all" ? RIDE_STATUSES : [status]).filter(
+      (s) => totals[s] > 0,
+    );
+    return {
+      labels: statuses.map((s) => getRideStatusLabel(s)),
+      data: statuses.map((s) => totals[s]),
+    };
+  }, [docs, status]);
 
   /* -----------------------------
-       Top drivers by rides & revenue
+       Top drivers by revenue (closed days only)
        ----------------------------- */
-  const topDrivers = useMemo(() => {
-    const map: Record<
-      string,
-      { name: string; count: number; revenue: number }
-    > = {}
-    for (const ride of filteredRides) {
-      if (ride.status !== 'completed') continue
-
-      const id = ride.driver?.id ?? 'unknown'
-      const name = ride.driver?.name ?? '—'
-      if (!map[id]) map[id] = { name, count: 0, revenue: 0 }
-      map[id].count += 1
-      map[id].revenue += Number(ride.fare?.total ?? 0)
-    }
-    const arr = Object.entries(map)
-      .map(([id, val]) => ({
-        id,
-        name: val.name,
-        count: val.count,
-        revenue: val.revenue
-      }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 10)
-    return arr
-  }, [filteredRides])
+  const topDrivers = useMemo(() => rankTopDrivers(docs, 10), [docs]);
+  const { byId: driversById } = useEntitiesByIds(
+    "drivers",
+    topDrivers.map((t) => t.driver_id),
+  );
 
   /* -----------------------------
-         Map markers (pickups limited)
+         Map markers (the last 500 pickups of the range)
          ----------------------------- */
-  const pickupPoints = useMemo(() => {
-    return filteredRides
-      .map(r => ({
+  const pickupPoints = useMemo(
+    () =>
+      pickupRides.map((r) => ({
         lat: r.pickup.latitude,
         lng: r.pickup.longitude,
-        info: `${r.user.name} • ${r.id}`
-      }))
-      .slice(0, 200) // limit markers
-  }, [filteredRides])
+        name: r.user.name,
+        id: r.id,
+      })),
+    [pickupRides],
+  );
+
+  const chartRides = useChartOptions("rides");
+  const chartKz = useChartOptions("kz");
+  const chartPie = useChartOptions("rides", { legend: true, pie: true });
+
+  const row = "flex items-center justify-between gap-3";
+  const rowValue = "font-semibold tabular-nums text-dark dark:text-light";
 
   return (
     <div className="w-full h-full flex flex-col gap-6">
-      <Breadcrumbs items={itemsBreadcrumbs} />
+      <PageHeader
+        title="Relatórios de corridas"
+        description="Corridas, tarifas e repasses do intervalo escolhido, a partir dos resumos diários."
+        breadcrumbs={itemsBreadcrumbs}
+      />
 
-      {/* Header Invisible Clean */}
-      <div className="flex flex-col gap-1 mb-2">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">
-          Relatórios de Corridas
-        </h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          Análise profunda de performance e financeiro
-        </p>
+      <Panel>
+        <div className="grid grid-cols-1 xs:grid-cols-2 md:grid-cols-4 gap-4 items-end">
+          <SelectSearchableCustom
+            name="status"
+            label="Estado"
+            options={rideStatusOptions}
+            onOptionChange={(e) => setStatusFilter(e as string)}
+          />
+          <SelectSearchableCustom
+            name="type"
+            label="Tipo de serviço"
+            options={rideTypeOptions}
+            onOptionChange={(e) => setTypeFilter(e as string)}
+          />
+          <DatePickerCustom
+            htmlFor="date-start"
+            label="Data de início"
+            selectedValue={fromDay}
+            onChange={(e) => setSelectedDateStart(e as string)}
+          />
+          <DatePickerCustom
+            htmlFor="date-end"
+            label="Data de fim"
+            selectedValue={toDay}
+            onChange={(e) => setSelectedDateEnd(e as string)}
+          />
+        </div>
+        <div className="flex flex-col gap-1 text-xs text-gray-500 dark:text-gray-400">
+          <SummaryStatus
+            isLoading={isLoadingSummaries}
+            isError={summaries.isError}
+            onRetry={() => void summaries.refetch()}
+            updated={
+              computedAt
+                ? updatedAtLabel(computedAt)
+                : "Resumos ainda por calcular neste intervalo."
+            }
+            gapWarning={summaryGapWarning(summaryGaps(docs, fromDay, toDay))}
+          />
+          {clamped && <p>O intervalo foi reduzido aos últimos 400 dias.</p>}
+          {(status !== "all" || type !== "all") && (
+            <p>
+              O estado escolhe a série de corridas; o tipo escolhe as corridas
+              concluídas e o total pago pelos clientes. Tarifas e repasses são
+              sempre do total.
+            </p>
+          )}
+        </div>
+      </Panel>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          label="Total de corridas"
+          value={dash(formatAmount(metrics.totalRides, { decimals: 0 }))}
+        />
+        <StatCard
+          label="Total pago pelos clientes"
+          value={dash(formatKwanza(metrics.totalRevenue))}
+          tone="brand"
+        />
+        <StatCard
+          label="Valor médio por corrida"
+          value={dash(formatKwanza(metrics.avgTicket))}
+        />
+        <StatCard
+          label="Distância média"
+          value={dash(`${formatAmount(metrics.avgDistance, { decimals: 2 })} km`)}
+        />
       </div>
 
-      {/* Filtros Clean - Card Flutuante */}
-      <div className="p-4 bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm grid grid-cols-1 xs:grid-cols-2 md:grid-cols-4 gap-4">
-        <SelectSearchableCustom
-          name="status"
-          label="Status"
-          options={rideStatusOptions}
-          onOptionChange={e => setStatusFilter(e as string)}
-        />
-        <SelectSearchableCustom
-          name="type"
-          label="Tipo"
-          options={rideTypeOptions}
-          onOptionChange={e => setTypeFilter(e as string)}
-        />
-        <DatePickerCustom
-          htmlFor="date-start"
-          label="De:"
-          selectedValue={selectedDateStart}
-          onChange={e => setSelectedDateStart(e as string)}
-        />
-        <DatePickerCustom
-          htmlFor="date-end"
-          label="Até:"
-          selectedValue={selectedDateEnd}
-          onChange={e => setSelectedDateEnd(e as string)}
-        />
-      </div>
-
-      {/* Principais Métricas - Soft Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <StatCard label="Total Corridas" value={metrics.totalRides} />
-        <StatCard
-          label="Receita Total"
-          value={formatKwanza(metrics.totalRevenue)}
-          highlight
-        />
-        <StatCard
-          label="Ticket Médio"
-          value={formatKwanza(metrics.avgTicket)}
-        />
-        <StatCard
-          label="Distância Média"
-          value={`${metrics.avgDistance.toFixed(2)} km`}
-        />
-      </div>
-
-      {/* Breakdown & payouts Clean */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Tarifas */}
-        <div className="p-6 bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="p-2 rounded-xl bg-green-50 text-green-600 dark:bg-green-900/20">
-              <CurrencyDollar className="h-5 w-5" />
-            </div>
-            <h3 className="font-bold text-lg text-gray-900 dark:text-white">
-              Tarifas (Totais)
-            </h3>
-          </div>
-          <ul className="space-y-3 text-sm text-gray-600 dark:text-gray-300">
-            <li className="flex justify-between items-center">
+        <Panel title="Tarifas (totais)">
+          <ul className="flex flex-col gap-3 text-sm text-gray-600 dark:text-gray-300">
+            <li className={row}>
               <span>Base</span>
-              <span className="font-semibold text-gray-900 dark:text-gray-100">
-                {formatMoney(metrics.breakdownTotals.base)}
+              <span className={rowValue}>
+                {dash(formatKwanza(metrics.breakdownTotals.base))}
               </span>
             </li>
-            <li className="flex justify-between items-center">
+            <li className={row}>
               <span>Distância</span>
-              <span className="font-semibold text-gray-900 dark:text-gray-100">
-                {formatMoney(metrics.breakdownTotals.distance)}
+              <span className={rowValue}>
+                {dash(formatKwanza(metrics.breakdownTotals.distance))}
               </span>
             </li>
-            <li className="flex justify-between items-center">
+            <li className={row}>
               <span>Espera</span>
-              <span className="font-semibold text-gray-900 dark:text-gray-100">
-                {formatMoney(metrics.breakdownTotals.wait)}
+              <span className={rowValue}>
+                {dash(formatKwanza(metrics.breakdownTotals.wait))}
               </span>
             </li>
-            <li className="flex justify-between items-center">
+            <li className={row}>
               <span>Seguro</span>
-              <span className="font-semibold text-gray-900 dark:text-gray-100">
-                {formatMoney(metrics.breakdownTotals.insurance)}
+              <span className={rowValue}>
+                {dash(formatKwanza(metrics.breakdownTotals.insurance))}
               </span>
             </li>
-            <li className="flex justify-between items-center pt-2 border-t border-gray-100 dark:border-gray-700">
-              <span className="text-red-500 font-medium">Descontos</span>
-              <span className="font-bold text-red-500">
-                - {formatMoney(metrics.breakdownTotals.discount)}
+            <li className={`${row} border-t border-gray-200 pt-3 dark:border-gray-700`}>
+              <span className="font-medium text-primary-300 dark:text-primary-100">
+                Descontos
+              </span>
+              <span className="font-bold tabular-nums text-primary-300 dark:text-primary-100">
+                {notReady
+                  ? "—"
+                  : `- ${formatKwanza(metrics.breakdownTotals.discount)}`}
               </span>
             </li>
           </ul>
-        </div>
+        </Panel>
 
-        {/* Repasses */}
-        <div className="p-6 bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="p-2 rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-900/20">
-              <FaUserGroup className="h-5 w-5" />
-            </div>
-            <h3 className="font-bold text-lg text-gray-900 dark:text-white">
-              Repasses
-            </h3>
-          </div>
-          <ul className="space-y-3 text-sm text-gray-600 dark:text-gray-300">
-            <li className="flex justify-between items-center">
+        <Panel title="Repasses">
+          <ul className="flex flex-col gap-3 text-sm text-gray-600 dark:text-gray-300">
+            <li className={row}>
               <span>Motoristas</span>
-              <span className="font-semibold text-gray-900 dark:text-gray-100">
-                {formatMoney(metrics.payoutsTotals.driver)}
+              <span className={rowValue}>
+                {dash(formatKwanza(metrics.payoutsTotals.driver))}
               </span>
             </li>
-            <li className="flex justify-between items-center">
+            <li className={row}>
               <span>Empresa</span>
-              <span className="font-semibold text-gray-900 dark:text-gray-100">
-                {formatMoney(metrics.payoutsTotals.company)}
+              <span className={rowValue}>
+                {dash(formatKwanza(metrics.payoutsTotals.company))}
               </span>
             </li>
-            <li className="flex justify-between items-center">
-              <span>Fundo Pensão</span>
-              <span className="font-semibold text-gray-900 dark:text-gray-100">
-                {formatMoney(metrics.payoutsTotals.pension)}
-              </span>
-            </li>
-          </ul>
-        </div>
-
-        {/* Status */}
-        <div className="p-6 bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="p-2 rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-900/20">
-              <ShieldCheckIcon className="h-5 w-5" />
-            </div>
-            <h3 className="font-bold text-lg text-gray-900 dark:text-white">
-              Status Geral
-            </h3>
-          </div>
-          <ul className="space-y-4">
-            <li className="flex items-center justify-between p-3 rounded-xl bg-green-50 dark:bg-green-900/20 border border-green-100 dark:border-green-800/30">
-              <div className="flex items-center gap-2">
-                <CheckCircleIcon className="h-4 w-4 text-green-600" />
-                <span className="text-sm font-medium text-green-800 dark:text-green-300">
-                  Concluídas
-                </span>
-              </div>
-              <span className="text-lg font-bold text-green-900 dark:text-green-100">
-                {metrics.completed}
-              </span>
-            </li>
-            <li className="flex items-center justify-between p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-800/30">
-              <div className="flex items-center gap-2">
-                <XCircleIcon className="h-4 w-4 text-red-600" />
-                <span className="text-sm font-medium text-red-800 dark:text-red-300">
-                  Canceladas
-                </span>
-              </div>
-              <span className="text-lg font-bold text-red-900 dark:text-red-100">
-                {metrics.canceled}
+            <li className={row}>
+              <span>Fundo de pensão</span>
+              <span className={rowValue}>
+                {dash(formatKwanza(metrics.payoutsTotals.pension))}
               </span>
             </li>
           </ul>
-        </div>
+        </Panel>
+
+        <Panel title="Estado das corridas">
+          <ul className="flex flex-col gap-3">
+            <li className="flex items-center justify-between rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700">
+              <span className="text-sm font-medium text-gray-600 dark:text-gray-300">
+                Concluídas
+              </span>
+              <span className="text-lg font-bold tabular-nums text-secondary-300 dark:text-secondary-100">
+                {dash(formatAmount(metrics.completed, { decimals: 0 }))}
+              </span>
+            </li>
+            <li className="flex items-center justify-between rounded-md border border-gray-200 px-4 py-3 dark:border-gray-700">
+              <span className="text-sm font-medium text-gray-600 dark:text-gray-300">
+                Canceladas
+              </span>
+              <span className="text-lg font-bold tabular-nums text-primary-300 dark:text-primary-100">
+                {dash(formatAmount(metrics.canceled, { decimals: 0 }))}
+              </span>
+            </li>
+          </ul>
+        </Panel>
       </div>
 
-      {/* Charts part 1 */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* rides By Month Data */}
-        <div className="p-6 rounded-2xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shadow-sm">
-          <h4 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-6">
-            Corridas por Mês
-          </h4>
-          <Line
-            data={ridesByMonthData}
-            options={{
-              plugins: { legend: { display: false } },
-              scales: { y: { grid: { display: false } } }
-            }}
-          />
+      {/* Charts part 1 — drawn from the summaries, so not while they are missing */}
+      {!summaries.isError && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <Panel title="Corridas por mês" description="Número de corridas em cada mês do intervalo.">
+            <Line
+              data={ridesByMonthData}
+              options={chartRides as ChartOptions<"line">}
+            />
+          </Panel>
+          <Panel title="Total pago pelos clientes por mês" description="Em kwanzas (Kz), por mês do intervalo.">
+            <Bar
+              data={revenueByMonthData}
+              options={chartKz as ChartOptions<"bar">}
+            />
+          </Panel>
         </div>
-
-        {/* revenue By Month Data */}
-        <div className="p-6 rounded-2xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shadow-sm">
-          <h4 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-6">
-            Receita por Mês
-          </h4>
-          <Bar
-            data={revenueByMonthData}
-            options={{
-              plugins: { legend: { display: false } },
-              scales: { y: { grid: { display: false } } }
-            }}
-          />
-        </div>
-      </div>
+      )}
 
       {/* Charts part 2 */}
-      <div className="w-full grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* rides By Status */}
-        <div className="col-span-1 p-6 rounded-2xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shadow-sm">
-          <h4 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-6">
-            Distribuição por Status
-          </h4>
-          <Pie
-            data={{
-              labels: ridesByStatus.labels,
-              datasets: [
-                {
-                  data: ridesByStatus.data,
-                  backgroundColor: [
-                    '#10B981',
-                    '#F97316',
-                    '#EF4444',
-                    '#3B82F6',
-                    '#8B5CF6'
-                  ],
-                  borderWidth: 0
-                }
-              ]
-            }}
-          />
-        </div>
+      {!summaries.isError && (
+        <div className="w-full grid grid-cols-1 md:grid-cols-3 gap-6">
+          <Panel title="Corridas por estado" className="md:col-span-1">
+            <Pie
+              options={chartPie as ChartOptions<"pie">}
+              data={{
+                labels: ridesByStatus.labels,
+                datasets: [
+                  {
+                    label: "Corridas",
+                    data: ridesByStatus.data,
+                    backgroundColor: [
+                      "#10B981",
+                      "#F97316",
+                      "#EF4444",
+                      "#3B82F6",
+                      "#8B5CF6",
+                    ],
+                    borderWidth: 0,
+                  },
+                ],
+              }}
+            />
+          </Panel>
 
-        {/* rides By Type */}
-        <div className="col-span-2 p-6 rounded-2xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shadow-sm">
-          <h4 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-6">
-            Distribuição por Tipo
-          </h4>
-          <Bar
-            data={{
-              labels: ridesByType.labels,
-              datasets: [
-                {
-                  data: ridesByType.data,
-                  backgroundColor: [
-                    '#00ccff',
-                    '#8A2BE2',
-                    '#beeaa9',
-                    '#724e30',
-                    '#F97316'
-                  ],
-                  borderRadius: 8
-                }
-              ]
-            }}
-            options={{
-              plugins: { legend: { display: false } },
-              scales: { y: { grid: { display: false } } }
-            }}
-          />
+          <Panel title="Corridas por tipo de serviço" description="Corridas concluídas no intervalo." className="md:col-span-2">
+            <Bar
+              data={{
+                labels: ridesByType.labels,
+                datasets: [
+                  {
+                    label: "Corridas concluídas",
+                    data: ridesByType.data,
+                    backgroundColor: [
+                      "#00ccff",
+                      "#8A2BE2",
+                      "#beeaa9",
+                      "#724e30",
+                      "#F97316",
+                    ],
+                    borderRadius: 8,
+                  },
+                ],
+              }}
+              options={chartRides as ChartOptions<"bar">}
+            />
+          </Panel>
         </div>
-      </div>
+      )}
 
-      {/* Top Drivers & Map */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Top Drivers */}
-        <div className="p-6 rounded-2xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shadow-sm col-span-1 md:col-span-1">
-          <h4 className="font-bold flex items-center gap-2 mb-6 text-gray-900 dark:text-gray-100">
-            <Crown size={18} className="text-yellow-500" /> Top Motoristas
-          </h4>
-          {topDrivers.length === 0 ? (
-            <div className="text-sm text-gray-500">Sem dados</div>
+        <Panel
+          title="Top motoristas"
+          description="Pelo total pago pelos clientes, só dias já fechados."
+          className="md:col-span-1"
+        >
+          {summaries.isError ? (
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              Não foi possível ler os resumos.
+            </p>
+          ) : topDrivers.length === 0 ? (
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              Sem dados neste intervalo.
+            </p>
           ) : (
-            <div className="flex flex-col gap-2">
+            <ul className="flex flex-col gap-2">
               {topDrivers.map((driver, index) => (
-                <div
-                  key={driver.id}
-                  className="flex justify-between items-center p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors border border-transparent hover:border-gray-100 dark:hover:border-gray-700"
+                <li
+                  key={driver.driver_id}
+                  className="flex items-center justify-between gap-3 rounded-md border border-gray-200 px-3 py-2 dark:border-gray-700"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     <span
-                      className={`text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full ${index < 3 ? 'bg-yellow-100 text-yellow-700' : 'bg-gray-100 text-gray-500'}`}
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${index < 3 ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400" : "bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-300"}`}
                     >
                       {index + 1}
                     </span>
-                    <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                      {driver.name}
-                    </div>
+                    <span className="truncate text-sm font-semibold text-dark dark:text-light">
+                      {driversById.get(driver.driver_id)?.name ??
+                        "Motorista sem nome"}
+                    </span>
                   </div>
-                  <div className="text-xs font-medium text-gray-500">
-                    {formatKwanza(driver.revenue)}
-                  </div>
-                </div>
+                  <span className="shrink-0 text-xs font-medium tabular-nums text-gray-600 dark:text-gray-300">
+                    {formatKwanza(driver.fare_total)}
+                  </span>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
-        </div>
+        </Panel>
 
-        {/* Map */}
-        <div className="p-6 rounded-2xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shadow-sm col-span-1 md:col-span-2">
-          <h4 className="font-bold mb-6 text-gray-900 dark:text-gray-100">
-            Mapa de Pickups Recentes
-          </h4>
+        <Panel
+          title="Mapa de recolhas recentes"
+          description="Mostra as últimas 500 recolhas do intervalo."
+          className="md:col-span-2"
+        >
           {pickupPoints.length === 0 ? (
-            <div className="text-sm text-gray-500">Sem localizações</div>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              Sem localizações neste intervalo.
+            </p>
           ) : (
-            <div className="rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700">
+            <div className="overflow-hidden rounded-md border border-gray-200 dark:border-gray-700">
               <MapContainer
                 center={[pickupPoints[0].lat, pickupPoints[0].lng]}
                 zoom={12}
-                style={{ height: 280 }}
+                style={{ height: 280, zIndex: 0 }}
               >
                 <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
                 {pickupPoints.map((p, i) => (
@@ -634,42 +563,22 @@ export function MetricsPage() {
                     position={[p.lat, p.lng]}
                     icon={customPickupIcon}
                   >
-                    <Popup>{p.info}</Popup>
+                    <Popup>
+                      <div className="flex flex-col gap-1">
+                        <span className="text-sm font-semibold">{p.name}</span>
+                        <span className="font-mono text-xs">
+                          Corrida {p.id.slice(-8).toUpperCase()}
+                        </span>
+                        <CopyIdButton value={p.id} label="ID da corrida" />
+                      </div>
+                    </Popup>
                   </Marker>
                 ))}
               </MapContainer>
             </div>
           )}
-        </div>
+        </Panel>
       </div>
     </div>
-  )
-}
-
-/* -----------------------------
-   Subcomponentes Soft
-   ----------------------------- */
-function StatCard({
-  label,
-  value,
-  highlight
-}: {
-  label: string
-  value: string | number
-  highlight?: boolean
-}) {
-  return (
-    <div
-      className={`p-6 rounded-2xl bg-white dark:bg-gray-800 border shadow-sm transition-all hover:shadow-md ${highlight ? 'border-blue-100 dark:border-blue-900/30 ring-1 ring-blue-50 dark:ring-blue-900/20' : 'border-gray-100 dark:border-gray-700'}`}
-    >
-      <div
-        className={`text-xs font-semibold uppercase tracking-wide mb-2 ${highlight ? 'text-blue-600 dark:text-blue-400' : 'text-gray-500 dark:text-gray-400'}`}
-      >
-        {label}
-      </div>
-      <div className="text-3xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">
-        {value}
-      </div>
-    </div>
-  )
+  );
 }

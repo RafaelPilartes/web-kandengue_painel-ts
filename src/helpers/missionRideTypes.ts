@@ -78,7 +78,7 @@ export function missionRideTypesWrite(input: {
     return {
       kind: 'invalid',
       message:
-        'Escolhe ao menos um serviço, ou marca "Todos os serviços": uma missão sem serviços não conta nenhuma corrida.'
+        'Escolha ao menos um serviço, ou marque "Todos os serviços": uma missão sem serviços não conta nenhuma corrida.'
     }
   }
 

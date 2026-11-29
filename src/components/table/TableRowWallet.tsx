@@ -1,6 +1,8 @@
 import { ActionsMenu } from '@/components/ActionsMenu'
+import { DataRow } from '@/components/list/DataTable'
+import { Avatar } from '@/components/ui/avatar'
+import { StatusBadge } from '@/components/ui/status-badge'
 import type { WalletInterface } from '@/interfaces/IWallet'
-import { getStatusLabel } from '@/utils/gettersLabels'
 import { formatKwanza } from '@/utils/number'
 import { Eye, Lock, Unlock, Wallet } from 'lucide-react'
 
@@ -8,7 +10,10 @@ interface TableRowWalletProps {
   rowItem: WalletInterface
   openPageViewTransactionsRow?: (item: WalletInterface) => void
   openPageViewWalletRow?: (item: WalletInterface) => void
-  handleToggleStatus: (id: string, nextStatus: 'active' | 'inactive') => void
+  handleToggleStatus: (
+    item: WalletInterface,
+    nextStatus: 'active' | 'inactive'
+  ) => void
 }
 
 export default function TableRowWallet({
@@ -17,80 +22,70 @@ export default function TableRowWallet({
   openPageViewWalletRow,
   handleToggleStatus
 }: TableRowWalletProps) {
+  const isActive = rowItem.status === 'active'
+
   return (
-    <tr className="border-b dark:border-gray-700">
-      <td className="px-3 py-3">{rowItem.id}</td>
-      <td className="px-3 py-3 font-semibold">
-        <div className="flex flex-row justify-start items-center gap-2">
-          <div className="relative w-9 h-9 overflow-hidden">
-            <img
-              className="w-full h-full object-cover rounded-full"
-              src={rowItem.user.photo || '/default-avatar.png'}
-              alt={rowItem.user.name}
-            />
-          </div>
-          <div className="flex flex-col justify-center items-start">
-            <span className="text-dark dark:text-light font-semibold text-sm">
-              {rowItem.user.name}
+    <DataRow
+      onOpen={() => openPageViewWalletRow?.(rowItem)}
+      label={`Abrir a carteira de ${rowItem.user?.name ?? 'motorista'}`}
+    >
+      <td className="px-3 py-3">
+        <div className="flex flex-row items-center justify-start gap-3">
+          <Avatar src={rowItem.user?.photo} alt={rowItem.user?.name} size="sm" />
+          <div
+            className="flex min-w-0 flex-col items-start"
+            title={`Código da carteira: ${rowItem.id}`}
+          >
+            <span className="text-sm font-semibold text-dark dark:text-light">
+              {rowItem.user?.name ?? '—'}
             </span>
-            <span className="text-xs">{rowItem.user.email}</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              {rowItem.user?.email}
+            </span>
           </div>
         </div>
       </td>
-      <td className="px-3 py-3">{rowItem.user.phone}</td>
-      <td className="px-3 py-3 text-green-600 font-bold">
+      <td className="px-3 py-3">{rowItem.user?.phone || '—'}</td>
+      <td
+        className={`whitespace-nowrap px-3 py-3 text-right font-bold tabular-nums ${
+          rowItem.balance < 0
+            ? 'text-primary-300 dark:text-primary-100'
+            : 'text-dark dark:text-light'
+        }`}
+      >
         {formatKwanza(rowItem.balance)}
       </td>
       <td className="px-3 py-3">
-        <span
-          className={`px-2 py-1 rounded-lg text-xs ${
-            rowItem.status === 'active'
-              ? 'bg-green-100 text-green-700'
-              : 'bg-red-100 text-red-700'
-          }`}
-        >
-          {getStatusLabel(rowItem.status)}
-        </span>
+        <StatusBadge domain="wallet" value={rowItem.status} />
       </td>
 
-      <td className="px-3 py-3 min-w-[6rem]">
-        <div className="flex flex-row justify-start items-center gap-4">
-          <ActionsMenu
-            actions={[
-              {
-                icon: <Wallet size={16} />,
-                label: 'Ver transações',
-                onClick: () => openPageViewTransactionsRow?.(rowItem)
-              },
-              {
-                icon: <Eye size={16} />,
-                label: 'Detalhes',
-                onClick: () => openPageViewWalletRow?.(rowItem)
-              },
-              {
-                // Nada é apagado: o vermelho e o cadeado fechado só valem para
-                // desactivar. Reactivar é uma acção neutra.
-                icon:
-                  rowItem.status === 'active' ? (
-                    <Lock size={16} />
-                  ) : (
-                    <Unlock size={16} />
-                  ),
-                label: rowItem.status === 'active' ? 'Desactivar' : 'Reactivar',
-                onClick: () =>
-                  handleToggleStatus(
-                    rowItem.id as string,
-                    rowItem.status === 'active' ? 'inactive' : 'active'
-                  ),
-                className:
-                  rowItem.status === 'active'
-                    ? 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900'
-                    : undefined
-              }
-            ]}
-          />
-        </div>
+      <td className="px-3 py-3">
+        <ActionsMenu
+          actions={[
+            {
+              icon: <Wallet size={16} />,
+              label: 'Ver transacções',
+              onClick: () => openPageViewTransactionsRow?.(rowItem)
+            },
+            {
+              icon: <Eye size={16} />,
+              label: 'Ver detalhes',
+              onClick: () => openPageViewWalletRow?.(rowItem)
+            },
+            {
+              // Nothing is deleted: red and the closed padlock only apply to
+              // deactivating. Reactivating is a neutral action.
+              icon: isActive ? <Lock size={16} /> : <Unlock size={16} />,
+              label: isActive ? 'Desactivar' : 'Reactivar',
+              onClick: () =>
+                handleToggleStatus(rowItem, isActive ? 'inactive' : 'active'),
+              className: isActive
+                ? 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900'
+                : undefined
+            }
+          ]}
+        />
       </td>
-    </tr>
+    </DataRow>
   )
 }

@@ -1,35 +1,13 @@
 import { ApiRepository } from '@/modules/Api/factory'
 import { BaseUseCase } from './BaseUseCase'
 import type { RideTrackingEntity } from '@/core/entities/RideTracking'
-import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
-
-// Defaults do DAO antigo — preservados aqui para o motor novo (que usa 50).
-const LEGACY_PAGE_SIZE = 500
-const LEGACY_FIELD_PAGE_SIZE = 10
 
 export class RideTrackingUseCase extends BaseUseCase {
   protected readonly context = 'RideTrackingUseCase'
 
   private get repository() {
     return ApiRepository.rideTrackings
-  }
-
-  executeGetAll(
-    limit?: number,
-    offset?: number,
-    searchTerm?: string,
-    filters?: Partial<RideTrackingEntity>
-  ): Promise<ListResponseType<RideTrackingEntity[]>> {
-    return this.run('getAll', async () => {
-      const base = { searchTerm, filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
-      return this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_PAGE_SIZE,
-        after
-      })
-    })
   }
 
   executeGetById(id: string): Promise<RideTrackingEntity | null> {
@@ -43,27 +21,6 @@ export class RideTrackingUseCase extends BaseUseCase {
     return this.run('getOneByField', () =>
       this.repository.getOneByField(field, value)
     )
-  }
-
-  executeGetAllByField(
-    field: FieldPath<RideTrackingEntity>,
-    value: unknown,
-    limit?: number,
-    offset?: number
-  ): Promise<ListResponseType<RideTrackingEntity[]>> {
-    return this.run('getAllByField', async () => {
-      const filters = { [field]: value } as Partial<RideTrackingEntity>
-      const base = { filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
-
-      const { data, pagination } = await this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_FIELD_PAGE_SIZE,
-        after
-      })
-
-      return { data, pagination }
-    })
   }
 
   executeCreate(
@@ -90,14 +47,15 @@ export class RideTrackingUseCase extends BaseUseCase {
    */
   listenByRideId(
     rideId: string,
-    onUpdate: (tracking: RideTrackingEntity) => void,
+    /** `null` when the ride has no recorded route: the caller must stop loading. */
+    onUpdate: (tracking: RideTrackingEntity | null) => void,
     onError?: (err: Error) => void
   ): () => void {
     return this.repository.listenAllByField(
       'ride_id',
       rideId,
       trackings => {
-        if (trackings.length) onUpdate(trackings[0])
+        onUpdate(trackings[0] ?? null)
       },
       onError,
       { limit: 1 }

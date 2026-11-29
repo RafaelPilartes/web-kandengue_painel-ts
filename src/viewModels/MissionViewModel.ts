@@ -2,30 +2,43 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { missionUseCase } from '@/domain/usecases/missionUseCase'
 import { MissionEntity } from '@/core/entities/Mission'
 import { firebaseCollections } from '@/constants/firebaseCollections'
+import { useCursorList } from '@/hooks/useCursorList'
 import { withAudit } from '@/observability/audit'
 
-export function useMissionViewModel() {
-  const queryClient = useQueryClient()
+const MISSIONS_PAGE_SIZE = 20
 
-  // Fetch all missions
-  const {
-    data: missions = [],
-    isLoading: isLoadingMissions,
-    error: missionsError,
-    refetch: refetchMissions
-  } = useQuery({
-    queryKey: [firebaseCollections.missions.root],
-    queryFn: () =>
-      missionUseCase.executeGetAllMissions().then(res => res.data)
+/** Cursor-paginated list of missions, newest first. */
+export function useMissionsList() {
+  return useCursorList<MissionEntity>({
+    queryKey: [firebaseCollections.missions.root, 'list'],
+    fetchPage: after =>
+      missionUseCase.executeGetPage({ limit: MISSIONS_PAGE_SIZE, after })
   })
+}
 
-  // Fetch active missions
+/** Total of missions (one aggregate read). */
+export function useMissionsCount() {
+  return useQuery({
+    queryKey: [firebaseCollections.missions.root, 'count'],
+    queryFn: () => missionUseCase.executeCount(),
+    staleTime: 60_000
+  })
+}
+
+/** Active missions (one read). Only the screens that show them call this. */
+export function useActiveMissions() {
   const { data: activeMissions = [], isLoading: isLoadingActiveMissions } =
     useQuery({
       queryKey: [firebaseCollections.missions.root, 'active'],
       queryFn: () =>
         missionUseCase.executeGetActiveMissions().then(res => res.data)
     })
+  return { activeMissions, isLoadingActiveMissions }
+}
+
+/** Mutations and fetchers of missions — no read, so acting does not fire one. */
+export function useMissionsActions() {
+  const queryClient = useQueryClient()
 
   // Create Mission
   const createMission = useMutation({
@@ -161,12 +174,6 @@ export function useMissionViewModel() {
   })
 
   return {
-    missions,
-    activeMissions,
-    isLoadingMissions,
-    isLoadingActiveMissions,
-    missionsError,
-    refetchMissions,
     createMission,
     updateMission,
     deleteMission,

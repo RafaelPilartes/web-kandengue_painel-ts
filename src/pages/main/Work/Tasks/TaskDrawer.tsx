@@ -7,12 +7,14 @@ import type { WorkTaskStatus } from '@rafaelpilartes/kandengue-shared/types'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { AppModal } from '@/components/modal/AppModal'
+import { LoadMore } from '@/components/LoadMore'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SelectField, TextAreaField } from '@/components/ui/field'
 import type { WorkTask } from '@/modules/Api/rest/work.dao'
 import { routsNameMain } from '@/constants/routsName'
+import { useConfirm } from '@/hooks/useConfirm'
 import { showToast } from '@/utils/toasts'
 import {
   useTaskComments,
@@ -40,9 +42,12 @@ export function TaskDrawer({
   onClose: () => void
 }) {
   const ctx = useWorkContext()
+  const confirm = useConfirm()
   const { projects } = useWorkProjects()
   const { move, archive } = useTaskMutations()
-  const { comments, add } = useTaskComments(task.id)
+  const { comments, add, hasMore, loadingMore, loadMore } = useTaskComments(
+    task.id
+  )
   const [editing, setEditing] = useState(false)
   const [comment, setComment] = useState('')
   const project = projects.find(p => p.id === task.project_id)
@@ -61,12 +66,14 @@ export function TaskDrawer({
   }
 
   async function doArchive() {
-    if (
-      !window.confirm(
-        'Arquivar esta tarefa? Deixa de aparecer no quadro e nas listas.'
-      )
-    )
-      return
+    const ok = await confirm({
+      title: `Arquivar a tarefa «${task.title}»?`,
+      description:
+        'Deixa de aparecer no quadro e nas listas.',
+      confirmLabel: 'Arquivar tarefa',
+      tone: 'danger'
+    })
+    if (!ok) return
     try {
       await archive.mutateAsync(task.id)
       showToast('success', 'Tarefa arquivada.')
@@ -228,6 +235,9 @@ export function TaskDrawer({
                 </li>
               ))}
             </ul>
+          )}
+          {hasMore && (
+            <LoadMore hasMore loading={loadingMore} onClick={loadMore} />
           )}
           <form onSubmit={sendComment} className="flex flex-col gap-2">
             <TextAreaField

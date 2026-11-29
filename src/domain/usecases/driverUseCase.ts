@@ -3,16 +3,16 @@ import { BaseUseCase } from './BaseUseCase'
 import { AppError } from '@/domain/errors/AppError'
 import type { DriverEntity } from '@/core/entities/Driver'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
-import type { FieldPath } from '@/core/interfaces/IBaseRepository'
+import type {
+  AggregateQuery,
+  FieldPath,
+  QueryOptions
+} from '@/core/interfaces/IBaseRepository'
 import type { ServiceResult,
   DriverStatusResult,
   SettableDriverStatus
 } from '@/core/interfaces/IAdminDriverRepository'
 import type { RideType } from '@/types/enum'
-
-// Defaults do DAO antigo — preservados aqui para o motor novo (que usa 50).
-const LEGACY_PAGE_SIZE = 500
-const LEGACY_FIELD_PAGE_SIZE = 10
 
 export class DriverUseCase extends BaseUseCase {
   protected readonly context = 'DriverUseCase'
@@ -21,21 +21,22 @@ export class DriverUseCase extends BaseUseCase {
     return ApiRepository.drivers
   }
 
-  executeGetAll(
-    limit?: number,
-    offset?: number,
-    searchTerm?: string,
-    filters?: Partial<DriverEntity>
+  /** One cursor page, straight from the repository (no offset shim). */
+  executeGetPage(
+    options: QueryOptions<DriverEntity>
   ): Promise<ListResponseType<DriverEntity[]>> {
-    return this.run('getAll', async () => {
-      const base = { searchTerm, filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
-      return this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_PAGE_SIZE,
-        after
-      })
-    })
+    return this.run('getPage', () => this.repository.getAll(options))
+  }
+
+  executeCount(q?: AggregateQuery<DriverEntity>): Promise<number> {
+    return this.run('count', () => this.repository.count(q))
+  }
+
+  executeSearch(
+    term: string,
+    opts?: { filters?: Partial<DriverEntity>; limit?: number }
+  ): Promise<DriverEntity[]> {
+    return this.run('search', () => this.repository.search(term, opts))
   }
 
   executeGetById(id: string): Promise<DriverEntity | null> {
@@ -53,27 +54,6 @@ export class DriverUseCase extends BaseUseCase {
     return this.run('getOneByField', () =>
       this.repository.getOneByField(field, value)
     )
-  }
-
-  executeGetAllByField(
-    field: FieldPath<DriverEntity>,
-    value: unknown,
-    limit?: number,
-    offset?: number
-  ): Promise<ListResponseType<DriverEntity[]>> {
-    return this.run('getAllByField', async () => {
-      const filters = { [field]: value } as Partial<DriverEntity>
-      const base = { filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
-
-      const { data, pagination } = await this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_FIELD_PAGE_SIZE,
-        after
-      })
-
-      return { data, pagination }
-    })
   }
 
   executeCreate(driver: Omit<DriverEntity, 'id'>): Promise<DriverEntity> {

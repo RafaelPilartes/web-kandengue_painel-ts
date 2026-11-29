@@ -2,14 +2,12 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { vehicleUseCase } from '@/domain/usecases/vehicleUseCase'
 import type { VehicleEntity } from '@/core/entities/Vehicle'
-import type { QueryOptions } from '@/core/interfaces/IBaseRepository'
-import type { ListResponseType } from '@/interfaces/IApiResponse'
+import { useCursorList } from '@/hooks/useCursorList'
 import { withAudit } from '@/observability/audit'
 
 type NewVehicle = Omit<VehicleEntity, 'id' | 'created_at' | 'updated_at'>
 
-/** Default herdado do DAO antigo (o motor usa 50). Ver plano, Task 9. */
-const LEGACY_PAGE_SIZE = 500
+const VEHICLES_PAGE_SIZE = 20
 
 /** Query-key factory — invalidações precisas em vez de arrasar a raiz. */
 export const VEHICLE_KEYS = {
@@ -20,31 +18,12 @@ export const VEHICLE_KEYS = {
   detail: (id: string) => [...VEHICLE_KEYS.details(), id] as const
 }
 
-export function useVehiclesViewModel(
-  limit?: number,
-  searchTerm?: string,
-  filters?: Partial<VehicleEntity>
-) {
+/**
+ * Mutations, fetchers and helpers of vehicles — no list query, so a caller
+ * that only acts does not fire a list read.
+ */
+export function useVehiclesActions() {
   const queryClient = useQueryClient()
-
-  // O DAO antigo devolvia 500 por omissão e o motor devolve 50. Manter o
-  // valor observável enquanto o tamanho de página não for decidido de propósito.
-  const options: QueryOptions<VehicleEntity> = {
-    limit: limit ?? LEGACY_PAGE_SIZE,
-    searchTerm,
-    filters
-  }
-
-  const {
-    data: vehiclesResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<VehicleEntity[]>>({
-    queryKey: VEHICLE_KEYS.list(options),
-    queryFn: () => vehicleUseCase.executeGetAll(options),
-    staleTime: 1000 * 60
-  })
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: VEHICLE_KEYS.all })
@@ -55,10 +34,12 @@ export function useVehiclesViewModel(
     limitValue?: number
   ) => {
     try {
+      // Default limit is the engine's 50: the callers read one driver's
+      // vehicles (`user_id`), never close to that.
       return await vehicleUseCase.executeGetAllByField(
         field as keyof VehicleEntity,
         value,
-        { limit: limitValue ?? LEGACY_PAGE_SIZE }
+        limitValue ? { limit: limitValue } : undefined
       )
     } catch (err) {
       console.error('Erro ao buscar veículos por campo:', err)
@@ -163,11 +144,6 @@ export function useVehiclesViewModel(
   })
 
   return {
-    vehicles: vehiclesResponse?.data ?? [],
-    pagination: vehiclesResponse?.pagination,
-    loading,
-    error,
-    refresh: refetch,
 
     fetchAllVehiclesByField,
     fetchOneVehicleByField,
@@ -178,4 +154,32 @@ export function useVehiclesViewModel(
     reviewVehicle,
     fetchVehicleById
   }
+}
+
+/**
+ * Cursor-paginated vehicles, newest first. With a status filter the query
+ * uses the (status, created_at desc) index.
+ */
+export function useVehiclesList(status?: VehicleEntity['status']) {
+  const filters = status ? ({ status } as Partial<VehicleEntity>) : undefined
+  return useCursorList<VehicleEntity>({
+    queryKey: VEHICLE_KEYS.list({ filters }),
+    fetchPage: after =>
+      vehicleUseCase.executeGetPage({
+        filters,
+        orderDirection: 'desc',
+        limit: VEHICLES_PAGE_SIZE,
+        after
+      })
+  })
+}
+
+/** Total of vehicles for the status filter (one aggregate read). */
+export function useVehiclesCount(status?: VehicleEntity['status']) {
+  const filters = status ? ({ status } as Partial<VehicleEntity>) : undefined
+  return useQuery({
+    queryKey: [...VEHICLE_KEYS.all, 'count', { filters }],
+    queryFn: () => vehicleUseCase.executeCount({ filters }),
+    staleTime: 1000 * 60
+  })
 }

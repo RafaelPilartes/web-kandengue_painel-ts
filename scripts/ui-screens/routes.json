@@ -1,0 +1,1866 @@
+{
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "routes": [
+    {
+      "id": "drivers-list",
+      "path": "/users/drivers",
+      "group": "g2-drivers",
+      "waitText": "Motoristas",
+      "states": [
+        {
+          "id": "filter-open",
+          "actions": [
+            {
+              "type": "click",
+              "selector": ".react-select__control",
+              "nth": 0
+            }
+          ]
+        },
+        {
+          "id": "create-modal",
+          "actions": [
+            {
+              "type": "click",
+              "text": [
+                "Criar motorista",
+                "Cadastrar motorista"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "row-menu",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child td:last-child button"
+            }
+          ]
+        },
+        {
+          "id": "delete-confirm",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child td:last-child button"
+            },
+            {
+              "type": "click",
+              "text": [
+                "Eliminar",
+                "Excluir"
+              ],
+              "exact": true
+            }
+          ]
+        }
+      ],
+      "list": true,
+      "search": "Domingos",
+      "smoke": [
+        {
+          "action": "click",
+          "selector": ".react-select__control",
+          "then": "escape"
+        },
+        {
+          "action": "modal",
+          "open": [
+            "Criar motorista"
+          ],
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ],
+          "steps": [
+            {
+              "action": "formInvalid",
+              "submit": [
+                "Guardar",
+                "Criar motorista",
+                "Criar passageiro",
+                "Criar administrador"
+              ]
+            }
+          ]
+        },
+        {
+          "action": "modal",
+          "pre": "rowMenu",
+          "open": [
+            "Eliminar",
+            "Excluir",
+            "Apagar"
+          ],
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ]
+        }
+      ],
+      "listCheck": true
+    },
+    {
+      "id": "passengers-list",
+      "path": "/users/passengers",
+      "group": "g3-lists",
+      "states": [
+        {
+          "id": "create-modal",
+          "actions": [
+            {
+              "type": "click",
+              "text": [
+                "Criar passageiro",
+                "Cadastrar"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "row-menu",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child td:last-child button"
+            }
+          ]
+        },
+        {
+          "id": "delete-confirm",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child td:last-child button"
+            },
+            {
+              "type": "click",
+              "text": [
+                "Eliminar",
+                "Excluir"
+              ],
+              "exact": true
+            }
+          ]
+        }
+      ],
+      "list": true,
+      "search": "Ana",
+      "smoke": [
+        {
+          "action": "modal",
+          "open": [
+            "Criar passageiro"
+          ],
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ],
+          "steps": [
+            {
+              "action": "formInvalid",
+              "submit": [
+                "Guardar",
+                "Criar motorista",
+                "Criar passageiro",
+                "Criar administrador"
+              ]
+            }
+          ]
+        },
+        {
+          "action": "modal",
+          "pre": "rowMenu",
+          "open": [
+            "Eliminar",
+            "Excluir",
+            "Apagar"
+          ],
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ]
+        }
+      ],
+      "listCheck": true
+    },
+    {
+      "id": "admins-list",
+      "path": "/users/admins",
+      "group": "g3-lists",
+      "states": [
+        {
+          "id": "create-modal",
+          "actions": [
+            {
+              "type": "click",
+              "text": [
+                "Criar administrador",
+                "Cadastrar"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "detail-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "[data-row-open]",
+              "nth": 0
+            }
+          ]
+        },
+        {
+          "id": "edit-form",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "[data-row-open]",
+              "nth": 0
+            },
+            {
+              "type": "click",
+              "text": "Editar",
+              "exact": true
+            }
+          ]
+        }
+      ],
+      "list": true,
+      "search": "Demo",
+      "smoke": [
+        {
+          "action": "modal",
+          "open": [
+            "Criar administrador"
+          ],
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ],
+          "steps": [
+            {
+              "action": "formInvalid",
+              "submit": [
+                "Guardar",
+                "Criar motorista",
+                "Criar passageiro",
+                "Criar administrador"
+              ]
+            }
+          ]
+        },
+        {
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "[data-row-open]"
+            },
+            {
+              "action": "click",
+              "name": "Editar",
+              "shot": "edit-form"
+            }
+          ]
+        }
+      ],
+      "listCheck": true
+    },
+    {
+      "id": "applications-list",
+      "path": "/applications",
+      "group": "g3-lists",
+      "states": [
+        {
+          "id": "row-menu",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child td:last-child button"
+            }
+          ]
+        }
+      ],
+      "list": true,
+      "search": "Abel",
+      "smoke": [],
+      "listCheck": true
+    },
+    {
+      "id": "finance-users",
+      "path": "/finance",
+      "group": "g3-lists",
+      "list": true,
+      "search": "Ana",
+      "listCheck": true,
+      "smoke": false,
+      "skipReason": "D2: duplicado morto, fora do menu"
+    },
+    {
+      "id": "wallets-list",
+      "path": "/wallet",
+      "group": "g3-lists",
+      "states": [
+        {
+          "id": "row-menu",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child td:last-child button"
+            }
+          ]
+        }
+      ],
+      "list": true,
+      "search": "dri-demo-01",
+      "smoke": [
+        {
+          "action": "modal",
+          "open": [
+            "Adicionar carteira",
+            "Criar carteira"
+          ],
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ],
+          "steps": [
+            {
+              "action": "formInvalid",
+              "submit": [
+                "Criar carteira",
+                "Guardar"
+              ]
+            }
+          ]
+        },
+        {
+          "action": "rowMenu"
+        }
+      ],
+      "searchExpect": false,
+      "listCheck": true
+    },
+    {
+      "id": "topup-requests-list",
+      "path": "/wallet/topup/request",
+      "group": "g3-lists",
+      "states": [
+        {
+          "id": "detail-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "button[data-review-card]",
+              "nth": 0
+            }
+          ]
+        }
+      ],
+      "list": true,
+      "smoke": [
+        {
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "button[data-review-card]"
+            },
+            {
+              "action": "shot",
+              "name": "detail-drawer"
+            },
+            {
+              "action": "click",
+              "name": "Rejeitar carregamento",
+              "shot": "reject-reason"
+            },
+            {
+              "action": "formInvalid",
+              "submit": "Rejeitar carregamento",
+              "fill": {
+                "css=textarea": "abc"
+              }
+            }
+          ]
+        }
+      ],
+      "listCheck": true,
+      "itemSel": "button[data-review-card]",
+      "rows": "button[data-review-card]"
+    },
+    {
+      "id": "balances-list",
+      "path": "/finance/balances",
+      "group": "g3-lists",
+      "minRows": 1,
+      "listCheck": true
+    },
+    {
+      "id": "rides-list",
+      "path": "/rides",
+      "group": "g3-lists",
+      "states": [
+        {
+          "id": "detail-drawer",
+          "actions": [
+            { "type": "fill", "selector": "input[placeholder*=\"código da corrida\"]", "value": "rid-demo-08" },
+            { "type": "wait", "ms": 1500 },
+            { "type": "click", "selector": "[data-row-open]", "nth": 0 },
+            { "type": "waitText", "text": "Tarifa aplicada" }
+          ]
+        }
+      ],
+      "list": true,
+      "search": "rid-demo-01",
+      "smoke": [],
+      "searchExpect": false,
+      "listCheck": true
+    },
+    {
+      "id": "rides-realtime",
+      "path": "/rides/realtime",
+      "group": "g3-lists",
+      "states": [
+        {
+          "id": "ride-selected",
+          "actions": [
+            {
+              "type": "click",
+              "text": "#rid-demo",
+              "nth": 0
+            }
+          ]
+        }
+      ],
+      "list": true,
+      "rows": "text:resultados",
+      "minRows": 1,
+      "listCheck": true,
+      "noOpen": true,
+      "noOpenReason": "the cards select the ride on the map by design"
+    },
+    {
+      "id": "rides-fare-review",
+      "path": "/rides/fare-review",
+      "group": "g3-lists",
+      "states": [
+        {
+          "id": "reason-distance",
+          "actions": [
+            {
+              "type": "click",
+              "role": "button",
+              "text": "Desvio de distância"
+            }
+          ]
+        },
+        {
+          "id": "reason-flags",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Marcadas pelo servidor",
+              "nth": 0
+            }
+          ]
+        },
+        {
+          "id": "detail-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "[data-row-open]",
+              "nth": 0
+            }
+          ]
+        }
+      ],
+      "smoke": [
+        {
+          "action": "click",
+          "name": "Desvio de distância"
+        },
+        {
+          "action": "click",
+          "name": "Reservas falhadas"
+        },
+        {
+          "action": "click",
+          "name": "Marcadas pelo servidor"
+        },
+        {
+          "action": "click",
+          "name": "Todos os motivos"
+        },
+        {
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "[data-row-open]"
+            },
+            {
+              "action": "shot",
+              "name": "fare-review-drawer"
+            }
+          ]
+        }
+      ],
+      "listCheck": true
+    },
+    {
+      "id": "driver-detail",
+      "path": "/users/drivers/view/{driver}",
+      "group": "g4-details",
+      "states": [
+        {
+          "id": "tab-topups",
+          "actions": [
+            {
+              "type": "click",
+              "role": "tab",
+              "text": "Carregamentos",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "id": "tab-rides",
+          "actions": [
+            {
+              "type": "click",
+              "role": "tab",
+              "text": "Corridas",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "id": "tab-vehicles",
+          "actions": [
+            {
+              "type": "click",
+              "role": "tab",
+              "text": "Veículos",
+              "exact": false
+            }
+          ]
+        },
+        {
+          "id": "tab-docs",
+          "actions": [
+            {
+              "type": "click",
+              "role": "tab",
+              "text": "Documentos",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "id": "tab-missions",
+          "actions": [
+            {
+              "type": "click",
+              "role": "tab",
+              "text": "Missões",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "id": "edit-modal",
+          "actions": [
+            {
+              "type": "click",
+              "role": "button",
+              "text": "Editar",
+              "exact": true
+            }
+          ]
+        }
+      ],
+      "smoke": [
+        {
+          "action": "tab",
+          "name": "Carteira",
+          "last": true
+        },
+        {
+          "action": "tab",
+          "name": "Carregamentos"
+        },
+        {
+          "action": "tab",
+          "name": "Corridas",
+          "last": true
+        },
+        {
+          "action": "tab",
+          "name": "Veículos"
+        },
+        {
+          "action": "tab",
+          "name": "Documentos"
+        },
+        {
+          "action": "tab",
+          "name": "Missões"
+        },
+        {
+          "action": "modal",
+          "open": "Editar",
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "passenger-detail",
+      "path": "/users/passengers/view/{passenger}",
+      "group": "g4-details",
+      "states": [
+        {
+          "id": "ride-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child"
+            }
+          ]
+        },
+        {
+          "id": "edit-modal",
+          "actions": [
+            {
+              "type": "click",
+              "role": "button",
+              "text": "Editar",
+              "exact": true
+            }
+          ]
+        }
+      ],
+      "smoke": [
+        {
+          "action": "click",
+          "selector": "tbody tr:first-child"
+        },
+        {
+          "action": "wait",
+          "ms": 300
+        },
+        {
+          "action": "modal",
+          "open": "Editar",
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "application-detail",
+      "path": "/applications/view/{application}",
+      "group": "g4-details",
+      "smoke": [
+        {
+          "action": "tab",
+          "name": "Documentação"
+        },
+        {
+          "action": "tab",
+          "name": "Veículo"
+        },
+        {
+          "action": "tab",
+          "name": [
+            "Áreas de actuação",
+            "Áreas de Atuação"
+          ]
+        },
+        {
+          "action": "tab",
+          "name": "Informações Pessoais"
+        }
+      ]
+    },
+    {
+      "id": "promotions-list",
+      "path": "/promotions",
+      "group": "g5-promos-misc",
+      "states": [],
+      "list": true,
+      "search": "NATAL25",
+      "rows": "tbody tr",
+      "listCheck": true
+    },
+    {
+      "id": "promotion-create",
+      "path": "/promotions/create",
+      "group": "g5-promos-misc",
+      "smoke": [
+        {
+          "action": "formInvalid",
+          "submit": [
+            "Criar promoção"
+          ]
+        },
+        {
+          "action": "formValid",
+          "fill": {
+            "css=input[placeholder*=\"BEMVINDO\" i]": "SMOKE{{rand}}",
+            "css=input[type=date] >> nth=0": "2026-12-01",
+            "css=input[type=date] >> nth=1": "2026-12-31"
+          },
+          "submit": [
+            "Criar promoção"
+          ]
+        }
+      ],
+      "formShot": "create-form"
+    },
+    {
+      "id": "promotion-view",
+      "path": "/promotions/view/{promotion}",
+      "group": "g5-promos-misc",
+      "smoke": [
+        {
+          "action": "click",
+          "name": "Editar promoção",
+          "shot": "edit-from-detail"
+        }
+      ],
+      "followNavigation": true
+    },
+    {
+      "id": "promotion-edit",
+      "path": "/promotions/edit/{promotion}",
+      "group": "g5-promos-misc",
+      "smoke": [
+        {
+          "action": "formInvalid",
+          "fill": {
+            "css=input[type=date] >> nth=0": ""
+          },
+          "submit": [
+            "Guardar alterações"
+          ]
+        }
+      ],
+      "formShot": "edit-form"
+    },
+    {
+      "id": "ads-list",
+      "path": "/ads",
+      "group": "g5-promos-misc",
+      "states": [],
+      "list": true,
+      "search": "Natal",
+      "rows": "tbody tr",
+      "listCheck": true,
+      "smoke": [
+        {
+          "action": "select",
+          "option": "Activo"
+        },
+        {
+          "action": "select",
+          "option": "Parceiro",
+          "selector": "select >> nth=1"
+        },
+        {
+          "action": "select",
+          "option": "Todos os tipos",
+          "selector": "select >> nth=1"
+        },
+        {
+          "action": "select",
+          "option": "Todos os estados"
+        }
+      ]
+    },
+    {
+      "id": "ad-create",
+      "path": "/ads/new",
+      "group": "g5-promos-misc",
+      "smoke": [
+        {
+          "action": "formInvalid",
+          "submit": [
+            "Publicar"
+          ]
+        },
+        {
+          "action": "click",
+          "selector": "[role=radio]:has-text(\"Parceiro\")",
+          "shot": "type-partner"
+        },
+        {
+          "action": "click",
+          "selector": "[role=radio]:has-text(\"História\")",
+          "shot": "type-story"
+        },
+        {
+          "action": "click",
+          "name": "Detalhe",
+          "shot": "preview-detail"
+        }
+      ],
+      "formShot": "create-form"
+    },
+    {
+      "id": "ad-view",
+      "path": "/ads/{ad}",
+      "group": "g5-promos-misc",
+      "smoke": [
+        {
+          "action": "click",
+          "name": "Detalhe",
+          "shot": "preview-detail"
+        },
+        {
+          "action": "modal",
+          "open": "Pausar"
+        },
+        {
+          "action": "tab",
+          "name": "Estatísticas",
+          "shot": "stats"
+        },
+        {
+          "action": "tab",
+          "name": "Resumo"
+        }
+      ]
+    },
+    {
+      "id": "ad-view-story",
+      "path": "/ads/{adStory}",
+      "group": "g5-promos-misc",
+      "smoke": [
+        {
+          "action": "click",
+          "name": "Ver como",
+          "selector": "button:has-text(\"História\")",
+          "shot": "preview-story"
+        },
+        {
+          "action": "tab",
+          "name": "Estatísticas",
+          "shot": "stats"
+        }
+      ]
+    },
+    {
+      "id": "ad-edit",
+      "path": "/ads/{ad}/edit",
+      "group": "g5-promos-misc",
+      "smoke": [
+        {
+          "action": "formInvalid",
+          "fill": {
+            "Título": ""
+          },
+          "submit": [
+            "Guardar alterações"
+          ]
+        },
+        {
+          "action": "formValid",
+          "fill": {
+            "Título": "Viaje com 25 % de desconto"
+          },
+          "submit": [
+            "Guardar alterações"
+          ]
+        }
+      ],
+      "formShot": "edit-form"
+    },
+    {
+      "id": "withdrawals-list",
+      "path": "/referral/withdrawals",
+      "group": "g5-promos-misc",
+      "smoke": [
+        {
+          "action": "select",
+          "option": "Pendente"
+        },
+        {
+          "action": "select",
+          "option": "Aprovado"
+        },
+        {
+          "action": "select",
+          "option": "Rejeitado"
+        },
+        {
+          "action": "select",
+          "option": "Pago"
+        },
+        {
+          "action": "select",
+          "option": "Todos os estados"
+        }
+      ],
+      "listCheck": true
+    },
+    {
+      "id": "withdrawal-view",
+      "path": "/referral/withdrawals/view/{withdrawal}",
+      "group": "g5-promos-misc",
+      "states": [
+        {
+          "id": "reject-modal",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Rejeitar saque",
+              "exact": true
+            }
+          ]
+        }
+      ],
+      "smoke": [
+        {
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "name": "Rejeitar saque",
+              "shot": "reject-reason"
+            },
+            {
+              "action": "formInvalid",
+              "submit": "Rejeitar saque",
+              "fill": {
+                "css=textarea": "abc"
+              },
+              "expectError": "/5|caracter/"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vehicles-queue",
+      "path": "/vehicles",
+      "group": "g5-promos-misc",
+      "smoke": [
+        {
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "button[data-review-card]"
+            },
+            {
+              "action": "shot",
+              "name": "detail-drawer"
+            },
+            {
+              "action": "click",
+              "name": "Recusar viatura",
+              "shot": "reject-reason"
+            },
+            {
+              "action": "formInvalid",
+              "submit": "Recusar viatura"
+            }
+          ]
+        }
+      ],
+      "listCheck": true,
+      "itemSel": "button[data-review-card]",
+      "states": [
+        {
+          "id": "detail-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "button[data-review-card]",
+              "nth": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "documents-queue",
+      "path": "/documents",
+      "group": "g5-promos-misc",
+      "states": [
+        {
+          "id": "review-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "button[data-review-card]"
+            }
+          ]
+        },
+        {
+          "id": "detail-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "button[data-review-card]",
+              "nth": 0
+            }
+          ]
+        }
+      ],
+      "smoke": [
+        {
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "button[data-review-card]"
+            },
+            {
+              "action": "shot",
+              "name": "detail-drawer"
+            },
+            {
+              "action": "click",
+              "name": "Recusar documento",
+              "shot": "reject-reason"
+            },
+            {
+              "action": "formInvalid",
+              "submit": "Recusar documento"
+            }
+          ]
+        }
+      ],
+      "listCheck": true,
+      "itemSel": "button[data-review-card]"
+    },
+    {
+      "id": "missions-list",
+      "path": "/missions",
+      "group": "g5-promos-misc",
+      "states": [
+        {
+          "id": "create-modal",
+          "actions": [
+            {
+              "type": "click",
+              "text": [
+                "Criar missão",
+                "Nova Missão"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "detail-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "button.flex-col.rounded-md.border.w-full",
+              "nth": 0
+            }
+          ]
+        }
+      ],
+      "smoke": [
+        {
+          "action": "modal",
+          "open": [
+            "Criar missão"
+          ],
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ],
+          "steps": [
+            {
+              "action": "formInvalid",
+              "fill": {
+                "Meta": ""
+              },
+              "submit": [
+                "Criar missão",
+                "Guardar"
+              ]
+            }
+          ]
+        },
+        {
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "button.flex-col.rounded-md.border.w-full"
+            },
+            {
+              "action": "click",
+              "name": "Editar",
+              "shot": "edit-form"
+            }
+          ]
+        }
+      ],
+      "listCheck": true,
+      "itemSel": "button.flex-col.rounded-md.border.w-full"
+    },
+    {
+      "id": "notifications-list",
+      "path": "/notifications",
+      "group": "g5-promos-misc",
+      "states": [
+        {
+          "id": "send-modal",
+          "actions": [
+            {
+              "type": "click",
+              "text": [
+                "Enviar notificação",
+                "Enviar Notificação"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "row-menu",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child td:last-child button"
+            }
+          ]
+        },
+        {
+          "id": "detail-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "[data-row-open]",
+              "nth": 0
+            }
+          ]
+        }
+      ],
+      "list": true,
+      "smoke": [
+        {
+          "action": "modal",
+          "open": [
+            "Enviar notificação"
+          ],
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ],
+          "steps": [
+            {
+              "action": "formInvalid",
+              "submit": "Enviar"
+            }
+          ]
+        },
+        {
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "[data-row-open]"
+            },
+            {
+              "action": "shot",
+              "name": "delete-drawer"
+            }
+          ]
+        }
+      ],
+      "listCheck": true
+    },
+    {
+      "id": "audit-logs",
+      "path": "/logs",
+      "group": "g5-promos-misc",
+      "states": [
+        {
+          "id": "row-expanded",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "tbody tr:first-child"
+            }
+          ]
+        },
+        {
+          "id": "detail-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "[data-row-open]",
+              "nth": 0
+            }
+          ]
+        }
+      ],
+      "list": true,
+      "smoke": [],
+      "listCheck": true
+    },
+    {
+      "id": "home",
+      "path": "/",
+      "group": "g6-dash-frame",
+      "states": [
+        {
+          "id": "user-menu",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "#dropdownInformationButton"
+            }
+          ]
+        },
+        {
+          "id": "notifications-bell",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "button[aria-label^='Notifica']"
+            }
+          ]
+        },
+        {
+          "id": "submenu-open",
+          "actions": [
+            {
+              "type": "click",
+              "text": [
+                "Passageiros",
+                "Usuários"
+              ],
+              "exact": true,
+              "nth": 0
+            }
+          ]
+        }
+      ],
+      "smoke": [
+        {
+          "action": "click",
+          "selector": "#dropdownInformationButton",
+          "then": "escape"
+        },
+        {
+          "action": "click",
+          "selector": "button[aria-label^='Notifica']",
+          "then": "escape"
+        }
+      ]
+    },
+    {
+      "id": "metrics",
+      "path": "/metrics",
+      "group": "g6-dash-frame"
+    },
+    {
+      "id": "finance-reports",
+      "path": "/finance/reports",
+      "group": "g6-dash-frame",
+      "list": true,
+      "minRows": 1,
+      "listCheck": true
+    },
+    {
+      "id": "login",
+      "path": "/login",
+      "group": "g6-dash-frame",
+      "public": true,
+      "smoke": [
+        {
+          "action": "formInvalid",
+          "expectErrors": true,
+          "fill": {
+            "css=#emailId": "nao-existe@kandengue.test",
+            "css=#passId": "errada123"
+          },
+          "submit": [
+            "Entrar",
+            "Efetuar login"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "not-found",
+      "path": "/esta-pagina-nao-existe",
+      "group": "g6-dash-frame",
+      "public": true,
+      "expect404": true,
+      "expectText": "Esta página não existe"
+    },
+    {
+      "id": "work-tasks",
+      "path": "/work/tasks",
+      "group": "g6-dash-frame",
+      "states": [
+        {
+          "id": "create-modal",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Nova tarefa"
+            }
+          ]
+        },
+        {
+          "id": "task-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "[draggable=true]",
+              "nth": 0
+            }
+          ]
+        }
+      ],
+      "smoke": [
+        {
+          "action": "click",
+          "name": "Lista"
+        },
+        {
+          "action": "click",
+          "name": "Quadro"
+        },
+        {
+          "action": "modal",
+          "open": "Nova tarefa",
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ],
+          "steps": [
+            {
+              "action": "formInvalid",
+              "submit": "Criar tarefa"
+            },
+            {
+              "action": "formValid",
+              "fill": {
+                "Título": "Tarefa de teste {{rand}}"
+              },
+              "submit": "Criar tarefa"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "work-projects",
+      "path": "/work/projects",
+      "group": "g6-dash-frame",
+      "smoke": [
+        {
+          "action": "modal",
+          "open": [
+            "Novo projecto",
+            "Novo projeto"
+          ],
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ],
+          "steps": [
+            {
+              "action": "formInvalid",
+              "submit": [
+                "Criar projecto",
+                "Criar projeto"
+              ]
+            }
+          ]
+        },
+        {
+          "action": "click",
+          "name": "Concluídos"
+        },
+        {
+          "action": "click",
+          "name": "Arquivados"
+        },
+        {
+          "action": "click",
+          "name": "Activos"
+        }
+      ]
+    },
+    {
+      "id": "work-project",
+      "path": "/work/projects/{workProject}",
+      "group": "g6-dash-frame",
+      "smoke": [
+        {
+          "action": "click",
+          "name": "Lista"
+        },
+        {
+          "action": "click",
+          "name": "Quadro"
+        }
+      ]
+    },
+    {
+      "id": "work-calendar",
+      "path": "/work/calendar",
+      "group": "g6-dash-frame",
+      "smoke": [
+        {
+          "action": "click",
+          "name": "Hoje"
+        }
+      ]
+    },
+    {
+      "id": "work-reports",
+      "path": "/work/reports",
+      "group": "g6-dash-frame"
+    },
+    {
+      "id": "departments",
+      "path": "/departments",
+      "group": "g6-dash-frame",
+      "states": [
+        {
+          "id": "create-modal",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Novo departamento"
+            }
+          ]
+        },
+        {
+          "id": "row-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "[data-row-open]",
+              "nth": 0
+            }
+          ]
+        }
+      ],
+      "smoke": [
+        {
+          "action": "modal",
+          "open": "Novo departamento",
+          "close": [
+            "Cancelar",
+            "Fechar"
+          ],
+          "steps": [
+            {
+              "action": "formInvalid",
+              "submit": "Criar departamento"
+            },
+            {
+              "action": "formValid",
+              "fill": {
+                "Nome": "Departamento de Teste {{rand}}"
+              },
+              "submit": "Criar departamento"
+            }
+          ]
+        },
+        {
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "[data-row-open]"
+            },
+            {
+              "action": "click",
+              "name": "Editar",
+              "shot": "edit-form"
+            }
+          ]
+        },
+        {
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "[data-row-open]"
+            },
+            {
+              "action": "click",
+              "name": "Novo perfil",
+              "shot": "new-profile"
+            }
+          ]
+        },
+        {
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "[data-row-open]"
+            },
+            {
+              "action": "click",
+              "name": "/Abrir o perfil/",
+              "shot": "profile-line"
+            }
+          ]
+        }
+      ],
+      "listCheck": true
+    },
+    {
+      "id": "pricing-profiles",
+      "path": "/pricing/profiles",
+      "group": "g7-pricing-settings",
+      "listCheck": true,
+      "smoke": [],
+      "itemSel": "a[href^=\"/pricing/profiles?region=\"]"
+    },
+    {
+      "id": "pricing-profiles-region",
+      "path": "/pricing/profiles?region=AO-LUA",
+      "group": "g7-pricing-settings",
+      "listCheck": true,
+      "waitText": "Área de operação",
+      "smoke": [
+        {
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "[data-row-open]"
+            },
+            {
+              "action": "click",
+              "name": "Editar",
+              "shot": "drawer-edit"
+            }
+          ]
+        }
+      ],
+      "states": [
+        {
+          "id": "detail-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "[data-row-open]",
+              "nth": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pricing-profile-new",
+      "path": "/pricing/profiles/new",
+      "group": "g7-pricing-settings",
+      "smoke": [
+        {
+          "action": "formInvalid",
+          "fill": {
+            "Motorista": "90"
+          },
+          "submit": "Rever e gravar"
+        }
+      ],
+      "formShot": "form"
+    },
+    {
+      "id": "pricing-profile-edit",
+      "path": "/pricing/profiles/edit/{profileEdit}",
+      "group": "g7-pricing-settings",
+      "smoke": [
+        {
+          "action": "click",
+          "name": "Adicionar faixa",
+          "shot": "band-modal"
+        },
+        {
+          "action": "click",
+          "name": "Cancelar"
+        },
+        {
+          "action": "modal",
+          "open": "Editar",
+          "steps": [
+            {
+              "action": "formValid",
+              "fill": {
+                "Nome da faixa": "Hora de ponta da tarde"
+              },
+              "submit": "Guardar faixa",
+              "expect": "Hora de ponta da tarde"
+            }
+          ]
+        },
+        {
+          "action": "formInvalid",
+          "fill": {
+            "css=input[type=number] >> nth=0": "-5"
+          },
+          "submit": "Rever e gravar"
+        }
+      ],
+      "formShot": "edit-form"
+    },
+    {
+      "id": "pricing-rules",
+      "path": "/pricing/rules",
+      "group": "g7-pricing-settings",
+      "listCheck": true,
+      "smoke": [
+        {
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "[data-row-open]"
+            },
+            {
+              "action": "click",
+              "name": "Editar",
+              "shot": "drawer-edit"
+            }
+          ]
+        }
+      ],
+      "states": [
+        {
+          "id": "detail-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "selector": "[data-row-open]",
+              "nth": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pricing-rule-new",
+      "path": "/pricing/rules/new",
+      "group": "g7-pricing-settings",
+      "smoke": [
+        {
+          "action": "tab",
+          "name": "Onde",
+          "shot": "tab-where"
+        },
+        {
+          "action": "tab",
+          "name": "Avançado",
+          "shot": "tab-advanced"
+        },
+        {
+          "action": "tab",
+          "name": "Quando se aplica"
+        },
+        {
+          "action": "formInvalid",
+          "submit": [
+            "Criar regra",
+            "Gravar regra"
+          ]
+        }
+      ],
+      "formShot": "form"
+    },
+    {
+      "id": "pricing-rule-edit",
+      "path": "/pricing/rules/edit/{ruleEdit}",
+      "group": "g7-pricing-settings",
+      "smoke": [
+        {
+          "action": "click",
+          "name": "Adicionar janela",
+          "shot": "window-added"
+        }
+      ],
+      "formShot": "edit-form"
+    },
+    {
+      "id": "pricing-weather",
+      "path": "/pricing/weather",
+      "group": "g7-pricing-settings",
+      "states": [
+        {
+          "id": "manual-rain-modal",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Activar chuva fraca por 2 h"
+            }
+          ]
+        }
+      ],
+      "smoke": [
+        {
+          "action": "click",
+          "name": "Chuva forte"
+        },
+        {
+          "action": "click",
+          "name": "Sem chuva"
+        },
+        {
+          "action": "click",
+          "name": "Chuva fraca"
+        },
+        {
+          "action": "formValid",
+          "submit": "/Activar chuva fraca/",
+          "confirm": "Activar chuva manual"
+        }
+      ]
+    },
+    {
+      "id": "pricing-simulator",
+      "path": "/pricing/simulator",
+      "group": "g7-pricing-settings",
+      "smoke": [
+        {
+          "action": "tab",
+          "name": "Repartição"
+        },
+        {
+          "action": "tab",
+          "name": "Regras aplicadas"
+        },
+        {
+          "action": "tab",
+          "name": "A conta"
+        },
+        {
+          "action": "click",
+          "name": "Chuva forte"
+        },
+        {
+          "action": "click",
+          "name": "Sem chuva"
+        }
+      ]
+    },
+    {
+      "id": "settings",
+      "path": "/settings/general",
+      "group": "g7-pricing-settings",
+      "states": [
+        {
+          "id": "tab-referral",
+          "actions": [
+            {
+              "type": "click",
+              "text": [
+                "Indicações",
+                "Referência"
+              ],
+              "exact": true
+            }
+          ]
+        },
+        {
+          "id": "tab-app-versions",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Versões das apps",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "id": "tab-wallet-topup",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Dados bancários",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "id": "tab-regions",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Regiões",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "id": "versions-drawer",
+          "actions": [
+            {
+              "type": "click",
+              "text": "Versões das apps"
+            },
+            {
+              "type": "click",
+              "selector": "[data-row-open]",
+              "nth": 0
+            }
+          ]
+        }
+      ],
+      "smoke": [
+        {
+          "action": "tab",
+          "name": "Indicações",
+          "shot": "tab-referral"
+        },
+        {
+          "action": "tab",
+          "name": "Versões das apps",
+          "shot": "tab-versions"
+        },
+        {
+          "action": "seq",
+          "steps": [
+            {
+              "action": "click",
+              "selector": "[data-row-open]"
+            },
+            {
+              "action": "shot",
+              "name": "app-version-drawer"
+            }
+          ]
+        },
+        {
+          "action": "tab",
+          "name": "Dados bancários",
+          "shot": "tab-bank"
+        },
+        {
+          "action": "tab",
+          "name": "Regiões",
+          "shot": "tab-regions"
+        }
+      ],
+      "followNavigation": false
+    }
+  ]
+}

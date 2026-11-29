@@ -22,6 +22,8 @@ const RULES: [prefix: string, permission: AdminPermission | AdminPermission[]][]
   ['/departments', 'manage_departments'],
   ['/applications', 'manage_applications'],
   ['/vehicles', 'manage_vehicles'],
+  // The permission of the two document decision routes in the API.
+  ['/documents', 'manage_drivers'],
   ['/rides/realtime', 'view_realtime_map'],
   ['/rides/fare-review', 'review_fares'],
   ['/rides', 'view_rides'],
@@ -32,6 +34,7 @@ const RULES: [prefix: string, permission: AdminPermission | AdminPermission[]][]
   ['/wallet', 'manage_wallet'],
   ['/missions', 'manage_missions'],
   ['/promotions', 'manage_promotions'],
+  ['/ads', 'manage_promotions'],
   ['/referral', 'manage_referrals'],
   ['/pricing', 'manage_pricing'],
   ['/notifications', 'manage_notifications'],

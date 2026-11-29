@@ -2,63 +2,30 @@
 import { useQuery } from '@tanstack/react-query'
 import { auditService } from '@/observability/audit'
 import { firebaseCollections } from '@/constants/firebaseCollections'
-import type { AuditLogInterface, AuditModule } from '@/interfaces/IAuditLog'
-import type { LogActionType } from '@/types/enum'
-import type { ListResponseType } from '@/interfaces/IApiResponse'
-import { useMemo } from 'react'
+import { useCursorList } from '@/hooks/useCursorList'
+import type { AuditLogInterface } from '@/interfaces/IAuditLog'
 
-export function useAuditLogViewModel(
-  limit?: number,
-  offset?: number,
-  filters?: {
-    admin_id?: string
-    module?: AuditModule
-    action?: LogActionType
-    severity?: string
-    startDate?: Date
-    endDate?: Date
-    searchTerm?: string
-  }
-) {
-  const filtersKey = filters ? JSON.stringify(filters) : ''
+const AUDIT_PAGE_SIZE = 25
 
-  const {
-    data: logsResponse,
-    isLoading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<AuditLogInterface[]>>({
-    queryKey: [firebaseCollections.auditLogs.root, limit, offset, filtersKey],
-    queryFn: () => auditService.getAll(limit, offset, filters),
-    staleTime: 1000 * 30 // 30s cache
+/**
+ * Cursor-paginated audit entries, newest first, by equality filters
+ * (module, action, severity, admin). There is no date or text filter: the
+ * screen never offered one, and the old `startDate`/`endDate`/`searchTerm`
+ * parameters were never read by the query.
+ */
+export function useAuditLogsList(filters?: Partial<AuditLogInterface>) {
+  return useCursorList<AuditLogInterface>({
+    queryKey: [firebaseCollections.auditLogs.root, 'list', filters],
+    fetchPage: after =>
+      auditService.getPage({ filters, limit: AUDIT_PAGE_SIZE, after })
   })
+}
 
-  const dataToExport = useMemo(() => {
-    if (!logsResponse?.data) return []
-    return logsResponse.data.map(log => ({
-      Data: log.created_at
-        ? new Date(log.created_at).toLocaleString('pt-AO')
-        : '',
-      Admin: log.admin_name,
-      Email: log.admin_email,
-      Ação: log.action,
-      Módulo: log.module,
-      Descrição: log.description,
-      Severidade: log.severity,
-      Sucesso: log.success ? 'Sim' : 'Não',
-      IP: log.ip_address,
-      Localização: log.location
-        ? `${log.location.city || ''} ${log.location.country || ''}`.trim()
-        : 'N/A'
-    }))
-  }, [logsResponse?.data])
-
-  return {
-    logs: logsResponse?.data ?? [],
-    pagination: logsResponse?.pagination,
-    isLoading,
-    error,
-    refresh: refetch,
-    dataToExport
-  }
+/** Total of audit entries matching the equality filters (one aggregate read). */
+export function useAuditLogsCount(filters?: Partial<AuditLogInterface>) {
+  return useQuery({
+    queryKey: [firebaseCollections.auditLogs.root, 'count', filters],
+    queryFn: () => auditService.count(filters),
+    staleTime: 1000 * 30
+  })
 }

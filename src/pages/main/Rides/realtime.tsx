@@ -1,5 +1,5 @@
 // pages/rides/RidesPage.tsx
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   MapContainer,
   TileLayer,
@@ -11,8 +11,18 @@ import {
 import { Package } from 'lucide-react'
 import { RideListSidebar } from './components/RideListSidebar'
 import { RideDetailsPanel } from './components/RideDetailsPanel'
-import { useRidesViewModel } from '@/viewModels/RideViewModel'
-import { useDriversOnlineRealtime } from '@/viewModels/DriverViewModel'
+import {
+  useRidesList,
+  useRidesCount,
+  useRideIdSearch
+} from '@/viewModels/RideViewModel'
+import { useSearchTerm } from '@/hooks/useSearchTerm'
+import type { PickedEntity } from '@/components/selects/EntitySearchSelect'
+import { ridePersonFilter } from '@/utils/personFilter'
+import {
+  useDriversOnlineRealtime,
+  useOnlineDriverCount
+} from '@/viewModels/DriverViewModel'
 import { useRideMapRoutes } from '@/hook/useRideMapRoutes'
 import type { RideInterface } from '@/interfaces/IRide'
 
@@ -26,21 +36,25 @@ import type { GeoLocationType } from '@/types/geoLocation'
 import { MapController } from './components/MapController'
 
 export function RealtimePage() {
-  // Paginação
-  const [currentPage, setCurrentPage] = useState(0)
-  const [docsPerPage, setDocsPerPage] = useState(8)
-
   // Filtros
-  const [termForSearch, setTermForSearch] = useState<string>('')
-  const [filters, setFilters] = useState<Partial<RideInterface>>()
-
-  // ViewModel com paginação do servidor
-  const { rides, pagination, isLoadingRides } = useRidesViewModel(
-    docsPerPage,
-    currentPage * docsPerPage,
-    termForSearch,
-    filters
+  const search = useSearchTerm()
+  const [statusFilter, setStatusFilter] = useState<Partial<RideInterface>>()
+  const [person, setPerson] = useState<PickedEntity | null>(null)
+  // The list and the count follow the same filters: status plus person.
+  const filters = useMemo(
+    () => ({ ...statusFilter, ...ridePersonFilter<RideInterface>(person) }),
+    [statusFilter, person]
   )
+
+  // The sidebar list is a cursor-paginated read (plus a count), not a listener:
+  // only the selected ride is live, through `useRideMapRoutes`. So nothing here
+  // needed bounding. Search is by exact ride id; the person filter is the
+  // EntitySearchSelect in the sidebar.
+  const list = useRidesList({ filters, enabled: !search.active })
+  const { data: totalCount } = useRidesCount(filters)
+  const found = useRideIdSearch(search.active ? search.debounced : '')
+  const rides = search.active ? (found.data ?? []) : list.items
+  const isLoadingRides = search.active ? found.isLoading : list.isLoading
 
   const [selectedRide, setSelectedRide] = useState<RideInterface | null>(null)
 
@@ -50,6 +64,7 @@ export function RealtimePage() {
 
   // Drivers online (fleet view)
   const { drivers: onlineDrivers } = useDriversOnlineRealtime()
+  const { data: onlineCount } = useOnlineDriverCount()
 
   const [mapCenter, setMapCenter] = useState<{
     latitude: number
@@ -96,32 +111,24 @@ export function RealtimePage() {
   // Handle Select
   const handleRideStatusChange = (valueSelected: string) => {
     if (valueSelected === '') {
-      setFilters(prev => ({ ...prev, status: undefined }))
+      setStatusFilter(prev => ({ ...prev, status: undefined }))
     } else {
-      setFilters(prev => ({
+      setStatusFilter(prev => ({
         ...prev,
         status: valueSelected as RideInterface['status']
       }))
     }
-    setCurrentPage(0)
-  }
-
-  // Change rows per page
-  const handleSelectChange = (value: number) => {
-    const rowsPerPage = value === -1 ? 8 : value
-    setDocsPerPage(rowsPerPage)
-    setCurrentPage(0)
   }
 
   // Popup text baseado no status real-time
   const getDriverPopupText = () => {
     switch (liveStatus) {
       case 'driver_on_the_way':
-        return `A caminho de: ${liveRide?.pickup?.name || '---'}`
+        return `A caminho de: ${liveRide?.pickup?.name || '—'}`
       case 'arrived_pickup':
         return `Chegou ao local de recolha`
       case 'picked_up':
-        return `Em viagem para: ${liveRide?.dropoff?.name || '---'}`
+        return `Em viagem para: ${liveRide?.dropoff?.name || '—'}`
       case 'arrived_dropoff':
         return `Chegou ao destino`
       default:
@@ -137,14 +144,16 @@ export function RealtimePage() {
         selectedRideId={selectedRide?.id}
         isLoading={isLoadingRides}
         onSelectRide={handleSelectRide}
-        termForSearch={termForSearch}
-        setTermForSearch={setTermForSearch}
-        docsPerPage={docsPerPage}
-        setDocsPerPage={handleSelectChange}
+        termForSearch={search.debounced}
+        setTermForSearch={search.setTerm}
         onFilterStatusChange={handleRideStatusChange}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        totalCount={pagination?.count || 0}
+        person={person}
+        onPersonChange={setPerson}
+        totalCount={totalCount}
+        searching={search.active}
+        hasMore={!!list.hasNextPage}
+        loadingMore={list.isFetchingNextPage}
+        onLoadMore={() => list.fetchNextPage()}
       />
 
       {/* Mapa */}
@@ -222,7 +231,7 @@ export function RealtimePage() {
                 ]}
                 icon={customPickupIcon}
               >
-                <Popup>Local de recolha: {selectedRide.pickup.name}</Popup>
+                <Popup>Origem: {selectedRide.pickup.name}</Popup>
               </Marker>
 
               {/* Dropoff Marker */}
@@ -233,7 +242,7 @@ export function RealtimePage() {
                 ]}
                 icon={customDropoffIcon}
               >
-                <Popup>Local de entrega: {selectedRide.dropoff.name}</Popup>
+                <Popup>Destino: {selectedRide.dropoff.name}</Popup>
               </Marker>
 
               {/* Dynamic Polylines from hook */}
@@ -260,7 +269,7 @@ export function RealtimePage() {
                   <Popup>
                     <div className="flex flex-col gap-1">
                       <p className="font-bold text-sm">
-                        Motorista: {liveRide?.driver?.name || '---'}
+                        Motorista: {liveRide?.driver?.name || '—'}
                       </p>
                       <p className="text-xs text-blue-600 font-medium">
                         {getDriverPopupText()}
@@ -272,6 +281,16 @@ export function RealtimePage() {
             </>
           )}
         </MapContainer>
+
+        {/* Fleet cap caption: the live listener is capped */}
+        {!selectedRide &&
+          onlineCount !== undefined &&
+          onlineCount > onlineDrivers.length && (
+            <p className="absolute top-3 right-3 z-[400] rounded-lg bg-white/90 dark:bg-gray-900/90 px-3 py-1.5 text-xs text-gray-600 dark:text-gray-300 shadow border border-gray-200 dark:border-gray-700">
+              A mostrar {onlineDrivers.length} de {onlineCount} motoristas
+              online.
+            </p>
+          )}
 
         {/* Overlay de Detalhes */}
         {selectedRide && (
@@ -291,11 +310,11 @@ export function RealtimePage() {
               </div>
             </div>
             <h3 className="text-lg font-bold text-gray-800 dark:text-gray-100">
-              Nenhuma corrida selecionada
+              Nenhuma corrida seleccionada
             </h3>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
-              Selecione uma corrida na lista lateral para ver os detalhes e
-              monitorar em tempo real.
+              Escolha uma corrida na lista ao lado para ver o detalhe e
+              acompanhá-la em tempo real.
             </p>
           </div>
         )}

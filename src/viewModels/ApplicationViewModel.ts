@@ -1,72 +1,19 @@
 // viewModels/ApplicationViewModel.ts
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useCursorList } from '@/hooks/useCursorList'
+import { SEARCH_MIN_LENGTH } from '@rafaelpilartes/kandengue-shared/functions'
 import { applicationUseCase } from '@/domain/usecases/applicationUseCase'
 import { ApplicationEntity } from '@/core/entities/Application'
-import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
-import { useMemo } from 'react'
-import { getApplicationStatusLabel } from '@/utils/gettersLabels'
 import { withAudit } from '@/observability/audit'
 
-export function useApplicationsViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
-  filters?: Partial<ApplicationEntity>
-) {
+/**
+ * Mutations, fetchers and helpers of applications — no list query, so a caller
+ * that only acts does not fire a list read.
+ */
+export function useApplicationsActions() {
   const queryClient = useQueryClient()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de usuários */
-  const {
-    data: applicationsResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<ApplicationEntity[]>>({
-    queryKey: [
-      firebaseCollections.applications.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () =>
-      applicationUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 1000 * 60 // cache 1min
-  })
-
-  // transforma os dados em formato exportável
-  const dataToExport = useMemo(() => {
-    if (!applicationsResponse?.data) return []
-    return applicationsResponse?.data.map(doc => ({
-      Id: doc.id,
-      Nome: doc.first_name,
-      Sobrenome: doc.last_name,
-      Email: doc.email,
-      Telefone: doc.phone,
-      Status: getApplicationStatusLabel(doc.status),
-      'Data de criação': doc.created_at,
-      'Última atualização': doc.updated_at
-    }))
-  }, [applicationsResponse?.data])
-
-  /** Buscar lista de usuários por field */
-  const fetchAllApplicationsByField = async (
-    field: FieldPath<ApplicationEntity>,
-    value: any,
-    limit?: number,
-    offset?: number
-  ) => {
-    try {
-      return await applicationUseCase.executeGetAllByField(field, value, limit, offset)
-    } catch (err) {
-      console.error('Erro ao buscar usuários por campo:', err)
-      return null
-    }
-  }
 
   /** Criar usuário */
   const createApplication = useMutation({
@@ -172,21 +119,85 @@ export function useApplicationsViewModel(
   }
 
   return {
-    applications: applicationsResponse?.data ?? [],
-    pagination: applicationsResponse?.pagination,
-    isLoadingApplications: loading,
-    error,
-    refresh: refetch,
 
-    fetchAllApplicationsByField,
     fetchOneApplicationByField,
     fetchApplicationByEmail,
 
     createApplication,
     updateApplication,
     deleteApplication,
-    fetchApplicationById,
-
-    dataToExport
+    fetchApplicationById
   }
+}
+
+const APPLICATIONS_PAGE_SIZE = 20
+
+/**
+ * One cursor page of applications, newest first. The list and the xlsx export share it,
+ * so the exported file follows exactly the filters the screen shows.
+ */
+export function fetchApplicationsPage({
+  filters,
+  orderBy = 'created_at',
+  limit = APPLICATIONS_PAGE_SIZE,
+  after
+}: {
+  filters?: Partial<ApplicationEntity>
+  orderBy?: keyof ApplicationEntity
+  limit?: number
+  after?: string
+}) {
+  return applicationUseCase.executeGetPage({
+    filters,
+    orderBy,
+    orderDirection: 'desc',
+    limit,
+    after
+  })
+}
+
+/**
+ * Cursor-paginated list of applications, newest first. `searchTerm` is the debounced
+ * term: while a search is active the list is not read (the search hook is).
+ */
+export function useApplicationsList({
+  filters,
+  searchTerm = '',
+  orderBy = 'created_at',
+  enabled = true
+}: {
+  filters?: Partial<ApplicationEntity>
+  searchTerm?: string
+  orderBy?: keyof ApplicationEntity
+  enabled?: boolean
+} = {}) {
+  const searching = searchTerm.trim().length >= SEARCH_MIN_LENGTH
+  return useCursorList<ApplicationEntity>({
+    queryKey: [firebaseCollections.applications.root, 'list', filters, orderBy],
+    fetchPage: after => fetchApplicationsPage({ filters, orderBy, after }),
+    enabled: enabled && !searching
+  })
+}
+
+/** Total of applications matching the equality filters (one aggregate read). */
+export function useApplicationCount(filters?: Partial<ApplicationEntity>) {
+  return useQuery({
+    queryKey: [firebaseCollections.applications.root, 'count', filters],
+    queryFn: () => applicationUseCase.executeCount({ filters }),
+    staleTime: 1000 * 60
+  })
+}
+
+/**
+ * Top 10 matches by exact id or prefix of name/phone/email. The caller passes
+ * the debounced term. Limitation: matching is by prefix, so a term that is the
+ * start of the first name (or of the phone/email) finds it, a later word does not.
+ */
+export function useApplicationSearch(term: string, filters?: Partial<ApplicationEntity>) {
+  return useQuery({
+    queryKey: [firebaseCollections.applications.root, 'search', term, filters],
+    queryFn: () => applicationUseCase.executeSearch(term, { filters, limit: 10 }),
+    enabled: term.trim().length >= SEARCH_MIN_LENGTH,
+    staleTime: 30_000
+  })
 }

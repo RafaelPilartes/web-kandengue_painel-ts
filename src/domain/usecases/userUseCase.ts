@@ -3,11 +3,11 @@ import { BaseUseCase } from './BaseUseCase'
 import { AppError } from '@/domain/errors/AppError'
 import type { UserEntity } from '@/core/entities/User'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
-import type { FieldPath } from '@/core/interfaces/IBaseRepository'
-
-// Defaults do DAO antigo — preservados aqui para o motor novo (que usa 50).
-const LEGACY_PAGE_SIZE = 500
-const LEGACY_FIELD_PAGE_SIZE = 10
+import type {
+  AggregateQuery,
+  FieldPath,
+  QueryOptions
+} from '@/core/interfaces/IBaseRepository'
 
 export class UserUseCase extends BaseUseCase {
   protected readonly context = 'UserUseCase'
@@ -16,21 +16,22 @@ export class UserUseCase extends BaseUseCase {
     return ApiRepository.users
   }
 
-  executeGetAll(
-    limit?: number,
-    offset?: number,
-    searchTerm?: string,
-    filters?: Partial<UserEntity>
+  /** One cursor page, straight from the repository (no offset shim). */
+  executeGetPage(
+    options: QueryOptions<UserEntity>
   ): Promise<ListResponseType<UserEntity[]>> {
-    return this.run('getAll', async () => {
-      const base = { searchTerm, filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
-      return this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_PAGE_SIZE,
-        after
-      })
-    })
+    return this.run('getPage', () => this.repository.getAll(options))
+  }
+
+  executeCount(q?: AggregateQuery<UserEntity>): Promise<number> {
+    return this.run('count', () => this.repository.count(q))
+  }
+
+  executeSearch(
+    term: string,
+    opts?: { filters?: Partial<UserEntity>; limit?: number }
+  ): Promise<UserEntity[]> {
+    return this.run('search', () => this.repository.search(term, opts))
   }
 
   executeGetById(id: string): Promise<UserEntity | null> {
@@ -48,27 +49,6 @@ export class UserUseCase extends BaseUseCase {
     return this.run('getOneByField', () =>
       this.repository.getOneByField(field, value)
     )
-  }
-
-  executeGetAllByField(
-    field: FieldPath<UserEntity>,
-    value: unknown,
-    limit?: number,
-    offset?: number
-  ): Promise<ListResponseType<UserEntity[]>> {
-    return this.run('getAllByField', async () => {
-      const filters = { [field]: value } as Partial<UserEntity>
-      const base = { filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
-
-      const { data, pagination } = await this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_FIELD_PAGE_SIZE,
-        after
-      })
-
-      return { data, pagination }
-    })
   }
 
   executeCreate(user: Omit<UserEntity, 'id'>): Promise<UserEntity> {

@@ -1,70 +1,19 @@
 // viewModels/UserViewModel.ts
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useCursorList } from '@/hooks/useCursorList'
+import { SEARCH_MIN_LENGTH } from '@rafaelpilartes/kandengue-shared/functions'
 import { userUseCase } from '@/domain/usecases/userUseCase'
 import { UserEntity } from '@/core/entities/User'
-import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
-import { useMemo } from 'react'
-import { getUserStatusLabel } from '@/utils/gettersLabels'
 import { withAudit } from '@/observability/audit'
 
-export function useUsersViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
-  filters?: Partial<UserEntity>
-) {
+/**
+ * Mutations, fetchers and helpers of users — no list query, so a caller
+ * that only acts does not fire a list read.
+ */
+export function useUsersActions() {
   const queryClient = useQueryClient()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de usuários */
-  const {
-    data: usersResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<UserEntity[]>>({
-    queryKey: [
-      firebaseCollections.users.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () => userUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 1000 * 60 // cache 1min
-  })
-
-  // transforma os dados em formato exportável
-  const dataToExport = useMemo(() => {
-    if (!usersResponse?.data) return []
-    return usersResponse?.data.map(doc => ({
-      Id: doc.id,
-      Nome: doc.name,
-      Email: doc.email,
-      Telefone: doc.phone,
-      Status: getUserStatusLabel(doc.status),
-      'Data de criação': doc.created_at,
-      'Última atualização': doc.updated_at
-    }))
-  }, [usersResponse?.data])
-
-  /** Buscar lista de usuários por field */
-  const fetchAllUsersByField = async (
-    field: FieldPath<UserEntity>,
-    value: any,
-    limit?: number,
-    offset?: number
-  ) => {
-    try {
-      return await userUseCase.executeGetAllByField(field, value, limit, offset)
-    } catch (err) {
-      console.error('Erro ao buscar usuários por campo:', err)
-      return null
-    }
-  }
 
   /** Criar usuário */
   const createUser = useMutation({
@@ -193,13 +142,7 @@ export function useUsersViewModel(
   }
 
   return {
-    users: usersResponse?.data ?? [],
-    pagination: usersResponse?.pagination,
-    isLoadingUsers: loading,
-    error,
-    refresh: refetch,
 
-    fetchAllUsersByField,
     fetchOneUserByField,
     fetchUserByEmail,
 
@@ -207,8 +150,96 @@ export function useUsersViewModel(
     updateUser,
     deleteUser,
     softDeleteUser,
-    fetchUserById,
-
-    dataToExport
+    fetchUserById
   }
+}
+
+const USERS_PAGE_SIZE = 20
+
+/**
+ * One cursor page of users, newest first. The list and the xlsx export share it,
+ * so the exported file follows exactly the filters the screen shows.
+ */
+export function fetchUsersPage({
+  filters,
+  orderBy = 'created_at',
+  limit = USERS_PAGE_SIZE,
+  after
+}: {
+  filters?: Partial<UserEntity>
+  orderBy?: keyof UserEntity
+  limit?: number
+  after?: string
+}) {
+  return userUseCase.executeGetPage({
+    filters,
+    orderBy,
+    orderDirection: 'desc',
+    limit,
+    after
+  })
+}
+
+/**
+ * Cursor-paginated list of users, newest first. `searchTerm` is the debounced
+ * term: while a search is active the list is not read (the search hook is).
+ */
+export function useUsersList({
+  filters,
+  searchTerm = '',
+  orderBy = 'created_at',
+  enabled = true
+}: {
+  filters?: Partial<UserEntity>
+  searchTerm?: string
+  orderBy?: keyof UserEntity
+  enabled?: boolean
+} = {}) {
+  const searching = searchTerm.trim().length >= SEARCH_MIN_LENGTH
+  return useCursorList<UserEntity>({
+    queryKey: [firebaseCollections.users.root, 'list', filters, orderBy],
+    fetchPage: after => fetchUsersPage({ filters, orderBy, after }),
+    enabled: enabled && !searching
+  })
+}
+
+/** Total of users matching the equality filters (one aggregate read). */
+export function useUserCount(filters?: Partial<UserEntity>) {
+  return useQuery({
+    queryKey: [firebaseCollections.users.root, 'count', filters],
+    queryFn: () => userUseCase.executeCount({ filters }),
+    staleTime: 1000 * 60
+  })
+}
+
+/**
+ * Users that are not deleted: all minus the deleted. Not `status != 'deleted'`,
+ * which would drop the documents that have no `status` field.
+ */
+export function useActiveUserCount() {
+  return useQuery({
+    queryKey: [firebaseCollections.users.root, 'count', 'not-deleted'],
+    queryFn: async () => {
+      const [all, deleted] = await Promise.all([
+        userUseCase.executeCount(),
+        userUseCase.executeCount({ filters: { status: 'deleted' } })
+      ])
+      return all - deleted
+    },
+    staleTime: 1000 * 60
+  })
+}
+
+/**
+ * Top 10 matches by exact id or prefix of name/phone/email. The caller passes
+ * the debounced term. Limitation: matching is by prefix, so a term that is the
+ * start of the first name (or of the phone/email) finds it, a later word does not.
+ */
+export function useUserSearch(term: string, filters?: Partial<UserEntity>) {
+  return useQuery({
+    queryKey: [firebaseCollections.users.root, 'search', term, filters],
+    queryFn: () => userUseCase.executeSearch(term, { filters, limit: 10 }),
+    enabled: term.trim().length >= SEARCH_MIN_LENGTH,
+    staleTime: 30_000
+  })
 }

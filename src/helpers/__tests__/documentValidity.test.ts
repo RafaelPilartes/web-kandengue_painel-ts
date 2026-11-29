@@ -82,11 +82,11 @@ describe('validityLabel', () => {
 
   it('states the day, and whether it has passed', () => {
     expect(validityLabel({ expires_at: endOfDayInLuanda('2027-03-31') as Date }, now)).toEqual({
-      text: 'válido até 2027-03-31',
+      text: 'válido até 31/03/2027',
       expired: false
     })
     expect(validityLabel({ expires_at: endOfDayInLuanda('2026-01-05') as Date }, now)).toEqual({
-      text: 'caducou 2026-01-05',
+      text: 'caducou 05/01/2026',
       expired: true
     })
   })

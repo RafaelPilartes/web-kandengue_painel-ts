@@ -1,0 +1,19 @@
+{
+  "ride": "rid-demo-01",
+  "rideActive": "rid-demo-24",
+  "ad": "ad-demo-01",
+  "adStory": "ad-demo-04",
+  "driver": "dri-demo-01",
+  "driverPending": "dri-demo-10",
+  "passenger": "us-demo-01",
+  "admin": "adm-demo-02",
+  "application": "appl-demo-01",
+  "promotion": "NATAL25",
+  "withdrawal": "wdr-demo-01",
+  "profileEdit": "AO-LUA_moto_taxi_motorcycle",
+  "ruleEdit": "rule-demo-peak",
+  "notification": "nft-demo-01",
+  "workProject": null,
+  "adminEmail": "demo-admin@kandengue.test",
+  "adminPassword": "demo1234"
+}

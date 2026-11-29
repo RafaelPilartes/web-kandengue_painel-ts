@@ -3,11 +3,12 @@ import type { PrivateContacts } from '@/helpers/rideContacts'
 import { BaseUseCase } from './BaseUseCase'
 import type { RideEntity } from '@/core/entities/Ride'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
-import type { FieldPath, ListenOptions } from '@/core/interfaces/IBaseRepository'
-
-// Defaults do DAO antigo — preservados aqui para o motor novo (que usa 50).
-const LEGACY_PAGE_SIZE = 500
-const LEGACY_FIELD_PAGE_SIZE = 10
+import type {
+  AggregateQuery,
+  AggregateSpec,
+  FieldPath,
+  QueryOptions
+} from '@/core/interfaces/IBaseRepository'
 
 export class RideUseCase extends BaseUseCase {
   protected readonly context = 'RideUseCase'
@@ -16,21 +17,22 @@ export class RideUseCase extends BaseUseCase {
     return ApiRepository.rides
   }
 
-  executeGetAll(
-    limit?: number,
-    offset?: number,
-    searchTerm?: string,
-    filters?: Partial<RideEntity>
+  /** One cursor page, straight from the repository (no offset shim). */
+  executeGetPage(
+    options: QueryOptions<RideEntity>
   ): Promise<ListResponseType<RideEntity[]>> {
-    return this.run('getAll', async () => {
-      const base = { searchTerm, filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
-      return this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_PAGE_SIZE,
-        after
-      })
-    })
+    return this.run('getPage', () => this.repository.getAll(options))
+  }
+
+  executeCount(q?: AggregateQuery<RideEntity>): Promise<number> {
+    return this.run('count', () => this.repository.count(q))
+  }
+
+  executeAggregate<K extends string>(
+    q: AggregateQuery<RideEntity>,
+    spec: AggregateSpec<K>
+  ): Promise<Record<K, number>> {
+    return this.run('aggregate', () => this.repository.aggregate(q, spec))
   }
 
   executeGetById(id: string): Promise<RideEntity | null> {
@@ -44,27 +46,6 @@ export class RideUseCase extends BaseUseCase {
     return this.run('getOneByField', () =>
       this.repository.getOneByField(field, value)
     )
-  }
-
-  executeGetAllByField(
-    field: FieldPath<RideEntity>,
-    value: unknown,
-    limit?: number,
-    offset?: number
-  ): Promise<ListResponseType<RideEntity[]>> {
-    return this.run('getAllByField', async () => {
-      const filters = { [field]: value } as Partial<RideEntity>
-      const base = { filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
-
-      const { data, pagination } = await this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_FIELD_PAGE_SIZE,
-        after
-      })
-
-      return { data, pagination }
-    })
   }
 
   executeCreate(ride: Omit<RideEntity, 'id'>): Promise<RideEntity> {
@@ -133,51 +114,6 @@ export class RideUseCase extends BaseUseCase {
     }, onError)
   }
 
-  /**
-   * Antes era um método próprio do DAO, escutando só a alteração `added`.
-   * Traduzido para `listenAllByField`, que o `BaseFirebaseDAO` já tem —
-   * `limit: 1` preserva "só o primeiro resultado".
-   */
-  executeListenByField(
-    field: FieldPath<RideEntity>,
-    value: string,
-    onUpdate: (ride: RideEntity) => void,
-    onError?: (err: Error) => void
-  ): () => void {
-    return this.repository.listenAllByField(
-      field,
-      value,
-      rides => {
-        if (rides.length) onUpdate(rides[0])
-      },
-      onError,
-      { limit: 1 }
-    )
-  }
-
-  executeListenAllByField(
-    field: FieldPath<RideEntity>,
-    value: unknown,
-    onUpdate: (rides: RideEntity[]) => void,
-    onError?: (err: Error) => void,
-    options: Omit<ListenOptions<RideEntity>, 'filters'> = {}
-  ): () => void {
-    return this.repository.listenAllByField(
-      field,
-      value,
-      onUpdate,
-      onError,
-      options
-    )
-  }
-
-  executeListenAll(
-    onUpdate: (rides: RideEntity[]) => void,
-    onError?: (err: Error) => void,
-    options: ListenOptions<RideEntity> = {}
-  ): () => void {
-    return this.repository.listenAll(onUpdate, onError, options)
-  }
 }
 
 export const rideUseCase = new RideUseCase()

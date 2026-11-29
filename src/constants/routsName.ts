@@ -65,6 +65,12 @@ export const routsNameMain = {
   },
 
   // ============================================
+  // DOCUMENTOS — fila de validação
+  documents: {
+    index: '/documents'
+  },
+
+  // ============================================
   // CORRIDAS
   rides: {
     index: '/rides',
@@ -159,6 +165,17 @@ export const routsNameMain = {
     viewStr: '/promotions/view/',
     edit: '/promotions/edit/:code',
     editStr: '/promotions/edit/'
+  },
+
+  // ============================================
+  // ADS — Publicidade
+  ads: {
+    index: '/ads',
+    create: '/ads/new',
+    view: '/ads/:id',
+    viewStr: '/ads/',
+    edit: '/ads/:id/edit',
+    editStr: (id: string) => `/ads/${id}/edit`
   },
 
   // ============================================

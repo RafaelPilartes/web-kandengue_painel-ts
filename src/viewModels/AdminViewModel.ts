@@ -1,57 +1,20 @@
 // viewModels/AdminViewModel.ts
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useCursorList } from '@/hooks/useCursorList'
+import { SEARCH_MIN_LENGTH } from '@rafaelpilartes/kandengue-shared/functions'
 import { AppError } from '@/domain/errors/AppError'
 import { adminUseCase } from '@/domain/usecases/adminUseCase'
 import { AdminEntity } from '@/core/entities/Admin'
-import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type { FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
-import { useMemo } from 'react'
-import { getAdminRoleLabel, getUserStatusLabel } from '@/utils/gettersLabels'
 import { withAudit } from '@/observability/audit'
 
-export function useAdminsViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
-  filters?: Partial<AdminEntity>
-) {
+/**
+ * Mutations, fetchers and helpers of admins — no list query, so a caller
+ * that only acts does not fire a list read.
+ */
+export function useAdminsActions() {
   const queryClient = useQueryClient()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de administradores */
-  const {
-    data: adminsResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<AdminEntity[]>>({
-    queryKey: [
-      firebaseCollections.admins.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () => adminUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 1000 * 60 // cache 1min
-  })
-
-  // transforma os dados em formato exportável
-  const dataToExport = useMemo(() => {
-    if (!adminsResponse?.data) return []
-    return adminsResponse?.data.map(doc => ({
-      Id: doc.id,
-      Nome: doc.name,
-      Email: doc.email,
-      Telefone: doc.phone,
-      Status: getUserStatusLabel(doc.status),
-      Permissão: getAdminRoleLabel(doc.role),
-      'Data de criação': doc.created_at,
-      'Última atualização': doc.updated_at
-    }))
-  }, [adminsResponse?.data])
 
   /** Buscar admin por field */
   const fetchOneAdminByField = async (
@@ -62,28 +25,6 @@ export function useAdminsViewModel(
       return await adminUseCase.executeGetOneByField(field, value)
     } catch (err) {
       console.error('Erro ao buscar admin por campo:', err)
-      return null
-    }
-  }
-
-  /** Buscar lista de administradores por field */
-  const fetchAllAdminsByField = async (
-    field: FieldPath<AdminEntity>,
-    value: any,
-    limit?: number,
-    offset?: number
-  ) => {
-    try {
-      return await adminUseCase.executeGetAllByField(field, value, limit, offset)
-    } catch (err) {
-      // Engolir o erro e devolver `null` faz o chamador concluir "não
-      // existe" — e foi isso que o ecrã de login mostrou quando as regras
-      // recusaram a leitura por falta de claim no token. Uma recusa não é
-      // uma ausência: essa distingue-se, e sobe.
-      if (err instanceof AppError && err.code === 'permission-denied') {
-        throw err
-      }
-      console.error('Erro ao buscar administradores por campo:', err)
       return null
     }
   }
@@ -164,26 +105,26 @@ export function useAdminsViewModel(
     }
   }
 
-  /** Buscar administrador único (on-demand) */
+  /**
+   * Looks one admin up by e-mail (one document read, `limit 1`).
+   * `null` means "not found". A permission-denied is NOT a "not found": the
+   * rules refused the read (e.g. no role claim in the token), so it is
+   * thrown and the caller tells the two apart.
+   */
   const fetchAdminByEmail = async (email: string) => {
     try {
       return await adminUseCase.executeGetByEmail(email)
     } catch (err) {
+      if (err instanceof AppError && err.code === 'permission-denied') {
+        throw err
+      }
       console.error('Erro ao buscar administrador:', err)
       return null
     }
   }
 
   return {
-    admins: adminsResponse?.data ?? [],
-    pagination: adminsResponse?.pagination,
-    isLoadingAdmins: loading,
-    error,
-    refresh: refetch,
 
-    dataToExport,
-
-    fetchAllAdminsByField,
     fetchOneAdminByField,
     fetchAdminByEmail,
 
@@ -192,4 +133,76 @@ export function useAdminsViewModel(
     deleteAdmin,
     fetchAdminById
   }
+}
+
+const ADMINS_PAGE_SIZE = 20
+
+/**
+ * One cursor page of admins, newest first. The list and the xlsx export share it,
+ * so the exported file follows exactly the filters the screen shows.
+ */
+export function fetchAdminsPage({
+  filters,
+  orderBy = 'created_at',
+  limit = ADMINS_PAGE_SIZE,
+  after
+}: {
+  filters?: Partial<AdminEntity>
+  orderBy?: keyof AdminEntity
+  limit?: number
+  after?: string
+}) {
+  return adminUseCase.executeGetPage({
+    filters,
+    orderBy,
+    orderDirection: 'desc',
+    limit,
+    after
+  })
+}
+
+/**
+ * Cursor-paginated list of admins, newest first. `searchTerm` is the debounced
+ * term: while a search is active the list is not read (the search hook is).
+ */
+export function useAdminsList({
+  filters,
+  searchTerm = '',
+  orderBy = 'created_at',
+  enabled = true
+}: {
+  filters?: Partial<AdminEntity>
+  searchTerm?: string
+  orderBy?: keyof AdminEntity
+  enabled?: boolean
+} = {}) {
+  const searching = searchTerm.trim().length >= SEARCH_MIN_LENGTH
+  return useCursorList<AdminEntity>({
+    queryKey: [firebaseCollections.admins.root, 'list', filters, orderBy],
+    fetchPage: after => fetchAdminsPage({ filters, orderBy, after }),
+    enabled: enabled && !searching
+  })
+}
+
+/** Total of admins matching the equality filters (one aggregate read). */
+export function useAdminCount(filters?: Partial<AdminEntity>) {
+  return useQuery({
+    queryKey: [firebaseCollections.admins.root, 'count', filters],
+    queryFn: () => adminUseCase.executeCount({ filters }),
+    staleTime: 1000 * 60
+  })
+}
+
+/**
+ * Top 10 matches by exact id or prefix of name/phone/email. The caller passes
+ * the debounced term. Limitation: matching is by prefix, so a term that is the
+ * start of the first name (or of the phone/email) finds it, a later word does not.
+ */
+export function useAdminSearch(term: string, filters?: Partial<AdminEntity>) {
+  return useQuery({
+    queryKey: [firebaseCollections.admins.root, 'search', term, filters],
+    queryFn: () => adminUseCase.executeSearch(term, { filters, limit: 10 }),
+    enabled: term.trim().length >= SEARCH_MIN_LENGTH,
+    staleTime: 30_000
+  })
 }

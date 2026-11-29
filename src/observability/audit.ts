@@ -5,34 +5,23 @@
 // `withAudit` é um decorador que os próprios usecases chamam para se
 // registarem. Convertê-lo poria a camada a depender de si mesma.
 import { FirebaseAuditLogDAO } from '@/modules/Api/firebase/auditLog.dao'
+import ApiDAO from '@/modules/Api/rest/Api.dao'
 import type {
   AuditLogInterface,
   AuditLogInput,
-  AuditLocation,
-  AuditModule
+  AuditLocation
 } from '@/interfaces/IAuditLog'
 import type { AdminInterface } from '@/interfaces/IAdmin'
-import type { LogActionType } from '@/types/enum'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
-import type { QueryOptions } from '@/core/interfaces/IBaseRepository'
 
+// Reads (Registos, the per-target history) still go straight to Firestore;
+// writes go through the API, which sets the actor, time and IP itself.
 const auditLogDAO = new FirebaseAuditLogDAO()
 
-const LEGACY_PAGE_SIZE = 50
-
-/**
- * Traduz `offset` (paginação por registos saltados, como o DAO antigo fazia)
- * para o cursor por `id` que o `AppendOnlyDAO`/`BaseFirebaseDAO` espera.
- * Mesmo custo do código antigo: uma query extra de `offset` documentos.
- */
-async function offsetToCursor(
-  base: Omit<QueryOptions<AuditLogInterface>, 'limit' | 'after'>,
-  offset: number
-): Promise<string | undefined> {
-  if (!offset) return undefined
-  const skipped = await auditLogDAO.getAll({ ...base, limit: offset })
-  return skipped.data[skipped.data.length - 1]?.id
-}
+const AUDIT_EVENTS_URL = '/api/v1/admin/audit-events'
+// Same number as the API schema: a bigger snapshot would turn the whole event
+// into a 400, so it is replaced by a marker instead.
+const SNAPSHOT_MAX_BYTES = 32 * 1024
 
 function getSessionId(): string {
   let sessionId = sessionStorage.getItem('audit_session_id')
@@ -63,11 +52,21 @@ function stripSensitiveFields(data: any): any {
   return data
 }
 
+// Dates -> ISO strings, class instances -> plain objects, undefined dropped.
+function toSnapshot(data: unknown): Record<string, unknown> | undefined {
+  if (data === null || data === undefined) return undefined
+  const plain = JSON.parse(JSON.stringify(stripSensitiveFields(data)))
+  const bytes = JSON.stringify(plain).length
+  return bytes <= SNAPSHOT_MAX_BYTES ? plain : { _omitted: 'too_large', bytes }
+}
+
 async function getSessionLocation(): Promise<AuditLocation | undefined> {
   const cached = sessionStorage.getItem('audit_location')
   if (cached) {
     try {
-      return JSON.parse(cached)
+      const parsed: unknown = JSON.parse(cached)
+      // A non-object here would make the strict API schema reject the event.
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as AuditLocation
     } catch {
       // ignore
     }
@@ -80,28 +79,13 @@ async function getSessionLocation(): Promise<AuditLocation | undefined> {
     }
 
     navigator.geolocation.getCurrentPosition(
-      async position => {
+      position => {
         const location: AuditLocation = {
           latitude: position.coords.latitude,
           longitude: position.coords.longitude
         }
 
-        // Try reverse geocoding via free API
-        try {
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?lat=${position.coords.latitude}&lon=${position.coords.longitude}&format=json`,
-            { signal: AbortSignal.timeout(3000) }
-          )
-          if (res.ok) {
-            const geo = await res.json()
-            location.city =
-              geo.address?.city || geo.address?.town || geo.address?.village
-            location.country = geo.address?.country
-          }
-        } catch {
-          // geocoding is best-effort
-        }
-
+        // Coordinates only: the position never goes to a third party.
         sessionStorage.setItem('audit_location', JSON.stringify(location))
         resolve(location)
       },
@@ -111,23 +95,18 @@ async function getSessionLocation(): Promise<AuditLocation | undefined> {
   })
 }
 
-function getIpAddress(): string {
-  // IP is best-effort on client-side; returns placeholder
-  return sessionStorage.getItem('audit_ip') || 'client'
-}
+// The browser's own timeout only starts after the permission is granted, so an
+// ignored prompt would hang forever. Location is optional: give up after 3 s.
+const LOCATION_WAIT_MS = 3000
 
-async function fetchAndCacheIp(): Promise<void> {
-  try {
-    const res = await fetch('https://api.ipify.org?format=json', {
-      signal: AbortSignal.timeout(3000)
-    })
-    if (res.ok) {
-      const data = await res.json()
-      sessionStorage.setItem('audit_ip', data.ip)
-    }
-  } catch {
-    // best-effort
-  }
+function getSessionLocationBounded(): Promise<AuditLocation | undefined> {
+  let timer: ReturnType<typeof setTimeout>
+  const giveUp = new Promise<undefined>(resolve => {
+    timer = setTimeout(() => resolve(undefined), LOCATION_WAIT_MS)
+  })
+  return Promise.race([getSessionLocation(), giveUp]).finally(() =>
+    clearTimeout(timer)
+  )
 }
 
 export class AuditService {
@@ -138,7 +117,7 @@ export class AuditService {
   }
 
   async initialize() {
-    await Promise.all([fetchAndCacheIp(), getSessionLocation()])
+    await getSessionLocationBounded()
   }
 
   async log(input: AuditLogInput): Promise<void> {
@@ -148,47 +127,44 @@ export class AuditService {
     }
 
     try {
-      const location = await getSessionLocation()
+      const location = await getSessionLocationBounded()
 
-      const logEntry: Omit<AuditLogInterface, 'id'> = {
-        admin_id: this.admin.id || '',
-        admin_name: this.admin.name || '',
-        admin_email: this.admin.email || '',
-        admin_role: this.admin.role,
-
+      // The actor, the time, the IP and the user agent are NOT sent: the API
+      // takes them from the verified token and the request.
+      await ApiDAO.post(AUDIT_EVENTS_URL, {
         action: input.action,
         module: input.module,
         description: input.description,
-        severity: input.severity || 'info',
-
+        severity: input.severity,
         target_id: input.target_id,
         target_type: input.target_type,
         target_label: input.target_label,
-
-        previous_data: stripSensitiveFields(input.previous_data),
-        new_data: stripSensitiveFields(input.new_data),
+        previous_data: toSnapshot(input.previous_data),
+        new_data: toSnapshot(input.new_data),
         changed_fields: input.changed_fields,
-
-        ip_address: getIpAddress(),
-        user_agent: navigator.userAgent,
-        session_id: getSessionId(),
-        location,
-
         success: input.success ?? true,
         error_message: input.error_message,
-
-        created_at: new Date()
-      }
-
-      await auditLogDAO.create(logEntry)
+        session_id: getSessionId(),
+        location
+      })
     } catch (err) {
-      console.error('[AuditService] Failed to write audit log:', err)
+      // Never blocks the admin's action, but it is visible.
+      console.error('[AuditService] Failed to record audit event', err)
     }
   }
 
   async logLogin(success: boolean, email: string, errorMessage?: string) {
-    // For login, admin might not be set yet
-    const partial: AuditLogInput = {
+    // Without an admin session there is no token for the API to trust, so a
+    // failed login cannot be recorded from the browser.
+    if (!this.admin) {
+      console.warn(
+        '[AuditService] Login attempt not recorded (no admin session):',
+        email
+      )
+      return
+    }
+
+    await this.log({
       action: 'login',
       module: 'auth',
       description: success
@@ -199,44 +175,7 @@ export class AuditService {
       target_label: email,
       success,
       error_message: errorMessage
-    }
-
-    // If admin is not set (login attempt), create a minimal entry
-    if (!this.admin) {
-      try {
-        const location = await getSessionLocation()
-        const logEntry: Omit<AuditLogInterface, 'id'> = {
-          admin_id: 'unknown',
-          admin_name: email,
-          admin_email: email,
-          admin_role: 'general_management', // placeholder
-
-          action: partial.action,
-          module: partial.module,
-          description: partial.description,
-          severity: partial.severity || 'info',
-
-          target_type: partial.target_type,
-          target_label: partial.target_label,
-
-          ip_address: getIpAddress(),
-          user_agent: navigator.userAgent,
-          session_id: getSessionId(),
-          location,
-
-          success: partial.success ?? false,
-          error_message: partial.error_message,
-
-          created_at: new Date()
-        }
-        await auditLogDAO.create(logEntry)
-      } catch (err) {
-        console.error('[AuditService] Failed to log login attempt:', err)
-      }
-      return
-    }
-
-    await this.log(partial)
+    })
   }
 
   async logLogout() {
@@ -248,39 +187,28 @@ export class AuditService {
     })
   }
 
-  async getAll(
-    limit?: number,
-    offset?: number,
-    filters?: {
-      admin_id?: string
-      module?: AuditModule
-      action?: LogActionType
-      severity?: string
-      startDate?: Date
-      endDate?: Date
-      searchTerm?: string
-    }
-  ): Promise<ListResponseType<AuditLogInterface[]>> {
-    // `startDate`, `endDate` e `searchTerm` já eram parâmetros mortos no DAO
-    // antigo — nunca entravam na query. Preservado aqui: só os filtros de
-    // igualdade (admin_id, module, action, severity) chegam ao motor.
-    const equalityFilters: Partial<AuditLogInterface> = {
-      ...(filters?.admin_id ? { admin_id: filters.admin_id } : {}),
-      ...(filters?.module ? { module: filters.module } : {}),
-      ...(filters?.action ? { action: filters.action } : {}),
-      ...(filters?.severity
-        ? { severity: filters.severity as AuditLogInterface['severity'] }
-        : {})
-    }
-
-    const base = { filters: equalityFilters }
-    const after = await offsetToCursor(base, offset ?? 0)
-
+  /**
+   * One cursor page of audit entries, newest first, by equality filters
+   * (admin, module, action, severity). The old offset shim is gone: `after` is
+   * the id of the last entry of the previous page.
+   */
+  async getPage(options: {
+    filters?: Partial<AuditLogInterface>
+    limit?: number
+    after?: string
+  }): Promise<ListResponseType<AuditLogInterface[]>> {
     return auditLogDAO.getAll({
-      ...base,
-      limit: limit ?? LEGACY_PAGE_SIZE,
-      after
+      filters: options.filters,
+      orderBy: 'created_at',
+      orderDirection: 'desc',
+      limit: options.limit,
+      after: options.after
     })
+  }
+
+  /** Total of entries matching the equality filters (one aggregate read). */
+  async count(filters?: Partial<AuditLogInterface>): Promise<number> {
+    return auditLogDAO.count({ filters })
   }
 
   /**
@@ -310,10 +238,11 @@ export async function withAudit<T>(
 ): Promise<T> {
   try {
     const result = await fn()
-    await auditService.log({ ...input, success: true })
+    // Not awaited: `log` never rejects, and the screen must not wait for it.
+    void auditService.log({ ...input, success: true })
     return result
   } catch (error: any) {
-    await auditService.log({
+    void auditService.log({
       ...input,
       success: false,
       severity: 'critical',

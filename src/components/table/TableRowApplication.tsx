@@ -1,91 +1,59 @@
 import React from 'react'
-import { motion } from 'framer-motion'
-import { AiFillDelete } from 'react-icons/ai'
-import { BadgeSimple } from '../badge/BadgeSimple'
-import type { ApplicationInterface } from '../../interfaces/IApplication'
-import { getApplicationStatusLabel } from '../../utils/gettersLabels'
-import { ActionsMenu } from '../ActionsMenu'
 import { Eye } from 'lucide-react'
-import { formatDateTimeFromFirestore } from '@/utils/date'
+import type { ApplicationInterface } from '../../interfaces/IApplication'
+import { ActionsMenu } from '../ActionsMenu'
+import { DataRow } from '@/components/list/DataTable'
+import { Avatar } from '@/components/ui/avatar'
+import { StatusBadge } from '@/components/ui/status-badge'
+import { formatRegisteredAt } from '@/utils/registeredAt'
 
 interface TableRowProps {
   rowItem: ApplicationInterface
   openPageViewRow?: (id: string) => void
-  handleDeleteRow: (action: string) => void
 }
 
 const TableRow: React.FC<TableRowProps> = ({
   rowItem,
   openPageViewRow,
-  handleDeleteRow
 }) => {
+  const fullName = `${rowItem.first_name} ${rowItem.last_name}`.trim()
   return (
-    <motion.tr
-      initial={{ opacity: 0, x: -50 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: -50 }}
-      className="border-b dark:border-gray-700 hover:bg-gray-100/40 dark:hover:bg-gray-700/40 transition-all duration-300 cursor-pointer"
+    <DataRow
+      onOpen={() => openPageViewRow?.(rowItem.id as string)}
+      label={`Abrir candidatura de ${fullName}`}
     >
-      <td className="px-3 py-3 min-w-[6rem]">
-        <p>#{rowItem.id}</p>
-      </td>
-      <td className="px-3 py-3 min-w-[6rem]">
-        <div className="flex flex-row justify-start items-center gap-2">
-          <div className="relative w-9 h-9 overflow-hidden">
-            <img
-              className="w-full h-full object-cover rounded-full"
-              src={rowItem.photo || '/default-avatar.png'}
-              alt={rowItem.first_name}
-            />
-          </div>
-          <div className="flex flex-col justify-center items-start">
-            <span className="text-dark dark:text-light font-semibold text-sm">
-              {rowItem.first_name} {rowItem.last_name}
+      <td className="px-3 py-3">
+        <div className="flex flex-row items-center justify-start gap-3">
+          <Avatar src={rowItem.photo} alt={fullName} size="sm" />
+          <div className="flex min-w-0 flex-col items-start" title={`Código: ${rowItem.id}`}>
+            <span className="text-sm font-semibold text-dark dark:text-light">
+              {fullName}
             </span>
-            <span className="text-xs">{rowItem.email}</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              {rowItem.email}
+            </span>
           </div>
         </div>
       </td>
-      <td className="px-3 py-3 min-w-[6rem]">
-        <p>{rowItem.phone}</p>
+      <td className="px-3 py-3">{rowItem.phone || '—'}</td>
+      <td className="px-3 py-3">
+        <StatusBadge domain="application" value={rowItem.status} />
       </td>
-
-      <td className="px-3 py-3 min-w-[6rem]">
-        <BadgeSimple
-          color={
-            rowItem.status == 'approved'
-              ? 'blue'
-              : rowItem.status == 'pending'
-              ? 'yellow'
-              : 'red'
-          }
-          label={getApplicationStatusLabel(rowItem.status)}
+      <td className="px-3 py-3">{formatRegisteredAt(rowItem.created_at)}</td>
+      <td className="px-3 py-3">
+        <ActionsMenu
+          actions={[
+            {
+              icon: <Eye size={16} />,
+              label: 'Ver detalhes',
+              onClick: () => openPageViewRow?.(rowItem.id as string)
+            }
+            // No "Eliminar" here: the Firestore rules deny deleting an application
+            // (the delete always fails), so the action is hidden, not offered.
+          ]}
         />
       </td>
-      <td className="px-3 py-3 min-w-[6rem]">
-        <p>{formatDateTimeFromFirestore(rowItem.created_at as any).date}</p>
-      </td>
-      <td className="px-3 py-3 min-w-[6rem]">
-        <div className="flex flex-row justify-start items-center gap-4">
-          <ActionsMenu
-            actions={[
-              {
-                icon: <Eye size={16} />,
-                label: 'Ver detalhes',
-                onClick: () => openPageViewRow?.(rowItem.id as string)
-              },
-              {
-                icon: <AiFillDelete size={16} />,
-                label: 'Excluir',
-                onClick: () => handleDeleteRow(rowItem.id as string),
-                className:
-                  'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900'
-              }
-            ]}
-          />
-        </div>
-      </td>
-    </motion.tr>
+    </DataRow>
   )
 }
 

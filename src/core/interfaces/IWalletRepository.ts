@@ -1,6 +1,10 @@
 // core/interfaces/IWalletRepository.ts
 import type { ListResponseType } from '@/interfaces/IApiResponse'
-import type { QueryOptions } from './IBaseRepository'
+import type {
+  AggregateQuery,
+  FieldPath,
+  QueryOptions
+} from './IBaseRepository'
 import { WalletEntity } from '../entities/Wallet'
 
 /**
@@ -19,9 +23,10 @@ export interface IWalletRepository {
     options?: Omit<QueryOptions<WalletEntity>, 'filters'>
   ): Promise<ListResponseType<WalletEntity[]>>
   getOneByField(
-    field: keyof WalletEntity,
+    field: FieldPath<WalletEntity>,
     value: unknown
   ): Promise<WalletEntity | null>
+  count(q?: AggregateQuery<WalletEntity>): Promise<number>
   // Sem `create`, `update` nem `delete`: essas operações vivem na API, em
   // transacções auditadas. Ver `IAdminMoneyRepository`.
 }

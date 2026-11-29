@@ -5,7 +5,14 @@ import {
   PromotionUsageEntity
 } from '@/core/entities/Promotion'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
-import type { AllowedUser } from '@rafaelpilartes/kandengue-shared/interfaces'
+import type {
+  AllowedUserRow,
+  UsageCountQuery
+} from '@/core/interfaces/IPromotionRepository'
+import type {
+  AggregateQuery,
+  QueryOptions
+} from '@/core/interfaces/IBaseRepository'
 import type {
   AllowedUsersResult,
   CreatePromotionPayload,
@@ -16,9 +23,6 @@ import type {
 // A normalização do código (uppercase + trim) é da API, que o usa como id do
 // documento — não se duplica aqui.
 
-/** Default do DAO anterior (o motor usa 50). Preservado para não mudar o
- *  número de promoções que a página recebe. */
-const LEGACY_PAGE_SIZE = 100
 export class PromotionUseCase extends BaseUseCase {
   protected readonly context = 'PromotionUseCase'
 
@@ -30,27 +34,6 @@ export class PromotionUseCase extends BaseUseCase {
   /** Escrita — a API, com validação e auditoria campo a campo. */
   private get writeRepository() {
     return ApiRepository.adminPromotions
-  }
-
-  executeGetAll(
-    limit?: number,
-    offset?: number,
-    searchTerm?: string,
-    filters?: Partial<PromotionEntity>
-  ): Promise<ListResponseType<PromotionEntity[]>> {
-    return this.run('getAll', async () => {
-      const base = { searchTerm, filters }
-      const after = await this.offsetToCursor(
-        this.repository,
-        base,
-        offset ?? 0
-      )
-      return this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_PAGE_SIZE,
-        after
-      })
-    })
   }
 
   executeGetByCode(code: string): Promise<PromotionEntity | null> {
@@ -100,19 +83,43 @@ export class PromotionUseCase extends BaseUseCase {
     return this.writeRepository.removeAllowedUser(code, userId)
   }
 
-  executeListAllowedUsers(code: string): Promise<AllowedUser[]> {
-    return this.run('listAllowedUsers', () =>
-      this.repository.listAllowedUsers(code)
+  executeListAllowedUsersPage(
+    code: string,
+    options?: { limit?: number; after?: string | null }
+  ): Promise<ListResponseType<AllowedUserRow[]>> {
+    return this.run('listAllowedUsersPage', () =>
+      this.repository.listAllowedUsersPage(code, options)
     )
   }
 
-  executeListUsages(
-    code: string,
-    limit = 100
-  ): Promise<PromotionUsageEntity[]> {
-    return this.run('listUsages', () =>
-      this.repository.listUsages(code, limit)
+  executeCountAllowedUsers(code: string): Promise<number> {
+    return this.run('countAllowedUsers', () =>
+      this.repository.countAllowedUsers(code)
     )
+  }
+
+  executeListUsagesPage(
+    code: string,
+    options?: { limit?: number; after?: string | null }
+  ): Promise<ListResponseType<PromotionUsageEntity[]>> {
+    return this.run('listUsagesPage', () =>
+      this.repository.listUsagesPage(code, options)
+    )
+  }
+
+  executeCountUsages(code: string, q?: UsageCountQuery): Promise<number> {
+    return this.run('countUsages', () => this.repository.countUsages(code, q))
+  }
+
+  /** One cursor page, straight from the repository. */
+  executeGetPage(
+    options: QueryOptions<PromotionEntity>
+  ): Promise<ListResponseType<PromotionEntity[]>> {
+    return this.run('getPage', () => this.repository.getAll(options))
+  }
+
+  executeCount(q?: AggregateQuery<PromotionEntity>): Promise<number> {
+    return this.run('count', () => this.repository.count(q))
   }
 }
 

@@ -1,59 +1,23 @@
 // viewModels/RideViewModel.ts
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useCursorList } from '@/hooks/useCursorList'
+import { SEARCH_MIN_LENGTH } from '@rafaelpilartes/kandengue-shared/functions'
 import { rideUseCase } from '@/domain/usecases/rideUseCase'
 import { RideEntity } from '@/core/entities/Ride'
-import type { ListResponseType } from '@/interfaces/IApiResponse'
-import type { FieldPath } from '@/core/interfaces/IBaseRepository'
+import type { ContainsClause, FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
-import { useEffect, useMemo, useRef } from 'react'
-import { getRideStatusLabel, getRideTypeLabel } from '@/utils/gettersLabels'
-import type { BreakdownType, RideFareInterface } from '@/interfaces/IRideFare'
-import type { PayoutsType } from '@/types/ride'
+import { useEffect, useRef } from 'react'
 import { withAudit } from '@/observability/audit'
+import { ACTIVE_RIDE_STATUSES } from '@/constants/rideStatus'
+import { rangeKey, type DateRange } from '@/utils/dateRange'
+import { ridePersonFilter } from '@/utils/personFilter'
 
-export function useRidesViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
-  filters?: Partial<RideEntity>
-) {
+/**
+ * Mutations, fetchers and helpers of rides — no list query, so a caller
+ * that only acts does not fire a list read.
+ */
+export function useRidesActions() {
   const queryClient = useQueryClient()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de corridas */
-  const {
-    data: ridesResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<RideEntity[]>>({
-    queryKey: [
-      firebaseCollections.rides.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () => rideUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 2000 // cache 1min
-    // staleTime: 1000 * 60 // cache 1min
-  })
-
-  /** Buscar lista de corridas por field */
-  const fetchAllRidesByField = async (
-    field: FieldPath<RideEntity>,
-    value: any,
-    limit?: number,
-    offset?: number
-  ) => {
-    try {
-      return await rideUseCase.executeGetAllByField(field, value, limit, offset)
-    } catch (err) {
-      console.error('Erro ao buscar corridas por campo:', err)
-      return null
-    }
-  }
 
   /** Criar corrida */
   const createRide = useMutation({
@@ -130,129 +94,6 @@ export function useRidesViewModel(
     }
   }
 
-  // Calculate total of Company
-  function calculateCompanyProfit(rides: RideEntity[]): number {
-    return rides
-      .filter(ride => ride.status === 'completed') // só corridas concluídas
-      .reduce((total, ride) => {
-        return total + (ride.fare?.payouts?.company_earnings || 0)
-      }, 0)
-  }
-
-  // Calculate Passenger Expenses
-  function calculatePassengerExpenses(rides: RideEntity[]): number {
-    return rides
-      .filter(ride => ride.status === 'completed') // só corridas concluídas
-      .reduce((total, ride) => {
-        return total + (ride.fare?.total || 0)
-      }, 0)
-  }
-
-  // Calculate Driver Earnings
-  function calculateDriverEarnings(rides: RideEntity[]): number {
-    return rides
-      .filter(ride => ride.status === 'completed') // só corridas concluídas
-      .reduce((total, ride) => {
-        return total + (ride.fare?.payouts?.driver_earnings || 0)
-      }, 0)
-  }
-
-  // transforma os dados em formato exportável
-  const dataToExport = useMemo(() => {
-    if (!ridesResponse?.data) return []
-    return ridesResponse?.data.map(doc => ({
-      Id: doc.id,
-      'Nome do Passageiro': doc.user.name,
-      /*
-       * ⚠️ **O telefone do passageiro saiu da exportação a 2026-10-24.** A API
-       * deixou de escrever `user.phone` na corrida; o número vive em
-       * `rides/{id}/private/contacts`, um documento por corrida. Numa
-       * exportação de centenas de corridas isso eram centenas de leituras — e
-       * uma coluna vazia é pior do que coluna nenhuma. Quem precisa de um
-       * número abre o detalhe da corrida, que já o carrega.
-       */
-      'Nome do Motorista': doc.driver?.name,
-      'Telefone do Motorista': doc.driver?.phone,
-      Status: getRideStatusLabel(doc.status),
-      Recolha: doc.pickup.description,
-      Destino: doc.dropoff.description,
-      'Tipo de corrida': getRideTypeLabel(doc.type),
-      'Ganhos do motorista': doc.fare?.payouts?.driver_earnings,
-      'Ganhos da empresa': doc.fare?.payouts?.company_earnings,
-      'Fundo de emergencia': doc.fare?.payouts?.pension_fund,
-      'Total da corrida': doc.fare?.total,
-      'Data de criação': doc.created_at,
-      'Última atualização': doc.updated_at
-    }))
-  }, [ridesResponse?.data])
-
-  const metrics = useMemo(() => {
-    const totalRides = ridesResponse?.data.length ?? 0
-    let completed = 0
-    let canceled = 0
-    let totalRevenue = 0
-    let totalDistance = 0
-    let sumBaseFare = 0
-    let sumDistanceCost = 0
-    let sumWaitCost = 0
-    let sumInsurance = 0
-    let sumDiscount = 0
-    let sumDriverEarnings = 0
-    let sumCompanyEarnings = 0
-    let sumPensionFund = 0
-
-    if (ridesResponse?.data) {
-      for (const rideFor of ridesResponse?.data) {
-        const fare = rideFor.fare ?? ({} as RideFareInterface)
-        const breakdown = fare.breakdown ?? ({} as BreakdownType)
-        const payouts = fare.payouts ?? ({} as PayoutsType)
-
-        // totals
-        const totalFor = Number(fare.total ?? 0)
-        totalRevenue += totalFor
-
-        totalDistance += Number(rideFor.distance ?? 0)
-
-        sumBaseFare += Number(breakdown.base_fare ?? 0)
-        sumDistanceCost += Number(breakdown.distance_cost ?? 0)
-        sumWaitCost += Number(breakdown.wait_cost ?? 0)
-        sumInsurance += Number(breakdown.insurance_fee ?? 0)
-        sumDiscount += Number(breakdown.discount ?? 0)
-
-        sumDriverEarnings += Number(payouts.driver_earnings ?? 0)
-        sumCompanyEarnings += Number(payouts.company_earnings ?? 0)
-        sumPensionFund += Number(payouts.pension_fund ?? 0)
-
-        if (rideFor.status === 'completed') completed++
-        if (rideFor.status === 'canceled') canceled++
-      }
-    }
-
-    const avgTicket = totalRides === 0 ? 0 : totalRevenue / totalRides
-    const avgDistance = totalRides === 0 ? 0 : totalDistance / totalRides
-
-    return {
-      totalRides,
-      completed,
-      canceled,
-      totalRevenue,
-      avgTicket,
-      avgDistance,
-      breakdownTotals: {
-        base: sumBaseFare,
-        distance: sumDistanceCost,
-        wait: sumWaitCost,
-        insurance: sumInsurance,
-        discount: sumDiscount
-      },
-      payoutsTotals: {
-        driver: sumDriverEarnings,
-        company: sumCompanyEarnings,
-        pension: sumPensionFund
-      }
-    }
-  }, [ridesResponse])
-
   /** Buscar ride por field */
   const fetchOneRideByField = async (
     field: FieldPath<RideEntity>,
@@ -283,66 +124,8 @@ export function useRidesViewModel(
 
   /** 🔹 Escutar corrida pelo campo em tempo real */
   const fieldListenerRef = useRef<null | (() => void)>(null)
-  const listenByField = (
-    field: FieldPath<RideEntity>,
-    value: string,
-    onUpdate: (d: RideEntity) => void
-  ) => {
-    if (fieldListenerRef.current) {
-      fieldListenerRef.current() // remove anterior
-    }
-    const unsubscribe = rideUseCase.executeListenByField(field, value, onUpdate, err =>
-      console.error('Erro listener corrida:', err)
-    )
-    fieldListenerRef.current = unsubscribe
-  }
-
   // 🔹 Escutar corridas em tempo real
   const allListenerRef = useRef<null | (() => void)>(null)
-  const listenAllByField = (
-    field: FieldPath<RideEntity>,
-    value: any,
-    onUpdate: (rides: RideEntity[]) => void,
-    options?: {
-      limit?: number
-      orderBy?: keyof RideEntity
-      orderDirection?: 'asc' | 'desc'
-    }
-  ) => {
-    if (allListenerRef.current) {
-      allListenerRef.current() // remove anterior
-    }
-    const unsubscribe = rideUseCase.executeListenAllByField(
-      field,
-      value,
-      onUpdate,
-      err => console.error('Erro listener motorista:', err),
-      options
-    )
-    allListenerRef.current = unsubscribe
-  }
-
-  // 🔹 Escutar corridas em tempo real
-  const listenAll = (
-    onUpdate: (rides: RideEntity[]) => void,
-    options?: {
-      filters?: Partial<RideEntity>
-      limit?: number
-      orderBy?: keyof RideEntity
-      orderDirection?: 'asc' | 'desc'
-    }
-  ) => {
-    if (allListenerRef.current) {
-      allListenerRef.current() // remove anterior
-    }
-    const unsubscribe = rideUseCase.executeListenAll(
-      onUpdate,
-      err => console.error('Erro listener motorista:', err),
-      options
-    )
-    allListenerRef.current = unsubscribe
-  }
-
   useEffect(() => {
     return () => {
       if (rideListenerRef.current) rideListenerRef.current()
@@ -367,31 +150,232 @@ export function useRidesViewModel(
 
   return {
     markFareReviewed,
-    rides: ridesResponse?.data ?? [],
-    pagination: ridesResponse?.pagination,
-    isLoadingRides: loading,
-    error,
-    refresh: refetch,
 
-    ridesMetrics: metrics,
-
-    fetchAllRidesByField,
     fetchOneRideByField,
 
     createRide,
     updateRide,
     deleteRide,
     fetchRideById,
-    calculateCompanyProfit,
-    calculateDriverEarnings,
-    calculatePassengerExpenses,
-
-    dataToExport,
 
     // REALTIME
-    listenRideRealtime,
-    listenByField,
-    listenAllByField,
-    listenAll
+    listenRideRealtime
   }
+}
+
+const RIDES_PAGE_SIZE = 20
+
+/**
+ * One cursor page of rides, newest first. The list and the xlsx export share
+ * it, so the exported file follows exactly the filters the screen shows.
+ */
+export function fetchRidesPage({
+  filters,
+  range,
+  contains,
+  orderBy = 'created_at',
+  limit = RIDES_PAGE_SIZE,
+  after
+}: {
+  filters?: Partial<RideEntity>
+  range?: DateRange
+  /** `array-contains` on an array field of the ride. */
+  contains?: ContainsClause
+  orderBy?: keyof RideEntity
+  limit?: number
+  after?: string
+}) {
+  return rideUseCase.executeGetPage({
+    filters,
+    range,
+    contains,
+    orderBy,
+    orderDirection: 'desc',
+    limit,
+    after
+  })
+}
+
+/** Cursor-paginated list of rides, newest first, by equality filters, range and array-contains. */
+export function useRidesList({
+  filters,
+  range,
+  contains,
+  orderBy = 'created_at',
+  enabled = true
+}: {
+  filters?: Partial<RideEntity>
+  range?: DateRange
+  contains?: ContainsClause
+  orderBy?: keyof RideEntity
+  enabled?: boolean
+} = {}) {
+  return useCursorList<RideEntity>({
+    queryKey: [
+      firebaseCollections.rides.root,
+      'list',
+      filters,
+      orderBy,
+      rangeKey(range),
+      contains
+    ],
+    fetchPage: after =>
+      fetchRidesPage({ filters, range, contains, orderBy, after }),
+    enabled
+  })
+}
+
+/** Total of rides matching the equality filters, range and array-contains (one aggregate read). */
+export function useRidesCount(
+  filters?: Partial<RideEntity>,
+  range?: DateRange,
+  enabled = true,
+  contains?: ContainsClause
+) {
+  return useQuery({
+    queryKey: [
+      firebaseCollections.rides.root,
+      'count',
+      filters,
+      rangeKey(range),
+      contains
+    ],
+    queryFn: () => rideUseCase.executeCount({ filters, range, contains }),
+    staleTime: 1000 * 60,
+    enabled
+  })
+}
+
+/**
+ * Ride search is by exact id only: rides no longer store the people's emails,
+ * so there is nothing to prefix-match on. Resolves to the one ride, or none.
+ */
+export function useRideIdSearch(term: string) {
+  const id = term.trim()
+  return useQuery({
+    queryKey: [firebaseCollections.rides.root, 'byId', id],
+    queryFn: async () => {
+      const ride = await rideUseCase.executeGetById(id)
+      return ride ? [ride] : []
+    },
+    enabled: id.length >= SEARCH_MIN_LENGTH && !id.includes('/'),
+    staleTime: 30_000
+  })
+}
+
+/** Rides of one person (driver or passenger), as a filter the DAO understands. */
+export function personRidesFilter(
+  entity: 'drivers' | 'users',
+  id: string,
+  status?: RideEntity['status']
+): Partial<RideEntity> {
+  return { ...ridePersonFilter<RideEntity>({ entity, id }), ...(status && { status }) }
+}
+
+/** A driver's completed rides and what they earned: one aggregate read. */
+export function useDriverRideTotals(driverId: string | undefined) {
+  return useQuery({
+    queryKey: [firebaseCollections.rides.root, 'aggregate', 'driver', driverId],
+    queryFn: () =>
+      rideUseCase.executeAggregate(
+        { filters: personRidesFilter('drivers', driverId!, 'completed') },
+        {
+          n: { op: 'count' },
+          driver: { op: 'sum', field: 'fare.payouts.driver_earnings' }
+        }
+      ),
+    enabled: !!driverId,
+    staleTime: 60_000
+  })
+}
+
+/** A passenger's completed rides and what they spent: one aggregate read. */
+export function usePassengerRideTotals(userId: string | undefined) {
+  return useQuery({
+    queryKey: [firebaseCollections.rides.root, 'aggregate', 'passenger', userId],
+    queryFn: () =>
+      rideUseCase.executeAggregate(
+        { filters: personRidesFilter('users', userId!, 'completed') },
+        {
+          n: { op: 'count' },
+          spent: { op: 'sum', field: 'fare.total' }
+        }
+      ),
+    enabled: !!userId,
+    staleTime: 60_000
+  })
+}
+
+const ACTIVE_RIDES_ANY_OF = {
+  field: 'status',
+  values: ACTIVE_RIDE_STATUSES
+} as const
+
+/** Rides under way right now (one count read). */
+export function useActiveRidesCount() {
+  return useQuery({
+    queryKey: [firebaseCollections.rides.root, 'count', 'active'],
+    queryFn: () => rideUseCase.executeCount({ anyOf: ACTIVE_RIDES_ANY_OF }),
+    staleTime: 60_000
+  })
+}
+
+/** How many completed rides there are and what they earned the company. */
+export function useCompletedRidesSummary() {
+  return useQuery({
+    queryKey: [firebaseCollections.rides.root, 'aggregate', 'completed'],
+    queryFn: () =>
+      rideUseCase.executeAggregate(
+        { filters: { status: 'completed' } },
+        {
+          n: { op: 'count' },
+          revenue: { op: 'sum', field: 'fare.payouts.company_earnings' }
+        }
+      ),
+    staleTime: 60_000
+  })
+}
+
+const ACTIVE_RIDES_LIST_LIMIT = 50
+
+/** The rides under way, capped; the total is `useActiveRidesCount`. */
+export function useActiveRides() {
+  return useQuery({
+    queryKey: [firebaseCollections.rides.root, 'active-list'],
+    queryFn: async () =>
+      (
+        await rideUseCase.executeGetPage({
+          anyOf: ACTIVE_RIDES_ANY_OF,
+          limit: ACTIVE_RIDES_LIST_LIMIT
+        })
+      ).data,
+    staleTime: 60_000
+  })
+}
+
+const PICKUPS_LIMIT = 500
+
+/**
+ * The latest pickups created in `[gte, lt)`, newest first and capped at 500.
+ * A capped one-shot read for a map, not a list: there is no "load more".
+ */
+export function useRidePickups(range: { gte: Date; lt: Date }) {
+  return useQuery({
+    queryKey: [
+      firebaseCollections.rides.root,
+      'pickups',
+      range.gte.getTime(),
+      range.lt.getTime()
+    ],
+    queryFn: async () =>
+      (
+        await rideUseCase.executeGetPage({
+          range: { field: 'created_at', ...range },
+          orderBy: 'created_at',
+          orderDirection: 'desc',
+          limit: PICKUPS_LIMIT
+        })
+      ).data,
+    staleTime: 60_000
+  })
 }

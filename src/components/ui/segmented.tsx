@@ -11,7 +11,13 @@ export function Segmented<T extends string>({
   label: string
   value: T
   onChange: (v: T) => void
-  options: { value: T; label: string; icon?: ReactNode; count?: number }[]
+  options: {
+    value: T
+    label: string
+    icon?: ReactNode
+    count?: number
+    disabled?: boolean
+  }[]
 }) {
   return (
     <div
@@ -24,10 +30,11 @@ export function Segmented<T extends string>({
           key={o.value}
           type="button"
           aria-pressed={value === o.value}
+          disabled={o.disabled}
           onClick={() => onChange(o.value)}
           className={cn(
             'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm transition-colors',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-200',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-200 disabled:cursor-not-allowed disabled:opacity-50',
             value === o.value
               ? 'bg-primary-200 font-medium text-white'
               : 'text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700'

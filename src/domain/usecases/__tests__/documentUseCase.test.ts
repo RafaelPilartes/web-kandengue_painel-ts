@@ -47,11 +47,11 @@ describe('documentUseCase — documentos de contas eliminadas', () => {
     await clearCollection(COLLECTION)
   })
 
-  it('executeGetAll esconde os marcados e mostra os outros', async () => {
+  it('executeGetAllByField hides the marked and shows the others', async () => {
     await seed('doc-live', base)
     await seed('doc-del', { ...base, account_deleted: true })
 
-    const ids = (await documentUseCase.executeGetAll()).data.map(d => d.id)
+    const ids = (await documentUseCase.executeGetAllByField('user.id', 'dri-1')).data.map(d => d.id)
 
     expect(ids).toEqual(['doc-live'])
   })
@@ -77,7 +77,7 @@ describe('documentUseCase — documentos de contas eliminadas', () => {
     await seed('doc-a', base)
     await seed('doc-b', { ...base, type: 'insurance' })
 
-    const ids = (await documentUseCase.executeGetAll()).data.map(d => d.id)
+    const ids = (await documentUseCase.executeGetAllByField('user.id', 'dri-1')).data.map(d => d.id)
 
     expect(ids.sort()).toEqual(['doc-a', 'doc-b'])
   })
@@ -85,7 +85,7 @@ describe('documentUseCase — documentos de contas eliminadas', () => {
   it('account_deleted false não esconde nada', async () => {
     await seed('doc-live', { ...base, account_deleted: false })
 
-    expect((await documentUseCase.executeGetAll()).data).toHaveLength(1)
+    expect((await documentUseCase.executeGetAllByField('user.id', 'dri-1')).data).toHaveLength(1)
   })
 
   /*
@@ -95,7 +95,7 @@ describe('documentUseCase — documentos de contas eliminadas', () => {
   it('o documento marcado continua na colecção', async () => {
     await seed('doc-del', { ...base, account_deleted: true })
 
-    expect((await documentUseCase.executeGetAll()).data).toHaveLength(0)
+    expect((await documentUseCase.executeGetAllByField('user.id', 'dri-1')).data).toHaveLength(0)
     expect(
       (await documentUseCase.executeGetById('doc-del'))?.status
     ).toBe('approved')

@@ -40,11 +40,6 @@ export function fareDistance(
   return closedFareV2(ride)?.distance ?? null
 }
 
-/** Esta corrida está marcada para revisão de tarifa? */
-export function needsFareReview(ride: Pick<RideEntity, 'fare'>): boolean {
-  return fareDistance(ride)?.review_required === true
-}
-
 /**
  * Quanto é que a distância cobrada se desviou da cotada, com sinal: positivo
  * quando se cobrou mais do que o estimado, negativo quando menos.
@@ -239,24 +234,6 @@ export function failedReservation(
 }
 
 /**
- * Esta corrida foi marcada pelo servidor, por qualquer motivo?
- *
- * ⚠️ **Qualquer marca conta, e nunca se enumeram.** Das cinco marcas que a lib
- * tem, a fila lia **uma** (`promotion_reservation_failed`) — e as outras quatro
- * (`driver_ended_early`, `force_completed`, `completed_location_mismatch`,
- * `fare_estimated_fallback`) eram escritas pelo servidor e **não chegavam a
- * ecrã nenhum**. Uma corrida forçada a concluída por um admin ficava invisível.
- *
- * A pergunta aqui é "o servidor marcou isto?", não "qual das marcas é" — e é
- * por isso que é um teste de lista vazia e não uma lista de valores.
- */
-export function hasAnyReviewFlag(
-  ride: Pick<RideEntity, 'review_flags'>
-): boolean {
-  return (ride.review_flags ?? []).length > 0
-}
-
-/**
  * O que se mostra ao operador por cada marca.
  *
  * ⚠️ **Não é um `Record<RideReviewFlag, string>`, e é uma regra do painel.**
@@ -274,7 +251,8 @@ const REVIEW_FLAG_LABELS: Record<string, string> = {
   driver_ended_early: 'Terminada antes do destino',
   force_completed: 'Fecho forçado por um admin',
   completed_location_mismatch: 'Posição final em desacordo com o percurso',
-  fare_estimated_fallback: 'Cobrada pela distância estimada'
+  fare_estimated_fallback: 'Cobrada pela distância estimada',
+  arrival_far_from_pickup: 'Chegada longe do local de recolha'
 }
 
 /** A etiqueta da marca, ou o próprio nome dela se for nova. */
@@ -309,7 +287,9 @@ const REVIEW_FLAG_EXPLANATIONS: Record<string, string> = {
   completed_location_mismatch:
     'A posição final da corrida afastou-se do último ponto do percurso gravado: ou o percurso parou de gravar a meio, ou a corrida não acabou onde diz. As duas coisas mudam a distância cobrada.',
   fare_estimated_fallback:
-    'O percurso gravado não dava para medir (poucos pontos, um salto de GPS, o início longe da recolha), por isso cobrou-se a distância **estimada** da cotação. A tarifa está certa pelas regras e **não foi medida** — o motivo exacto está em `fare.distance.reason`.'
+    'O percurso gravado não dava para medir (poucos pontos, um salto de GPS, o início longe da recolha), por isso cobrou-se a distância **estimada** da cotação. A tarifa está certa pelas regras e **não foi medida** — o motivo exacto está na linha da distância, no resumo da tarifa.',
+  arrival_far_from_pickup:
+    'O motorista marcou a chegada longe do local de recolha pedido. Pode ser um passageiro que mudou o ponto de encontro, ou uma chegada marcada sem estar lá. Vale ver o mapa e, se for preciso, falar com os dois antes de aceitar a tarifa.'
 }
 
 /** The flag's explanation, or `null` when none has been written yet. */

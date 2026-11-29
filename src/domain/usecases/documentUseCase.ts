@@ -3,12 +3,12 @@ import { BaseUseCase } from './BaseUseCase'
 import type { DocumentEntity } from '@/core/entities/Document'
 import { isFromDeletedAccount } from '@/core/entities/Document'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
-import type { FieldPath } from '@/core/interfaces/IBaseRepository'
+import type {
+  AggregateQuery,
+  FieldPath,
+  QueryOptions
+} from '@/core/interfaces/IBaseRepository'
 import type { DocumentDecisionResult } from '@/core/interfaces/IAdminDriverRepository'
-
-// Defaults do DAO antigo — preservados aqui para o motor novo (que usa 50).
-const LEGACY_PAGE_SIZE = 500
-const LEGACY_FIELD_PAGE_SIZE = 10
 
 /**
  * Esconde os documentos de contas eliminadas.
@@ -41,22 +41,19 @@ export class DocumentUseCase extends BaseUseCase {
     return ApiRepository.documents
   }
 
-  executeGetAll(
-    limit?: number,
-    offset?: number,
-    searchTerm?: string,
-    filters?: Partial<DocumentEntity>
+  /** One cursor page (accounts deleted are hidden, so a page can come short). */
+  executeGetPage(
+    options: QueryOptions<DocumentEntity>
   ): Promise<ListResponseType<DocumentEntity[]>> {
-    return this.run('getAll', async () => {
-      const base = { searchTerm, filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
-      const response = await this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_PAGE_SIZE,
-        after
-      })
-      return { ...response, data: withoutDeletedAccounts(response.data) }
+    return this.run('getPage', async () => {
+      const { data, pagination } = await this.repository.getAll(options)
+      return { data: withoutDeletedAccounts(data), pagination }
     })
+  }
+
+  /** Server count; unlike the page reads it does not hide deleted accounts. */
+  executeCount(q?: AggregateQuery<DocumentEntity>): Promise<number> {
+    return this.run('count', () => this.repository.count(q))
   }
 
   executeGetById(id: string): Promise<DocumentEntity | null> {
@@ -75,18 +72,14 @@ export class DocumentUseCase extends BaseUseCase {
   executeGetAllByField(
     field: FieldPath<DocumentEntity>,
     value: unknown,
-    limit?: number,
-    offset?: number
+    limit?: number
   ): Promise<ListResponseType<DocumentEntity[]>> {
     return this.run('getAllByField', async () => {
       const filters = { [field]: value } as Partial<DocumentEntity>
-      const base = { filters }
-      const after = await this.offsetToCursor(this.repository, base, offset ?? 0)
 
       const { data, pagination } = await this.repository.getAll({
-        ...base,
-        limit: limit ?? LEGACY_FIELD_PAGE_SIZE,
-        after
+        filters,
+        limit
       })
 
       return { data: withoutDeletedAccounts(data), pagination }

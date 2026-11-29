@@ -7,7 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 
 import { useFileUploadViewModel } from '@/viewModels/FileUploadViewModel'
-import { useUsersViewModel } from '@/viewModels/UserViewModel'
+import { useUsersActions } from '@/viewModels/UserViewModel'
 import { statusOptions } from '@/data/selectOption'
 
 import { CustomInput } from '@/components/input/InputLabel'
@@ -21,11 +21,11 @@ import { mapFirebaseError } from '@/helpers/mapFirebaseError'
 
 // Schema para edição (sem senha)
 const formSchema = z.object({
-  name: z.string().min(3, 'O nome é obrigatório'),
-  email: z.string().email('E-mail inválido'),
-  phone: z.string().min(3, 'Telefone obrigatório'),
+  name: z.string().min(3, 'Indique o nome.'),
+  email: z.string().email('Indique um email válido.'),
+  phone: z.string().min(3, 'Indique o número de telefone.'),
   status: z.enum(['active', 'inactive', 'pending'], {
-    error: () => ({ message: "Selecione 'Ativo', 'Inativo' ou 'Pendente'" })
+    error: () => ({ message: "Escolha 'Activo', 'Inactivo' ou 'Pendente'." })
   })
 })
 type formType = z.infer<typeof formSchema>
@@ -35,7 +35,7 @@ export function ModalEditUser({
   setModalEditRowIsOpen,
   baseInfo
 }: modalEditType<UserInterface>) {
-  const { updateUser } = useUsersViewModel()
+  const { updateUser } = useUsersActions()
   const { uploadSimple, isUploading, uploadError } = useFileUploadViewModel()
 
   const [selectedFile, setSelectedFile] = useState<File | undefined>()
@@ -43,7 +43,6 @@ export function ModalEditUser({
     baseInfo?.photo || ''
   )
 
-  const namePageSingular = 'Usuário'
 
   const {
     control,
@@ -98,13 +97,13 @@ export function ModalEditUser({
     try {
       const { url, path } = await uploadSimple(selectedFile, 'imageUser')
       if (!url || !path) {
-        showToast('error', uploadError || 'Erro ao carregar ficheiro')
+        showToast('error', uploadError || 'Não foi possível carregar o ficheiro')
         throw new Error('Upload inválido')
       }
       return url
     } catch (err) {
       console.error('Erro no upload:', err)
-      showToast('error', 'Erro ao carregar ficheiro')
+      showToast('error', 'Não foi possível carregar o ficheiro')
       throw err
     }
   }
@@ -130,9 +129,9 @@ export function ModalEditUser({
       })
 
       if (updateUser.isError) {
-        showToast('error', 'Erro ao atualizar motorista')
+        showToast('error', 'Não foi possível actualizar o passageiro')
       } else {
-        showToast('success', 'Motorista atualizado com sucesso!')
+        showToast('success', `Passageiro ${dataForm.name} actualizado.`)
         setTimeout(() => {
           closeModal()
         }, 2000)
@@ -153,11 +152,11 @@ export function ModalEditUser({
             Cancelar
           </Button>
           <Button type="submit" form="passenger-edit" loading={isUploading || updateUser.isPending}>
-            Guardar
+            Guardar alterações
           </Button>
         </>
       }
-      title={`Editar ${namePageSingular}`}
+      title="Editar passageiro"
     >
           <form
             id="passenger-edit"
@@ -182,9 +181,9 @@ export function ModalEditUser({
                       >
                         <path
                           stroke="currentColor"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2"
                           d="M13 13h3a3 3 0 0 0 0-6h-.025A5.56 5.56 0 0 0 16 6.5 5.5 5.5 0 0 0 5.207 5.021C5.137 5.017 5.071 5 5 5a4 4 0 0 0 0 8h2.167M10 15V6m0 0L8 8m2-2 2 2"
                         />
                       </svg>
@@ -218,7 +217,7 @@ export function ModalEditUser({
               type="text"
               htmlFor="name"
               label="Nome"
-              placeholder="Ex.: Rafael"
+              placeholder="Ex.: Ana Silva"
               control={control}
               error={errors.name}
             />
@@ -228,7 +227,8 @@ export function ModalEditUser({
                 type="email"
                 htmlFor="email"
                 label="Endereço de email"
-                placeholder="Ex.: rafael@email.com"
+                placeholder="Ex.: ana.silva@email.com"
+                hint="O email é a identidade da conta e não se pode alterar."
                 control={control}
                 isDisabled
                 error={errors.email}

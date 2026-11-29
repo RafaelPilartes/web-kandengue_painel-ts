@@ -73,9 +73,9 @@ describe('FirebaseWithdrawalDAO', () => {
       created_at: ts('2026-01-02')
     })
 
-    expect(await dao.countByStatus('pending')).toBe(1)
-    expect(await dao.countByStatus('paid')).toBe(1)
-    expect(await dao.countByStatus('rejected')).toBe(0)
+    expect(await dao.count({ filters: { status: 'pending' } })).toBe(1)
+    expect(await dao.count({ filters: { status: 'paid' } })).toBe(1)
+    expect(await dao.count({ filters: { status: 'rejected' } })).toBe(0)
   })
 
   it('getEarningsByIds resolve da colecção referral_earnings', async () => {

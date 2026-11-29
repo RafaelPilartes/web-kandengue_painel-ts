@@ -24,10 +24,31 @@ export type SaldoEmFalta = {
  * São dezenas de carteiras, não milhares: trazer todas e filtrar aqui custa
  * uma leitura por carteira e não esconde nada.
  */
+/** How many wallets are read and analysed in memory. */
+export const LOW_BALANCE_SCAN_LIMIT = 500
+
 export function useLowBalanceViewModel() {
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: [firebaseCollections.wallets.root, 'todas'],
-    queryFn: () => walletUseCase.executeGetAll(500, 0),
+    // Not a `where('balance', '<', min)`: see the note above. One page of up to
+    // 500 wallets, filtered below, so wallets without `balance` still show up.
+    // Ordered by document id, not the default `created_at`: Firestore's
+    // `orderBy` drops documents WITHOUT the field, which is the same trap as
+    // `balance` above — a wallet with no `created_at` would vanish from the
+    // very list that exists to find broken wallets. The id always exists.
+    queryFn: () =>
+      walletUseCase.executeGetPage({
+        limit: LOW_BALANCE_SCAN_LIMIT,
+        orderBy: '__name__',
+        orderDirection: 'asc'
+      }),
+    staleTime: 1000 * 30
+  })
+
+  // True total from the server: the page above stops at the scan limit.
+  const { data: walletCount } = useQuery({
+    queryKey: [firebaseCollections.wallets.root, 'count'],
+    queryFn: () => walletUseCase.executeCount(),
     staleTime: 1000 * 30
   })
 
@@ -51,16 +72,23 @@ export function useLowBalanceViewModel() {
 
     return {
       emFalta,
-      total: todas.length,
+      loaded: todas.length,
       negativas: emFalta.filter(i => i.negativo).length,
       somaEmFalta: emFalta.reduce((acc, i) => acc + i.falta, 0)
     }
   }, [data])
 
+  const total = walletCount ?? resultado.loaded
+
   return {
     ...resultado,
+    total,
+    /** True when there are wallets beyond the ones that were analysed. */
+    incomplete: total > resultado.loaded,
+    scanLimit: LOW_BALANCE_SCAN_LIMIT,
     minimo: DRIVER_MIN_WALLET_BALANCE,
     isLoading,
+    isError,
     refetch
   }
 }

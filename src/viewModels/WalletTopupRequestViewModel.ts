@@ -1,74 +1,20 @@
 // viewModels/WalletTopupRequestViewModel.ts
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useCursorList } from '@/hooks/useCursorList'
+import { SEARCH_MIN_LENGTH } from '@rafaelpilartes/kandengue-shared/functions'
 import { walletTopupRequestUseCase } from '@/domain/usecases/walletTopupRequestUseCase'
 import { WalletTopupRequestEntity } from '@/core/entities/WalletTopupRequest'
-import type { ListResponseType } from '@/interfaces/IApiResponse'
-import type { FieldPath } from '@/core/interfaces/IBaseRepository'
+import type { AnyOfClause, FieldPath } from '@/core/interfaces/IBaseRepository'
 import { firebaseCollections } from '@/constants/firebaseCollections'
-import { useMemo } from 'react'
 import { withAudit } from '@/observability/audit'
+import { rangeKey, type DateRange } from '@/utils/dateRange'
 
-export function useWalletTopupRequestsViewModel(
-  limit?: number,
-  offset?: number,
-  searchTerm?: string,
-  filters?: Partial<WalletTopupRequestEntity>
-) {
+/**
+ * Mutations, fetchers and helpers of wallettopuprequests — no list query, so a caller
+ * that only acts does not fire a list read.
+ */
+export function useWalletTopupRequestsActions() {
   const queryClient = useQueryClient()
-
-  const filtersKey = filters ? JSON.stringify(filters) : ''
-
-  /** Buscar lista de Carteiras */
-  const {
-    data: walletTopupRequestsResponse,
-    isLoading: loading,
-    error,
-    refetch
-  } = useQuery<ListResponseType<WalletTopupRequestEntity[]>>({
-    queryKey: [
-      firebaseCollections.requests.root,
-      limit,
-      offset,
-      searchTerm,
-      filtersKey
-    ],
-    queryFn: () =>
-      walletTopupRequestUseCase.executeGetAll(limit, offset, searchTerm, filters),
-    staleTime: 1000 * 60 // cache 1min
-  })
-
-  // transforma os dados em formato exportável
-  const dataToExport = useMemo(() => {
-    if (!walletTopupRequestsResponse?.data) return []
-    return walletTopupRequestsResponse?.data.map(doc => ({
-      ID: doc.id,
-      Carteira: doc.wallet_id,
-      Status: doc.status,
-      Quantidade: doc.amount,
-      'Data de solicitação': doc.created_at,
-      'Última atualização': doc.updated_at
-    }))
-  }, [walletTopupRequestsResponse?.data])
-
-  /** Buscar lista de Carteiras por field */
-  const fetchAllWalletTopupRequestsByField = async (
-    field: FieldPath<WalletTopupRequestEntity>,
-    value: any,
-    limit?: number,
-    offset?: number
-  ) => {
-    try {
-      return await walletTopupRequestUseCase.executeGetAllByField(
-        field,
-        value,
-        limit,
-        offset
-      )
-    } catch (err) {
-      console.error('Erro ao buscar solicitações por campo:', err)
-      return null
-    }
-  }
 
   /** Criar carteira */
   const createWalletTopupRequest = useMutation({
@@ -196,13 +142,7 @@ export function useWalletTopupRequestsViewModel(
   }
 
   return {
-    walletTopupRequests: walletTopupRequestsResponse?.data ?? [],
-    pagination: walletTopupRequestsResponse?.pagination,
-    isLoadingWalletTopupRequests: loading,
-    error,
-    refresh: refetch,
 
-    fetchAllWalletTopupRequestsByField,
     fetchOneWalletTopupByField,
 
     createWalletTopupRequest,
@@ -210,8 +150,114 @@ export function useWalletTopupRequestsViewModel(
     deleteWalletTopupRequest,
     fetchWalletTopupRequestById,
     approveTopup,
-    rejectTopup,
-
-    dataToExport
+    rejectTopup
   }
+}
+
+const TOPUPS_PAGE_SIZE = 20
+const TOPUP_SEARCH_LIMIT = 10
+
+/**
+ * One cursor page of top-up requests, newest first. The list and the xlsx
+ * export share it, so the exported file follows exactly the screen's filters.
+ */
+export function fetchWalletTopupRequestsPage({
+  filters,
+  anyOf,
+  range,
+  orderBy = 'created_at',
+  limit = TOPUPS_PAGE_SIZE,
+  after
+}: {
+  filters?: Partial<WalletTopupRequestEntity>
+  anyOf?: AnyOfClause
+  range?: DateRange
+  orderBy?: keyof WalletTopupRequestEntity
+  limit?: number
+  after?: string
+}) {
+  return walletTopupRequestUseCase.executeGetPage({
+    filters,
+    anyOf,
+    range,
+    orderBy,
+    orderDirection: 'desc',
+    limit,
+    after
+  })
+}
+
+/** Cursor-paginated list of top-up requests, newest first, by equality filters. */
+export function useWalletTopupRequestsList({
+  filters,
+  anyOf,
+  range,
+  orderBy = 'created_at',
+  enabled = true
+}: {
+  filters?: Partial<WalletTopupRequestEntity>
+  anyOf?: AnyOfClause
+  range?: DateRange
+  orderBy?: keyof WalletTopupRequestEntity
+  enabled?: boolean
+} = {}) {
+  return useCursorList<WalletTopupRequestEntity>({
+    queryKey: [
+      firebaseCollections.requests.root,
+      'list',
+      filters,
+      orderBy,
+      anyOf,
+      rangeKey(range)
+    ],
+    fetchPage: after =>
+      fetchWalletTopupRequestsPage({ filters, anyOf, range, orderBy, after }),
+    enabled
+  })
+}
+
+/** Total of top-up requests matching the equality filters (one aggregate read). */
+export function useWalletTopupRequestsCount(
+  filters?: Partial<WalletTopupRequestEntity>,
+  clauses: { anyOf?: AnyOfClause; range?: DateRange } = {},
+  enabled = true
+) {
+  return useQuery({
+    queryKey: [
+      firebaseCollections.requests.root,
+      'count',
+      filters,
+      clauses.anyOf,
+      rangeKey(clauses.range)
+    ],
+    queryFn: () =>
+      walletTopupRequestUseCase.executeCount({ filters, ...clauses }),
+    staleTime: 1000 * 60,
+    enabled
+  })
+}
+
+/**
+ * Prefix search on `phone_number` (the Unitel payer phone) through the DAO's
+ * `searchTerm` path: top 10, ordered by phone, no next page. The caller passes
+ * the debounced term.
+ */
+export function useWalletTopupRequestsSearch(
+  term: string,
+  filters?: Partial<WalletTopupRequestEntity>
+) {
+  const trimmed = term.trim()
+  return useQuery({
+    queryKey: [firebaseCollections.requests.root, 'search', trimmed, filters],
+    queryFn: async () =>
+      (
+        await walletTopupRequestUseCase.executeGetPage({
+          filters,
+          searchTerm: trimmed,
+          limit: TOPUP_SEARCH_LIMIT
+        })
+      ).data,
+    enabled: trimmed.length >= SEARCH_MIN_LENGTH,
+    staleTime: 30_000
+  })
 }

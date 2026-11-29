@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Map,
   CarFront,
+  FileCheck,
   Wallet,
   FileInput,
   Trophy,
@@ -23,13 +24,14 @@ import {
   KanbanSquare,
   FolderKanban,
   CalendarDays,
-  BarChart3
+  BarChart3,
+  Megaphone
 } from 'lucide-react'
 import { routsNameMain } from './routsName'
 
 const dashItem = [
   {
-    label: 'Dashboard',
+    label: 'Início',
     icon: <LayoutDashboard size={16} />,
     to: routsNameMain.dashboard,
     notification: 0,
@@ -69,7 +71,7 @@ const dashItem = [
     accordion: true
   },
   {
-    label: 'Usuários',
+    label: 'Utilizadores',
     icon: <Users size={16} />,
     to: '/',
     subMenus: [
@@ -86,7 +88,7 @@ const dashItem = [
         notification: 0
       },
       {
-        label: 'Admins & Operadores',
+        label: 'Administradores',
         icon: <ShieldCheck size={16} />,
         to: routsNameMain.users.admins.index,
         notification: 0
@@ -104,9 +106,15 @@ const dashItem = [
         notification: 0
       },
       {
-        label: 'Validação de Viaturas',
+        label: 'Validação de viaturas',
         icon: <CarFront size={16} />,
         to: routsNameMain.vehicles.index,
+        notification: 0
+      },
+      {
+        label: 'Documentos por validar',
+        icon: <FileCheck size={16} />,
+        to: routsNameMain.documents.index,
         notification: 0
       }
     ],
@@ -119,13 +127,13 @@ const dashItem = [
     to: '/',
     subMenus: [
       {
-        label: 'Todas as Corridas',
+        label: 'Corridas',
         icon: <ClipboardList size={16} />,
         to: routsNameMain.rides.index,
         notification: 0
       },
       {
-        label: 'Monitoramento em Tempo Real',
+        label: 'Tempo real',
         icon: <Map size={16} />,
         to: routsNameMain.rides.realtime,
         notification: 0
@@ -152,7 +160,7 @@ const dashItem = [
       //   notification: 0
       // },
       {
-        label: 'Carteira & Transações',
+        label: 'Carteiras',
         icon: <Wallet size={16} />,
         to: routsNameMain.finance.wallet,
         notification: 0
@@ -176,7 +184,7 @@ const dashItem = [
         notification: 0
       },
       {
-        label: 'Relatórios Financeiros',
+        label: 'Relatórios financeiros',
         icon: <BarChart2 size={16} />,
         to: routsNameMain.finance.reports.index,
         notification: 0
@@ -193,7 +201,7 @@ const dashItem = [
        * redirect.
        */
       {
-        label: 'Relatórios de Corridas',
+        label: 'Relatórios de corridas',
         icon: <BarChart2 size={16} />,
         to: routsNameMain.metrics.index,
         notification: 0
@@ -211,6 +219,12 @@ const dashItem = [
         label: 'Códigos promocionais',
         icon: <Tag size={16} />,
         to: routsNameMain.promotions.index,
+        notification: 0
+      },
+      {
+        label: 'Publicidade',
+        icon: <Megaphone size={16} />,
+        to: routsNameMain.ads.index,
         notification: 0
       },
       {

@@ -1,6 +1,5 @@
 import type { ListResponseType } from '@/interfaces/IApiResponse'
-import type { QueryOptions } from './IBaseRepository'
-import type { WithdrawalStatus } from '@rafaelpilartes/kandengue-shared/types'
+import type { AggregateQuery, QueryOptions } from './IBaseRepository'
 import {
   ReferralEarningEntity,
   WithdrawalRequestEntity
@@ -18,7 +17,7 @@ export interface IWithdrawalRepository {
 
   getById(id: string): Promise<WithdrawalRequestEntity | null>
 
-  countByStatus(status: WithdrawalStatus): Promise<number>
+  count(q?: AggregateQuery<WithdrawalRequestEntity>): Promise<number>
 
   /**
    * Resolve os earnings ligados a um saque (para o detalhe).

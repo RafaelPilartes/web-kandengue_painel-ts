@@ -1,35 +1,29 @@
-import { Building2, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useState } from 'react'
+import { DataRow, DataTable, type DataTableColumn } from '@/components/list/DataTable'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { EmptyState } from '@/components/ui/empty-state'
 import { PageHeader } from '@/components/ui/page-header'
 import { Panel } from '@/components/ui/panel'
 import { routsNameMain } from '@/constants/routsName'
 import type { DepartmentRow } from '@/modules/Api/rest/adminAccess.dao'
-import { showToast } from '@/utils/toasts'
 import { useDepartments } from '@/viewModels/AccessViewModel'
+import { DepartmentDrawer } from './DepartmentDrawer'
 import { DepartmentModal } from './DepartmentModal'
-import { ProfilesModal } from './ProfilesModal'
+
+const COLUMNS: DataTableColumn[] = [
+  { key: 'name', header: 'Departamento', width: 'min-w-[14rem]', mobile: 'title' },
+  { key: 'members', header: 'Membros', width: 'min-w-[6rem]' },
+  { key: 'permissions', header: 'Permissões', width: 'min-w-[6rem]' },
+  { key: 'status', header: 'Estado', width: 'min-w-[6rem]' }
+]
 
 export function DepartmentsPage() {
-  const { departments, isLoading, update } = useDepartments()
+  const { departments, isLoading } = useDepartments()
   const [editing, setEditing] = useState<DepartmentRow | 'new' | null>(null)
-  const [showingProfiles, setShowingProfiles] = useState<DepartmentRow | null>(
-    null
-  )
-
-  async function toggleActive(d: DepartmentRow) {
-    try {
-      await update.mutateAsync({ id: d.id, values: { active: !d.active } })
-      showToast(
-        'success',
-        d.active ? `${d.name} desactivado.` : `${d.name} activado.`
-      )
-    } catch (err) {
-      showToast('error', (err as Error).message)
-    }
-  }
+  const [openId, setOpenId] = useState<string | null>(null)
+  // Read from the list so the drawer follows a save or a state change.
+  const opened = departments.find(d => d.id === openId)
 
   return (
     <div className="flex w-full flex-col gap-6">
@@ -48,89 +42,56 @@ export function DepartmentsPage() {
       />
 
       <Panel>
-        {isLoading ? (
-          <p className="py-10 text-center text-sm text-gray-500">
-            A carregar departamentos…
-          </p>
-        ) : departments.length === 0 ? (
-          <EmptyState
-            icon={<Building2 size={36} />}
-            title="Ainda não há departamentos"
-            description="Crie o primeiro e depois atribua-lhe administradores no ecrã de Administradores."
-            action={
+        <DataTable
+          columns={COLUMNS}
+          caption="Lista de departamentos"
+          state={{
+            isLoading,
+            isError: false,
+            isEmpty: departments.length === 0
+          }}
+          empty={{
+            title: 'Ainda não há departamentos',
+            description:
+              'Crie o primeiro e depois atribua-lhe administradores no ecrã de Administradores.',
+            action: (
               <Button onClick={() => setEditing('new')}>
                 Criar departamento
               </Button>
-            }
-          />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-gray-600 dark:text-gray-300">
-              <thead className="bg-gray-300/40 text-gray-700 dark:bg-gray-500/40 dark:text-gray-200">
-                <tr>
-                  <th className="px-3 py-3 font-semibold">Departamento</th>
-                  <th className="px-3 py-3 font-semibold">Membros</th>
-                  <th className="px-3 py-3 font-semibold">Permissões</th>
-                  <th className="px-3 py-3 font-semibold">Perfis</th>
-                  <th className="px-3 py-3 font-semibold">Estado</th>
-                  <th className="px-3 py-3 text-right font-semibold">Acções</th>
-                </tr>
-              </thead>
-              <tbody>
-                {departments.map(d => (
-                  <tr
-                    key={d.id}
-                    className="border-b border-gray-200 dark:border-gray-700"
-                  >
-                    <td className="px-3 py-3 font-medium text-dark dark:text-light">
-                      {d.name}
-                    </td>
-                    <td className="px-3 py-3">{d.member_count}</td>
-                    <td className="px-3 py-3">{d.permissions.length}</td>
-                    <td className="px-3 py-3">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setShowingProfiles(d)}
-                      >
-                        Ver perfis
-                      </Button>
-                    </td>
-                    <td className="px-3 py-3">
-                      <Badge tone={d.active ? 'success' : 'neutral'}>
-                        {d.active ? 'Activo' : 'Inactivo'}
-                      </Badge>
-                    </td>
-                    <td className="px-3 py-3">
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setEditing(d)}
-                        >
-                          Editar
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => toggleActive(d)}
-                        >
-                          {d.active ? 'Desactivar' : 'Activar'}
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+            )
+          }}
+        >
+          {departments.map(d => (
+            <DataRow
+              key={d.id}
+              onOpen={() => setOpenId(d.id)}
+              label={`Abrir ${d.name}`}
+            >
+              <td className="px-3 py-3 font-medium text-dark dark:text-light">
+                {d.name}
+              </td>
+              <td className="px-3 py-3">
+                {d.member_count} {d.member_count === 1 ? 'pessoa' : 'pessoas'}
+              </td>
+              <td className="px-3 py-3">
+                {d.permissions.length}{' '}
+                {d.permissions.length === 1 ? 'permissão' : 'permissões'}
+              </td>
+              <td className="px-3 py-3">
+                <Badge tone={d.active ? 'success' : 'neutral'}>
+                  {d.active ? 'Activo' : 'Inactivo'}
+                </Badge>
+              </td>
+            </DataRow>
+          ))}
+        </DataTable>
       </Panel>
 
-      {showingProfiles && (
-        <ProfilesModal
-          department={showingProfiles}
-          onClose={() => setShowingProfiles(null)}
+      {opened && editing === null && (
+        <DepartmentDrawer
+          department={opened}
+          onClose={() => setOpenId(null)}
+          onEdit={() => setEditing(opened)}
         />
       )}
 

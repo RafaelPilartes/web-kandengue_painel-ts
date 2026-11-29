@@ -8,7 +8,9 @@ import { CalendarClock, ListChecks } from 'lucide-react'
 import { useState, type DragEvent } from 'react'
 import { AvatarStack } from '@/components/ui/avatar-stack'
 import { Badge } from '@/components/ui/badge'
-import type { WorkTask } from '@/modules/Api/rest/work.dao'
+import { LoadMore } from '@/components/LoadMore'
+import type { WorkTask, WorkTaskCounts } from '@/modules/Api/rest/work.dao'
+import type { WorkTasksState } from '@/viewModels/WorkViewModel'
 import { cn } from '@/lib/tailwind-merge'
 import {
   formatDay,
@@ -42,13 +44,22 @@ export function StepCount({ task }: { task: WorkTask }) {
  * Four columns, cards dragged with the browser's own drag and drop. Dropping
  * on a card puts the dragged one before it; on the column's free space, at
  * the end. Keyboard users change the status in the task drawer.
+ *
+ * Each column is its own cursor page list (`columns`), with its own "Carregar
+ * mais"; the number in a column's header is the server's total (`counts`).
  */
 export function TaskBoard({
-  tasks,
+  columns: states,
+  counts,
+  countsError = false,
   onOpen,
   onMove
 }: {
-  tasks: WorkTask[]
+  columns: Record<WorkTaskStatus, WorkTasksState>
+  /** `undefined` while loading; `null` when the API has no counts yet. */
+  counts: WorkTaskCounts | null | undefined
+  /** The totals failed to load: the header says "—" and explains on hover. */
+  countsError?: boolean
   onOpen: (task: WorkTask) => void
   onMove: (
     taskId: string,
@@ -62,9 +73,8 @@ export function TaskBoard({
 
   const columns = WORK_TASK_STATUSES.map(status => ({
     status,
-    tasks: tasks
-      .filter(t => t.status === status)
-      .sort((a, b) => a.position - b.position)
+    state: states[status],
+    tasks: [...states[status].tasks].sort((a, b) => a.position - b.position)
   }))
 
   // The server places by card id, not by index: the board may show only part
@@ -90,6 +100,9 @@ export function TaskBoard({
             setOver(col.status)
           }}
           onDragLeave={() => setOver(null)}
+          // Registered exception to the list rule (decided 2026-11-29): dragging a card
+          // changes its status with no confirmation. It is normal kanban behaviour and
+          // moves no money and no third-party data.
           onDrop={e => drop(e, col.status)}
           className={cn(
             'flex min-h-48 flex-col gap-3 rounded-md bg-gray-200/60 p-3 transition-colors dark:bg-gray-800/60',
@@ -100,8 +113,18 @@ export function TaskBoard({
             <h2 className="text-sm font-semibold text-dark dark:text-light">
               {WORK_TASK_STATUS_LABELS[col.status]}
             </h2>
-            <span className="text-xs tabular-nums text-gray-500 dark:text-gray-400">
-              {col.tasks.length}
+            <span
+              title={
+                countsError ? 'Não foi possível ler o total desta coluna.' : undefined
+              }
+              className="text-xs tabular-nums text-gray-500 dark:text-gray-400"
+            >
+              {/* ⚠️ TEMPORARY fallback: with no counts endpoint (old API) the loaded cards are all there is. */}
+              {counts === undefined
+                ? '—'
+                : counts
+                  ? counts.by_status[col.status]
+                  : col.tasks.length}
             </span>
           </header>
 
@@ -160,7 +183,16 @@ export function TaskBoard({
             </article>
           ))}
 
-          {col.tasks.length === 0 && (
+          {col.state.hasMore && (
+            <LoadMore
+              hasMore
+              loading={col.state.loadingMore}
+              onClick={col.state.loadMore}
+              className="py-1"
+            />
+          )}
+
+          {col.tasks.length === 0 && !col.state.isLoading && (
             <p className="rounded-lg border border-dashed border-gray-300 px-3 py-6 text-center text-xs text-gray-500 dark:border-gray-600 dark:text-gray-400">
               Arraste uma tarefa para aqui
             </p>

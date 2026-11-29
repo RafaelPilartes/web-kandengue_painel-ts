@@ -1,19 +1,21 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Save } from 'lucide-react'
-import { Spinner } from 'phosphor-react'
-import { Breadcrumbs } from '@/components/Breadcrumbs'
+import { Save } from 'lucide-react'
 import { routsNameMain } from '@/constants/routsName'
+import { PageHeader } from '@/components/ui/page-header'
+import { Section } from '@/components/ui/panel'
+import { SettingsGroup } from '@/components/ui/settings-group'
+import { Button } from '@/components/ui/button'
+import { FormField, SelectField, fieldControl, fieldLabel } from '@/components/ui/field'
+import { cn } from '@/lib/tailwind-merge'
 import { PromotionEntity } from '@/core/entities/Promotion'
 import type { PromotionPayload } from '@/core/interfaces/IAdminPromotionRepository'
 import type { PromotionType, RidePaymentMethod } from '@rafaelpilartes/kandengue-shared/types'
 import { RIDE_TYPES, type RideType } from '@rafaelpilartes/kandengue-shared/enums'
 import { RIDE_TYPE_LABELS } from '@rafaelpilartes/kandengue-shared/constants'
-import {
-  usePromotionDetailViewModel,
-  usePromotionsViewModel
-} from '@/viewModels/PromotionViewModel'
+import { usePromotionDetailViewModel, usePromotionsActions } from '@/viewModels/PromotionViewModel'
 import { showToast } from '@/utils/toasts'
+import { EntitySearchSelect } from '@/components/selects/EntitySearchSelect'
 
 /**
  * How a ride is paid for, in a promotion's rules.
@@ -121,8 +123,33 @@ function parseCsvIds(text: string): string[] {
     .filter(s => s.length > 0)
 }
 
-const inputClasses =
-  'w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-900 dark:text-white text-sm focus:ring-4 focus:ring-primary-500/10 focus:border-primary-500 dark:focus:ring-primary-500/20 dark:focus:border-primary-500 hover:border-gray-300 dark:hover:border-gray-500 transition-all duration-200 outline-none shadow-sm disabled:bg-gray-50 disabled:dark:bg-gray-800/50 disabled:text-gray-500 disabled:cursor-not-allowed disabled:border-gray-100 disabled:dark:border-gray-800 disabled:shadow-none disabled:hover:border-gray-100 disabled:dark:hover:border-gray-800'
+const CHANGED_FIELD_LABELS: Record<string, string> = {
+  type: 'tipo',
+  value: 'desconto',
+  max_discount: 'desconto máximo',
+  min_ride_value: 'valor mínimo da corrida',
+  usage_limit_total: 'limite total de utilizações',
+  usage_limit_per_user: 'limite por utilizador',
+  valid_from: 'início da validade',
+  valid_until: 'fim da validade',
+  active: 'estado',
+  rules: 'regras de elegibilidade',
+  referral: 'programa de referência'
+}
+
+const PAYMENT_METHOD_LABELS: Record<RidePaymentMethod, string> = {
+  cash: 'Dinheiro',
+  card: 'Cartão'
+} as Record<RidePaymentMethod, string>
+
+/** "a, b e c" from the changed field names; unknown names are left out. */
+function describeChangedFields(fields: string[]): string {
+  const labels = fields
+    .map(f => CHANGED_FIELD_LABELS[f])
+    .filter((l): l is string => !!l)
+  if (labels.length <= 1) return labels.join('')
+  return `${labels.slice(0, -1).join(', ')} e ${labels[labels.length - 1]}`
+}
 
 export function PromotionFormPage() {
   const navigate = useNavigate()
@@ -131,11 +158,14 @@ export function PromotionFormPage() {
 
   const { promotion, isLoading } = usePromotionDetailViewModel(codeParam)
   const { createPromotion, updatePromotion, addAllowedUsersBulk } =
-    usePromotionsViewModel()
+    usePromotionsActions()
 
   const [form, setForm] = useState<FormState>(emptyState)
-  const [csvText, setCsvText] = useState('')
+  // Ids allowed to use the promotion: picked in the select or pasted as a list.
+  const [allowedIds, setAllowedIds] = useState<string[]>([])
+  const [pasteText, setPasteText] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [dateError, setDateError] = useState<string>()
 
   useEffect(() => {
     if (isEdit && promotion) {
@@ -152,11 +182,18 @@ export function PromotionFormPage() {
       // A API recusa o mesmo (e mais: percentagem fora de 1–100, tecto num
       // valor fixo, os dois interruptores de elegibilidade juntos). Fica aqui
       // para o erro mais comum não custar uma ida ao servidor.
-      if (validUntil <= validFrom) {
-        showToast('error', 'A data de fim deve ser posterior à de início')
+      // An Invalid Date serialises as null, which the API reads as 1970-01-01.
+      if (Number.isNaN(validFrom.getTime()) || Number.isNaN(validUntil.getTime())) {
+        setDateError('Indique as duas datas.')
         setSubmitting(false)
         return
       }
+      if (validUntil <= validFrom) {
+        setDateError('A data de fim deve ser posterior à data de início.')
+        setSubmitting(false)
+        return
+      }
+      setDateError(undefined)
 
       /*
        * Já não leva `used_count_approx`, `reserved_count_approx`,
@@ -221,613 +258,563 @@ export function PromotionFormPage() {
         // A API diz quando o pedido não muda nada. Dizer "atualizada" a quem
         // abriu e gravou o formulário sem tocar em nada é mentira pequena, e
         // esconde que não há registo de auditoria para esta gravação.
+        const changedNames = describeChangedFields(result.changed_fields)
         showToast(
           'success',
           result.changed
-            ? `Promoção atualizada (${result.changed_fields.join(', ')})`
-            : 'Nada mudou nesta promoção'
+            ? `Promoção ${codeParam} actualizada${changedNames ? `: ${changedNames}` : ''}.`
+            : 'Nada mudou nesta promoção.'
         )
       } else {
         await createPromotion.mutateAsync({ code, ...fields })
-        showToast('success', 'Promoção criada')
+        showToast('success', `Promoção ${code} criada.`)
       }
 
-      // CSV de utilizadores específicos
-      if (form.has_specific_users && csvText.trim()) {
-        const ids = parseCsvIds(csvText)
-        if (ids.length > 0) {
-          const result = await addAllowedUsersBulk.mutateAsync({
-            // Na edição o código é o do caminho; na criação é o do formulário.
-            code: isEdit ? codeParam! : code,
-            userIds: ids
-          })
-          // `added` e não `ids.length`: colar o mesmo CSV outra vez não dá
-          // acesso a ninguém, e o ecrã não pode dizer que deu.
-          showToast(
-            'success',
-            result.already_present > 0
-              ? `${result.added} utilizadores adicionados (${result.already_present} já estavam)`
-              : `${result.added} utilizadores adicionados`
-          )
-        }
+      // Utilizadores específicos (escolhidos ou colados)
+      // A pasted list not yet added with the button still counts.
+      const idsToAdd = [...new Set([...allowedIds, ...parseCsvIds(pasteText)])]
+      if (form.has_specific_users && idsToAdd.length > 0) {
+        const result = await addAllowedUsersBulk.mutateAsync({
+          // Na edição o código é o do caminho; na criação é o do formulário.
+          code: isEdit ? codeParam! : code,
+          userIds: idsToAdd
+        })
+        // `added` e não o tamanho da lista: repetir a mesma lista não dá
+        // acesso a ninguém, e o ecrã não pode dizer que deu.
+        showToast(
+          'success',
+          result.already_present > 0
+            ? `${result.added} utilizadores adicionados (${result.already_present} já estavam).`
+            : `${result.added} utilizadores adicionados.`
+        )
       }
 
       navigate(routsNameMain.promotions.index)
     } catch (err: any) {
-      showToast('error', err.message ?? 'Erro ao salvar promoção')
+      const reason = err?.message ? `: ${err.message}` : ''
+      showToast(
+        'error',
+        `Não foi possível guardar a promoção${reason}. Tente outra vez.`
+      )
     } finally {
       setSubmitting(false)
     }
   }
 
-  const items = [
-    { label: 'Painel', to: routsNameMain.home },
-    { label: 'Promoções', to: routsNameMain.promotions.index },
-    { label: isEdit ? 'Editar' : 'Nova' }
-  ]
+  const hasEligibilityValues =
+    form.new_users_only ||
+    !!form.inactive_days ||
+    form.ride_types.length > 0 ||
+    form.payment_methods.length > 0 ||
+    !!form.origin_cities ||
+    !!form.destination_cities ||
+    form.has_specific_users ||
+    allowedIds.length > 0
+
+  const clearDateError = () => setDateError(undefined)
 
   if (isEdit && isLoading) {
     return (
-      <div className="flex justify-center items-center h-64">
-        <Spinner size={48} className="animate-spin text-primary-500" />
-      </div>
+      <p role="status" className="p-6 text-sm text-gray-500 dark:text-gray-400">
+        A carregar a promoção…
+      </p>
     )
   }
 
   return (
-    <div className="w-full max-w-7xl mx-auto flex flex-col gap-6 pb-20">
-
-      <div className="bg-white/60 dark:bg-gray-800/60 backdrop-blur-md rounded-2xl p-6 border border-gray-200/50 dark:border-gray-700/50 shadow-sm sticky top-4 z-10">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex flex-col gap-2">
-            <Breadcrumbs items={items} />
-            <div className="flex items-center gap-3 mt-1">
-              <button
-                onClick={() => navigate(-1)}
-                className="p-2 -ml-2 text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500/50"
-              >
-                <ArrowLeft size={22} />
-              </button>
-              <h2 className="text-3xl font-bold text-gray-900 dark:text-white tracking-tight">
-                {isEdit
-                  ? `Editar promoção ${form.code}`
-                  : 'Criar nova promoção'}
-              </h2>
-            </div>
-            <p className="text-gray-500 dark:text-gray-400 text-sm ml-11">
-              {isEdit
-                ? 'Altere as configurações da campanha promocional ativa.'
-                : 'Configure as regras, limites e elegibilidade para uma nova campanha.'}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3 sm:ml-auto ml-11">
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              className="px-5 py-2.5 rounded-xl font-medium text-sm border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-white transition-all active:scale-95 focus:ring-2 focus:ring-gray-200"
-            >
+    <div className="flex w-full flex-col gap-4 pb-20">
+      <PageHeader
+        title={isEdit ? `Editar a promoção ${form.code}` : 'Criar promoção'}
+        description={
+          isEdit
+            ? 'Altere o desconto, a validade, os limites e quem pode usar este código.'
+            : 'Defina o desconto, a validade, os limites e quem pode usar o código.'
+        }
+        breadcrumbs={[
+          { label: 'Promoções', to: routsNameMain.promotions.index },
+          { label: isEdit ? 'Editar' : 'Nova promoção' }
+        ]}
+        backTo={routsNameMain.promotions.index}
+        backLabel="Promoções"
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => navigate(-1)}>
               Cancelar
-            </button>
-            <button
-              type="button"
-              onClick={handleSubmit}
-              disabled={submitting}
-              className="flex items-center gap-2 bg-primary-600 hover:bg-primary-700 hover:shadow-lg hover:shadow-primary-500/40 hover:-translate-y-0.5 text-white font-medium text-sm px-6 py-2.5 rounded-xl shadow-sm shadow-primary-500/30 transition-all duration-200 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:-translate-y-0 disabled:hover:shadow-none focus:ring-2 focus:ring-primary-500/50 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
+            </Button>
+            <Button
+              type="submit"
+              form="promotion-form"
+              loading={submitting}
+              icon={<Save size={16} aria-hidden="true" />}
             >
-              {submitting ? (
-                <Spinner size={18} className="animate-spin" />
-              ) : (
-                <Save size={18} />
-              )}
-              {isEdit ? 'Atualizar Promoção' : 'Criar Promoção'}
-            </button>
-          </div>
-        </div>
-      </div>
+              {isEdit ? 'Guardar alterações' : 'Criar promoção'}
+            </Button>
+          </>
+        }
+      />
 
       <form
+        id="promotion-form"
         onSubmit={handleSubmit}
-        className="grid grid-cols-1 xl:grid-cols-12 gap-8 px-2"
+        className="flex flex-col gap-4"
       >
-        {/* COLUNA ESQUERDA - DADOS BASE */}
-        <div className="xl:col-span-7 flex flex-col gap-8">
-          <Section
-            title="Dados Base"
-            description="Configurações principais da promoção"
-          >
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <Field label="Código" required className="md:col-span-2">
-                <input
-                  type="text"
-                  value={form.code}
-                  disabled={isEdit}
-                  onChange={e =>
-                    setForm({ ...form, code: e.target.value.toUpperCase() })
-                  }
-                  maxLength={20}
-                  required
-                  className={`${inputClasses} font-mono tracking-wider text-lg uppercase`}
-                  placeholder="EX: BEMVINDO2024"
-                />
-              </Field>
-
-              <Field label="Tipo" required>
-                <select
-                  value={form.type}
-                  onChange={e =>
-                    setForm({ ...form, type: e.target.value as PromotionType })
-                  }
-                  className={`${inputClasses} appearance-none bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20width%3D%2220%22%20height%3D%2220%22%20viewBox%3D%220%200%2020%2020%20%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cpath%20d%3D%22M5.5%207.5L10%2012L14.5%207.5%22%20stroke%3D%22%236B7280%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20fill%3D%22none%22%2F%3E%3C%2Fsvg%3E')] bg-[position:right_12px_center] bg-no-repeat pr-10`}
-                >
-                  <option value="percentage">Percentagem</option>
-                  <option value="fixed">Valor fixo</option>
-                  <option value="free_ride">Ride grátis</option>
-                </select>
-              </Field>
-
-              <Field
-                label={
-                  form.type === 'percentage'
-                    ? 'Valor do desconto (%)'
-                    : 'Valor do desconto (Kz)'
-                }
+        <Section
+          title="Dados da promoção"
+          description="O código, o desconto e o período em que está disponível."
+        >
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="md:col-span-2">
+              <FormField
+                label="Código"
                 required
-              >
-                <div className="relative">
-                  <input
-                    type="number"
-                    value={form.value}
-                    onChange={e =>
-                      setForm({ ...form, value: Number(e.target.value) })
-                    }
-                    className={`${inputClasses} pl-10`}
-                    disabled={form.type === 'free_ride'}
-                  />
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 font-medium select-none pointer-events-none">
-                    {form.type === 'percentage' ? '%' : 'Kz'}
-                  </span>
-                </div>
-              </Field>
-
-              <Field label="Desconto máximo (Kz)">
-                <input
-                  type="number"
-                  value={form.max_discount}
-                  onChange={e =>
-                    setForm({ ...form, max_discount: e.target.value })
-                  }
-                  className={inputClasses}
-                  placeholder="Sem limite"
-                />
-              </Field>
-
-              <Field label="Valor mínimo da ride (Kz)">
-                <input
-                  type="number"
-                  value={form.min_ride_value}
-                  onChange={e =>
-                    setForm({ ...form, min_ride_value: e.target.value })
-                  }
-                  className={inputClasses}
-                  placeholder="Nenhum"
-                />
-              </Field>
-            </div>
-
-            <div className="h-px w-full bg-gray-100 dark:bg-gray-800 my-2"></div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <Field label="Limite total de usos">
-                <input
-                  type="number"
-                  value={form.usage_limit_total}
-                  onChange={e =>
-                    setForm({ ...form, usage_limit_total: e.target.value })
-                  }
-                  className={inputClasses}
-                  placeholder="Ilimitado"
-                />
-              </Field>
-              <Field label="Limite por utilizador">
-                <input
-                  type="number"
-                  value={form.usage_limit_per_user}
-                  onChange={e =>
-                    setForm({ ...form, usage_limit_per_user: e.target.value })
-                  }
-                  className={inputClasses}
-                  placeholder="Ilimitado"
-                />
-              </Field>
-
-              <Field label="Data de Início" required>
-                <input
-                  type="date"
-                  value={form.valid_from}
-                  onChange={e =>
-                    setForm({ ...form, valid_from: e.target.value })
-                  }
-                  required
-                  className={inputClasses}
-                />
-              </Field>
-              <Field label="Data de Fim" required>
-                <input
-                  type="date"
-                  value={form.valid_until}
-                  onChange={e =>
-                    setForm({ ...form, valid_until: e.target.value })
-                  }
-                  required
-                  className={inputClasses}
-                />
-              </Field>
-            </div>
-
-            <div className="mt-4 p-4 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-800 flex items-center justify-between">
-              <div>
-                <p className="font-medium text-gray-900 dark:text-white">
-                  Status da Promoção
-                </p>
-                <p className="text-sm text-gray-500">
-                  Defina se a promoção está ativa no momento
-                </p>
-              </div>
-              <ToggleSwitch
-                checked={form.active}
-                onChange={v => setForm({ ...form, active: v })}
+                type="text"
+                value={form.code}
+                disabled={isEdit}
+                onChange={e =>
+                  setForm({ ...form, code: e.target.value.toUpperCase() })
+                }
+                maxLength={20}
+                className="font-mono uppercase tracking-wider"
+                placeholder="Ex.: BEMVINDO2024"
+                hint={
+                  isEdit
+                    ? 'O código não pode ser alterado depois de criado.'
+                    : 'É o que o passageiro escreve para usar a promoção.'
+                }
               />
             </div>
-          </Section>
 
-          <Section
-            title="Programa de Referência"
-            description="Configurações de recompensa para indicações"
-          >
-            <div className="flex flex-col gap-5">
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-gray-900 dark:text-white">
-                  Ativar programa de referência
-                </span>
-                <ToggleSwitch
-                  checked={form.referral_enabled}
-                  onChange={v => setForm({ ...form, referral_enabled: v })}
-                />
-              </div>
+            <SelectField
+              label="Tipo de desconto"
+              value={form.type}
+              onChange={e =>
+                setForm({ ...form, type: e.target.value as PromotionType })
+              }
+              options={[
+                { value: 'percentage', label: 'Percentagem' },
+                { value: 'fixed', label: 'Valor fixo' },
+                { value: 'free_ride', label: 'Corrida grátis' }
+              ]}
+            />
 
-              {form.referral_enabled && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-2 animate-in fade-in slide-in-from-top-2">
-                  <Field
-                    label="ID do Utilizador Proprietário (Owner)"
-                    required
-                    className="md:col-span-2"
-                  >
-                    <input
-                      type="text"
-                      value={form.referral_owner_user_id}
-                      onChange={e =>
-                        setForm({
-                          ...form,
-                          referral_owner_user_id: e.target.value
-                        })
-                      }
-                      className={`${inputClasses} font-mono text-sm`}
-                      placeholder="Ex: firebase-uid-xyz"
-                    />
-                  </Field>
+            <FormField
+              label="Valor do desconto"
+              type="number"
+              unit={form.type === 'percentage' ? '%' : 'Kz'}
+              value={form.value}
+              onChange={e => setForm({ ...form, value: Number(e.target.value) })}
+              disabled={form.type === 'free_ride'}
+            />
 
-                  <Field label="Tipo de recompensa">
-                    <select
-                      value={form.referral_reward_type}
-                      onChange={e =>
-                        setForm({
-                          ...form,
-                          referral_reward_type: e.target.value as
-                            | 'fixed'
-                            | 'percentage'
-                        })
-                      }
-                      className={`${inputClasses} appearance-none bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20width%3D%2220%22%20height%3D%2220%22%20viewBox%3D%220%200%2020%2020%20%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cpath%20d%3D%22M5.5%207.5L10%2012L14.5%207.5%22%20stroke%3D%22%236B7280%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20fill%3D%22none%22%2F%3E%3C%2Fsvg%3E')] bg-[position:right_12px_center] bg-no-repeat pr-10`}
-                    >
-                      <option value="fixed">Valor fixo (Kz)</option>
-                      <option value="percentage">
-                        Percentagem do valor líquido
-                      </option>
-                    </select>
-                  </Field>
+            <FormField
+              label="Desconto máximo"
+              type="number"
+              unit="Kz"
+              value={form.max_discount}
+              onChange={e => setForm({ ...form, max_discount: e.target.value })}
+              placeholder="Sem limite"
+            />
 
-                  <Field
-                    label={
-                      form.referral_reward_type === 'fixed'
-                        ? 'Valor da Recompensa (Kz)'
-                        : 'Percentagem da Recompensa (%)'
-                    }
-                  >
-                    <input
-                      type="number"
-                      value={form.referral_reward_value}
-                      onChange={e =>
-                        setForm({
-                          ...form,
-                          referral_reward_value: Number(e.target.value)
-                        })
-                      }
-                      className={inputClasses}
-                    />
-                  </Field>
-                </div>
-              )}
-            </div>
-          </Section>
-        </div>
+            <FormField
+              label="Valor mínimo da corrida"
+              type="number"
+              unit="Kz"
+              value={form.min_ride_value}
+              onChange={e =>
+                setForm({ ...form, min_ride_value: e.target.value })
+              }
+              placeholder="Nenhum"
+            />
 
-        {/* COLUNA DIREITA - REGRAS E ELEGIBILIDADE */}
-        <div className="xl:col-span-5 flex flex-col gap-8">
-          <Section
-            title="Regras de Elegibilidade"
-            description="Condições para utilização da promoção"
-          >
-            <div className="flex flex-col gap-6">
-              <div className="flex items-center justify-between p-4 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-800">
-                <div className="pr-4">
-                  <p className="font-medium text-gray-900 dark:text-white">
-                    Apenas novos utilizadores
-                  </p>
-                  <p className="text-sm text-gray-500">
-                    Exclusivo para utilizadores com 0 rides concluídas
-                  </p>
-                </div>
-                <ToggleSwitch
-                  checked={form.new_users_only}
-                  onChange={v => setForm({ ...form, new_users_only: v })}
-                />
-              </div>
+            <FormField
+              label="Data de início"
+              type="date"
+              required
+              value={form.valid_from}
+              onChange={e => {
+                clearDateError()
+                setForm({ ...form, valid_from: e.target.value })
+              }}
+            />
+            <FormField
+              label="Data de fim"
+              type="date"
+              required
+              value={form.valid_until}
+              error={dateError}
+              onChange={e => {
+                clearDateError()
+                setForm({ ...form, valid_until: e.target.value })
+              }}
+            />
+          </div>
 
-              <Field label="Mínimo de dias de inatividade">
-                <div className="relative">
-                  <input
+          <ToggleRow
+            label="Promoção activa"
+            description="Desligada, o código não pode ser usado, mesmo dentro do período de validade."
+            checked={form.active}
+            onChange={v => setForm({ ...form, active: v })}
+          />
+        </Section>
+
+        <SettingsGroup
+          title="Limites de utilização"
+          description="Quantas vezes o código pode ser usado. Deixe em branco para não limitar."
+          advanced={{
+            defaultOpen: hasEligibilityValues,
+            children: (
+              <>
+                <div className="flex flex-col gap-4">
+                  <div>
+                    <h3 className="text-base font-semibold text-dark dark:text-light">
+                      Regras de elegibilidade
+                    </h3>
+                    <p className="text-sm text-gray-600 dark:text-gray-300">
+                      Condições para um passageiro poder usar a promoção.
+                    </p>
+                  </div>
+
+                  <ToggleRow
+                    label="Apenas novos utilizadores"
+                    description="Exclusivo para utilizadores sem corridas concluídas."
+                    checked={form.new_users_only}
+                    onChange={v => setForm({ ...form, new_users_only: v })}
+                  />
+
+                  <FormField
+                    label="Mínimo de inactividade"
                     type="number"
+                    unit="dias"
                     value={form.inactive_days}
                     onChange={e =>
                       setForm({ ...form, inactive_days: e.target.value })
                     }
-                    className={`${inputClasses} pr-12`}
-                    placeholder="Ex: 30"
+                    placeholder="Ex.: 30"
+                    hint="Só pode usar quem não faz corridas há, pelo menos, este tempo."
                   />
-                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 text-sm font-medium pointer-events-none">
-                    dias
-                  </span>
-                </div>
-              </Field>
 
-              <div className="flex flex-col gap-3">
-                <label className="text-sm font-semibold text-gray-900 dark:text-gray-200">
-                  Tipos de corrida permitidos
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {RIDE_TYPES.map(t => {
-                    const checked = form.ride_types.includes(t)
-                    return (
-                      <button
-                        key={t}
-                        type="button"
-                        onClick={() =>
-                          setForm({
-                            ...form,
-                            ride_types: checked
-                              ? form.ride_types.filter(x => x !== t)
-                              : [...form.ride_types, t]
-                          })
-                        }
-                        className={`px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 border active:scale-95 ${
-                          checked
-                            ? 'bg-primary-50 border-primary-200 text-primary-700 shadow-sm hover:bg-primary-100 dark:bg-primary-900/30 dark:border-primary-800 dark:text-primary-400 dark:hover:bg-primary-900/50'
-                            : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-900 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:border-gray-600 dark:hover:text-gray-200'
-                        }`}
-                      >
-                        {RIDE_TYPE_LABELS[t]}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
+                  <ChoiceChips
+                    label="Tipos de corrida permitidos"
+                    hint="Sem nenhum escolhido, vale para todos."
+                    options={RIDE_TYPES.map(t => ({
+                      value: t,
+                      label: RIDE_TYPE_LABELS[t]
+                    }))}
+                    selected={form.ride_types}
+                    onToggle={t =>
+                      setForm({
+                        ...form,
+                        ride_types: form.ride_types.includes(t)
+                          ? form.ride_types.filter(x => x !== t)
+                          : [...form.ride_types, t]
+                      })
+                    }
+                  />
 
-              <div className="flex flex-col gap-3">
-                <label className="text-sm font-semibold text-gray-900 dark:text-gray-200">
-                  Métodos de pagamento permitidos
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {PAYMENT_METHODS.map(m => {
-                    const checked = form.payment_methods.includes(m)
-                    return (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() =>
-                          setForm({
-                            ...form,
-                            payment_methods: checked
-                              ? form.payment_methods.filter(x => x !== m)
-                              : [...form.payment_methods, m]
-                          })
-                        }
-                        className={`px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 border active:scale-95 ${
-                          checked
-                            ? 'bg-primary-50 border-primary-200 text-primary-700 shadow-sm hover:bg-primary-100 dark:bg-primary-900/30 dark:border-primary-800 dark:text-primary-400 dark:hover:bg-primary-900/50'
-                            : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-900 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:border-gray-600 dark:hover:text-gray-200'
-                        }`}
-                      >
-                        {m.charAt(0).toUpperCase() + m.slice(1)}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
+                  <ChoiceChips
+                    label="Métodos de pagamento permitidos"
+                    hint="Sem nenhum escolhido, vale para todos."
+                    options={PAYMENT_METHODS.map(m => ({
+                      value: m,
+                      label: PAYMENT_METHOD_LABELS[m]
+                    }))}
+                    selected={form.payment_methods}
+                    onToggle={m =>
+                      setForm({
+                        ...form,
+                        payment_methods: form.payment_methods.includes(m)
+                          ? form.payment_methods.filter(x => x !== m)
+                          : [...form.payment_methods, m]
+                      })
+                    }
+                  />
 
-              <div className="h-px w-full bg-gray-100 dark:bg-gray-800 my-1"></div>
-
-              <Field label="Cidades de origem (separadas por vírgula)">
-                <input
-                  type="text"
-                  value={form.origin_cities}
-                  onChange={e =>
-                    setForm({ ...form, origin_cities: e.target.value })
-                  }
-                  className={inputClasses}
-                  placeholder="Ex: luanda, viana, talatona"
-                />
-              </Field>
-
-              <Field label="Cidades de destino (separadas por vírgula)">
-                <input
-                  type="text"
-                  value={form.destination_cities}
-                  onChange={e =>
-                    setForm({ ...form, destination_cities: e.target.value })
-                  }
-                  className={inputClasses}
-                  placeholder="Ex: luanda, kilamba"
-                />
-              </Field>
-
-              <Field label="Regra de correspondência de cidades">
-                <select
-                  value={form.cities_match}
-                  onChange={e =>
-                    setForm({
-                      ...form,
-                      cities_match: e.target.value as 'both' | 'any'
-                    })
-                  }
-                  className={`${inputClasses} appearance-none bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20width%3D%2220%22%20height%3D%2220%22%20viewBox%3D%220%200%2020%2020%20%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cpath%20d%3D%22M5.5%207.5L10%2012L14.5%207.5%22%20stroke%3D%22%236B7280%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20fill%3D%22none%22%2F%3E%3C%2Fsvg%3E')] bg-[position:right_12px_center] bg-no-repeat pr-10`}
-                >
-                  <option value="both">
-                    Obrigatório Ambas (Origem E Destino)
-                  </option>
-                  <option value="any">Apenas Uma (Origem OU Destino)</option>
-                </select>
-              </Field>
-            </div>
-          </Section>
-
-          <Section
-            title="Público Alvo Específico"
-            description="Restringir a lista a utilizadores específicos"
-          >
-            <div className="flex flex-col gap-5">
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-gray-900 dark:text-white">
-                  Limitar utilizadores
-                </span>
-                <ToggleSwitch
-                  checked={form.has_specific_users}
-                  onChange={v => setForm({ ...form, has_specific_users: v })}
-                />
-              </div>
-
-              {form.has_specific_users && (
-                <div className="animate-in fade-in slide-in-from-top-2 mt-2">
-                  <Field label="Cole os IDs (separados por vírgula, espaço ou linha)">
-                    <textarea
-                      value={csvText}
-                      onChange={e => setCsvText(e.target.value)}
-                      rows={5}
-                      className={`${inputClasses} font-mono text-sm resize-y min-h-[120px]`}
-                      placeholder="uid1, uid2, uid3..."
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <FormField
+                      label="Cidades de origem"
+                      type="text"
+                      value={form.origin_cities}
+                      onChange={e =>
+                        setForm({ ...form, origin_cities: e.target.value })
+                      }
+                      placeholder="Ex.: luanda, viana, talatona"
+                      hint="Separe as cidades por vírgulas."
                     />
-                  </Field>
-                  {csvText.trim() && (
-                    <p className="text-xs text-primary-600 dark:text-primary-400 mt-2 font-medium">
-                      {parseCsvIds(csvText).length} utilizador(es)
-                      identificado(s).
+                    <FormField
+                      label="Cidades de destino"
+                      type="text"
+                      value={form.destination_cities}
+                      onChange={e =>
+                        setForm({ ...form, destination_cities: e.target.value })
+                      }
+                      placeholder="Ex.: luanda, kilamba"
+                      hint="Separe as cidades por vírgulas."
+                    />
+                  </div>
+
+                  <SelectField
+                    label="Correspondência de cidades"
+                    value={form.cities_match}
+                    onChange={e =>
+                      setForm({
+                        ...form,
+                        cities_match: e.target.value as 'both' | 'any'
+                      })
+                    }
+                    options={[
+                      { value: 'both', label: 'Origem e destino' },
+                      { value: 'any', label: 'Origem ou destino' }
+                    ]}
+                  />
+                </div>
+
+                <div className="flex flex-col gap-4 border-t border-gray-200 pt-4 dark:border-gray-700">
+                  <div>
+                    <h3 className="text-base font-semibold text-dark dark:text-light">
+                      Público-alvo específico
+                    </h3>
+                    <p className="text-sm text-gray-600 dark:text-gray-300">
+                      Restringir a promoção a uma lista de utilizadores.
                     </p>
+                  </div>
+
+                  <ToggleRow
+                    label="Limitar a utilizadores escolhidos"
+                    checked={form.has_specific_users}
+                    onChange={v => setForm({ ...form, has_specific_users: v })}
+                  />
+
+                  {form.has_specific_users && (
+                    <div className="flex flex-col gap-3">
+                      <EntitySearchSelect
+                        id="allowed-users"
+                        label="Utilizadores permitidos"
+                        isMulti
+                        entity={['users', 'drivers']}
+                        value={allowedIds}
+                        onChange={ids => setAllowedIds(ids)}
+                      />
+                      {allowedIds.length > 0 && (
+                        <p className="text-xs font-medium text-primary-300 dark:text-primary-100">
+                          {allowedIds.length === 1
+                            ? '1 utilizador escolhido.'
+                            : `${allowedIds.length} utilizadores escolhidos.`}
+                        </p>
+                      )}
+
+                      <details>
+                        <summary className="cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-200">
+                          Colar uma lista de códigos de utilizador
+                        </summary>
+                        <div className="mt-3 flex flex-col gap-2">
+                          <textarea
+                            value={pasteText}
+                            onChange={e => setPasteText(e.target.value)}
+                            rows={4}
+                            aria-label="Lista de códigos de utilizador"
+                            className={cn(
+                              fieldControl,
+                              'min-h-[6rem] resize-y font-mono'
+                            )}
+                            placeholder="Separe os códigos por vírgulas ou linhas"
+                          />
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            className="self-start"
+                            disabled={!pasteText.trim()}
+                            onClick={() => {
+                              setAllowedIds(prev => [
+                                ...new Set([...prev, ...parseCsvIds(pasteText)])
+                              ])
+                              setPasteText('')
+                            }}
+                          >
+                            Adicionar à lista
+                          </Button>
+                        </div>
+                      </details>
+                    </div>
                   )}
                 </div>
-              )}
+              </>
+            )
+          }}
+        >
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <FormField
+              label="Limite total de utilizações"
+              type="number"
+              unit="utilizações"
+              value={form.usage_limit_total}
+              onChange={e =>
+                setForm({ ...form, usage_limit_total: e.target.value })
+              }
+              placeholder="Ilimitado"
+            />
+            <FormField
+              label="Limite por utilizador"
+              type="number"
+              unit="utilizações"
+              value={form.usage_limit_per_user}
+              onChange={e =>
+                setForm({ ...form, usage_limit_per_user: e.target.value })
+              }
+              placeholder="Ilimitado"
+            />
+          </div>
+        </SettingsGroup>
+
+        <Section
+          title="Programa de referência"
+          description="Recompensa para quem indica o código a outros utilizadores."
+        >
+          <ToggleRow
+            label="Activar programa de referência"
+            checked={form.referral_enabled}
+            onChange={v => setForm({ ...form, referral_enabled: v })}
+          />
+
+          {form.referral_enabled && (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="md:col-span-2">
+                <EntitySearchSelect
+                  id="referral-owner"
+                  label="Dono da referência"
+                  entity={['users', 'drivers']}
+                  value={form.referral_owner_user_id || null}
+                  onChange={ids =>
+                    setForm({
+                      ...form,
+                      referral_owner_user_id: ids[0] ?? ''
+                    })
+                  }
+                />
+              </div>
+
+              <SelectField
+                label="Tipo de recompensa"
+                value={form.referral_reward_type}
+                onChange={e =>
+                  setForm({
+                    ...form,
+                    referral_reward_type: e.target.value as
+                      | 'fixed'
+                      | 'percentage'
+                  })
+                }
+                options={[
+                  { value: 'fixed', label: 'Valor fixo' },
+                  { value: 'percentage', label: 'Percentagem do valor líquido' }
+                ]}
+              />
+
+              <FormField
+                label="Valor da recompensa"
+                type="number"
+                unit={form.referral_reward_type === 'fixed' ? 'Kz' : '%'}
+                value={form.referral_reward_value}
+                onChange={e =>
+                  setForm({
+                    ...form,
+                    referral_reward_value: Number(e.target.value)
+                  })
+                }
+              />
             </div>
-          </Section>
-        </div>
+          )}
+        </Section>
       </form>
     </div>
   )
 }
 
-// ==========================================
-// COMPONENTES LOCAIS (MINI DESIGN SYSTEM)
-// ==========================================
-
-function Section({
-  title,
-  description,
-  children
-}: {
-  title: string
-  description?: string
-  children: React.ReactNode
-}) {
-  return (
-    <div className="bg-white dark:bg-gray-800/80 p-6 md:p-8 rounded-3xl border border-gray-100 dark:border-gray-700/80 shadow-sm">
-      <div className="mb-6">
-        <h3 className="text-xl font-bold text-gray-900 dark:text-white tracking-tight">
-          {title}
-        </h3>
-        {description && (
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            {description}
-          </p>
-        )}
-      </div>
-      {children}
-    </div>
-  )
-}
-
-function Field({
+function ToggleRow({
   label,
-  required,
-  className = '',
-  children
-}: {
-  label: string
-  required?: boolean
-  className?: string
-  children: React.ReactNode
-}) {
-  return (
-    <div className={`flex flex-col gap-2 ${className}`}>
-      <label className="text-sm font-semibold text-gray-900 dark:text-gray-200 ml-1">
-        {label}
-        {required && <span className="text-red-500 ml-1 font-bold">*</span>}
-      </label>
-      {children}
-    </div>
-  )
-}
-
-function ToggleSwitch({
+  description,
   checked,
   onChange
 }: {
+  label: string
+  description?: string
   checked: boolean
   onChange: (v: boolean) => void
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900 ${
-        checked ? 'bg-primary-600' : 'bg-gray-200 dark:bg-gray-700'
-      }`}
-    >
-      <span
-        aria-hidden="true"
-        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-          checked ? 'translate-x-5' : 'translate-x-0'
-        }`}
-      />
-    </button>
+    <div className="flex items-center justify-between gap-4 rounded-lg border border-gray-200 px-4 py-3 dark:border-gray-700">
+      <div>
+        <p className="text-sm font-medium text-dark dark:text-light">{label}</p>
+        {description && (
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            {description}
+          </p>
+        )}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={() => onChange(!checked)}
+        className={cn(
+          'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-200 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-baseBgDark',
+          checked ? 'bg-primary-200' : 'bg-gray-300 dark:bg-gray-600'
+        )}
+      >
+        <span
+          aria-hidden="true"
+          className={cn(
+            'pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow transition duration-200',
+            checked ? 'translate-x-5' : 'translate-x-0'
+          )}
+        />
+      </button>
+    </div>
+  )
+}
+
+function ChoiceChips<T extends string>({
+  label,
+  hint,
+  options,
+  selected,
+  onToggle
+}: {
+  label: string
+  hint?: string
+  options: { value: T; label: string }[]
+  selected: T[]
+  onToggle: (value: T) => void
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-col gap-1.5">
+      <span className={fieldLabel}>{label}</span>
+      <div className="flex flex-wrap gap-2">
+        {options.map(o => {
+          const checked = selected.includes(o.value)
+          return (
+            <button
+              key={o.value}
+              type="button"
+              aria-pressed={checked}
+              onClick={() => onToggle(o.value)}
+              className={cn(
+                'rounded-lg border px-4 py-2 text-sm font-medium transition-colors',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-200',
+                checked
+                  ? 'border-primary-200 bg-primary-50 text-primary-600 dark:border-primary-200/60 dark:bg-primary-900/40 dark:text-primary-100'
+                  : 'border-gray-300 bg-light text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:bg-dark dark:text-gray-200 dark:hover:bg-gray-700'
+              )}
+            >
+              {o.label}
+            </button>
+          )
+        })}
+      </div>
+      {hint && (
+        <p className="text-xs text-gray-500 dark:text-gray-400">{hint}</p>
+      )}
+    </div>
   )
 }
