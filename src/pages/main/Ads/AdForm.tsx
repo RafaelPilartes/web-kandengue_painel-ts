@@ -31,6 +31,7 @@ import {
   validateAdForm,
   type AdFormState
 } from './adFormModel'
+import { saveEditedAd } from './adSave'
 import type { AdStatus } from '@rafaelpilartes/kandengue-shared/types'
 
 /** What the admin reads when the API refuses: its sentence, plus the 400's own text. */
@@ -47,7 +48,7 @@ export function AdFormPage() {
   const isEdit = !!id
 
   const { ad, isLoading, error } = useAdDetail(id)
-  const { createAd, updateAd } = useAdActions()
+  const { createAd, updateAd, setAdStatus } = useAdActions()
 
   const [form, setForm] = useState<AdFormState>(() => emptyAdForm())
   const [submitted, setSubmitted] = useState(false)
@@ -97,8 +98,19 @@ export function AdFormPage() {
     try {
       const payload = buildAdPayload(form, status)
       if (isEdit) {
-        await updateAd.mutateAsync({ id: id!, payload })
-        showToast('success', 'Anúncio actualizado.')
+        const result = await saveEditedAd(id!, payload, ad!.status, status, {
+          update: (adId, body) => updateAd.mutateAsync({ id: adId, payload: body }),
+          setStatus: (adId, next) => setAdStatus.mutateAsync({ id: adId, status: next })
+        })
+        if (!result.ok) {
+          // The content is saved: the form now shows the ad as it is, so stay on it.
+          setApiError(
+            `As alterações foram guardadas, mas o estado do anúncio não mudou. ${mapApiError(result.error, 'Tente de novo na página do anúncio.')}`
+          )
+          window.setTimeout(() => summaryRef.current?.focus(), 0)
+          return
+        }
+        showToast('success', result.message)
         navigate(`${routsNameMain.ads.viewStr}${id}`)
       } else {
         const created = await createAd.mutateAsync(payload)
