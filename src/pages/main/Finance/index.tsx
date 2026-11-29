@@ -33,9 +33,11 @@ import {
   getWalletTopupStatusLabel
 } from '@/utils/gettersLabels'
 import { showToast } from '@/utils/toasts'
-import { RideMovementDrawer, TopupMovementDrawer } from './MovementDrawer'
+import { RideMovementDrawer } from './MovementDrawer'
+import { TopupReviewDrawer } from '@/pages/main/Finances/components/TopupReviewDrawer'
 import type { RideEntity } from '@/core/entities/Ride'
 import type { WalletTopupRequestEntity } from '@/core/entities/WalletTopupRequest'
+import type { WalletTopupRequestInterface } from '@/interfaces/IWalletTopupRequest'
 
 const count = (n: number) => formatAmount(n, { decimals: 0 })
 
@@ -396,8 +398,9 @@ function TopupsTable({
         })}
       </DataTable>
       {open && (
-        <TopupMovementDrawer
-          item={open}
+        <TopupReviewDrawer
+          readOnly
+          item={open as unknown as WalletTopupRequestInterface}
           driverName={byId.get(open.user_id)?.name ?? '—'}
           onClose={() => setOpen(null)}
         />

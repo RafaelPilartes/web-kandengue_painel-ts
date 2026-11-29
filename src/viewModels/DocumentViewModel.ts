@@ -187,7 +187,7 @@ const documentKeys = {
  * The "documents to validate" queue, newest first.
  *
  * - without a driver: `status [+ type] + created_at desc`, server side, with a
- *   cursor (the two composite indexes in `firestore.indexes.json`);
+ *   cursor (the three composite indexes in `firestore.indexes.json`: status, status+type and type, each with created_at desc);
  * - with a driver: `user.id + created_at desc` (the index that already
  *   existed) and status/type are applied here, on the page read — one driver
  *   has few documents, so this saves two more indexes.
@@ -216,15 +216,19 @@ export function useDocumentsList({ status, type, driverId }: DocumentQueueFilter
   return { ...list, items }
 }
 
-/** Server total for the queue filters; not asked for when a driver is chosen. */
+/**
+ * Server total for the queue filters. With a driver, the filters are only
+ * equalities (user.id, status, type), which need no composite index.
+ */
 export function useDocumentsCount({ status, type, driverId }: DocumentQueueFilters) {
   return useQuery({
     queryKey: documentKeys.count({ status, type, driverId }),
     queryFn: () =>
       documentUseCase.executeCount({
-        filters: { status, type } as Partial<DocumentEntity>
+        filters: (driverId
+          ? { 'user.id': driverId, status, type }
+          : { status, type }) as unknown as Partial<DocumentEntity>
       }),
-    enabled: !driverId,
     staleTime: 1000 * 60
   })
 }

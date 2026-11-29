@@ -9,10 +9,7 @@ import { VEHICLE_REJECTION_PRESETS } from '@/constants/reviewReasons'
 import { routsNameMain } from '@/constants/routsName'
 import type { VehicleEntity } from '@/core/entities/Vehicle'
 import type { DriverEntity } from '@/core/entities/Driver'
-import {
-  getDocumentStatusLabel,
-  getDocumentTypeLabel
-} from '@/utils/gettersLabels'
+import { getDocumentTypeLabel } from '@/utils/gettersLabels'
 import type { DocumentEntity } from '@/core/entities/Document'
 
 export const formatReviewDate = (value?: Date | null) =>
@@ -65,7 +62,7 @@ export function VehicleReviewDrawer({
     ...documents.map(document => ({
       url: document.url,
       label: getDocumentTypeLabel(document.type),
-      badge: getDocumentStatusLabel(document.status)
+      badge: <StatusBadge domain="document" value={document.status} />
     }))
   ]
 
@@ -97,20 +94,26 @@ export function VehicleReviewDrawer({
         canDecide && vehicle.status !== 'validated'
           ? {
               approveLabel: 'Validar viatura',
-              rejectLabel: 'Recusar viatura',
+              // An already rejected vehicle can only be validated: the API answers
+              // "unchanged" to a second rejection and the new reason would be lost.
+              ...(vehicle.status === 'under_analysis'
+                ? {
+                    rejectLabel: 'Recusar viatura',
+                    rejectConfirm: {
+                      title: `Recusar a viatura ${plate}?`,
+                      description: 'O motivo fica visível ao motorista na app.'
+                    },
+                    onReject
+                  }
+                : {}),
               approveConfirm: {
                 title: `Validar a viatura ${plate}?`,
                 description:
                   'A partir daí o motorista passa a poder receber corridas com ela.'
               },
-              rejectConfirm: {
-                title: `Recusar a viatura ${plate}?`,
-                description: 'O motivo fica visível ao motorista na app.'
-              },
               reasonHint: 'É isto que o motorista lê na app.',
               presets: VEHICLE_REJECTION_PRESETS,
               onApprove,
-              onReject,
               isPending
             }
           : undefined

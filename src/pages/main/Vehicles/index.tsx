@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Spinner } from 'phosphor-react'
 import { Car } from 'lucide-react'
 
 // Components
@@ -132,10 +131,13 @@ export function VehiclesPage() {
       </FilterBar>
 
       {loading ? (
-        <div className="flex w-full justify-center py-16">
-          <Spinner size={28} className="animate-spin text-primary-200" />
+        <div
+          role="status"
+          className="flex w-full justify-center py-16 text-sm text-gray-500 dark:text-gray-400"
+        >
+          A carregar as viaturas…
         </div>
-      ) : list.error ? (
+      ) : list.error && queue.length === 0 ? (
         <Panel>
           <EmptyState
             variant="error"
@@ -211,6 +213,7 @@ export function VehiclesPage() {
         <ListFooter
           count={count}
           searching={false}
+          loadError={!!list.error && queue.length > 0}
           hasMore={!!list.hasNextPage}
           loadingMore={list.isFetchingNextPage}
           onLoadMore={() => list.fetchNextPage()}
