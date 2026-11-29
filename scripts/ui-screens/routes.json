@@ -815,12 +815,6 @@
           "action": "click",
           "name": "Detalhe",
           "shot": "preview-detail"
-        },
-        {
-          "action": "formInvalid",
-          "submit": [
-            "Guardar rascunho"
-          ]
         }
       ],
       "formShot": "create-form"
