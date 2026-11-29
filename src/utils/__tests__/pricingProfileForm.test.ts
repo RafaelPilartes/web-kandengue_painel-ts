@@ -332,9 +332,15 @@ describe('band diff', () => {
     const rows = buildProfileDiff(saved, { ...saved, rate_bands: [...saved.rate_bands, extra] })
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ kind: 'new', before: 'Faixa nova' })
-    expect(rows[0]!.label).toContain('12:00 → 13:00')
+    // Unnamed: the hours are the title, shown once.
+    expect(rows[0]!.label).toBe('12:00–13:00')
     expect(rows[0]!.after).toContain('900')
     expect(rows[0]!.after).toContain('220')
+  })
+
+  it('adds the hours after the name of a named added band', () => {
+    const rows = buildProfileDiff(saved, { ...saved, rate_bands: [...saved.rate_bands, { ...extra, name: 'Almoço' }] })
+    expect(rows[0]!.label).toBe('Almoço (12:00 → 13:00)')
   })
 
   it('lists a removed middle band only, not every band after it', () => {

@@ -412,7 +412,7 @@ export function buildProfileDiff(
     if (was && !now) {
       rows.push({
         key: `band-removed-${wasIndex}`,
-        label: `${bandTitle(before.rate_bands, wasIndex)} (${bandHours(was)})`,
+        label: bandTitleWithHours(before.rate_bands, wasIndex, was),
         before: bandValues(was),
         after: 'Faixa removida',
         percent: null,
@@ -425,7 +425,7 @@ export function buildProfileDiff(
     if (!was && now) {
       rows.push({
         key: `band-added-${nowIndex}`,
-        label: `${bandTitle(after.rate_bands, nowIndex)} (${bandHours(now)})`,
+        label: bandTitleWithHours(after.rate_bands, nowIndex, now),
         before: 'Faixa nova',
         after: bandValues(now),
         percent: null,
@@ -752,4 +752,10 @@ export function mapProfileError(raw: string): FieldError {
     }
   }
   return { field: null, message: raw }
+}
+
+// A named band adds its hours after the name; an unnamed one is already titled by its hours.
+function bandTitleWithHours(bands: RateBandInterface[], index: number, band: RateBandInterface): string {
+  const title = bandTitle(bands, index)
+  return band.name?.trim() ? `${title} (${bandHours(band)})` : title
 }
