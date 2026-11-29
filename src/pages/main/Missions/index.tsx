@@ -19,6 +19,7 @@ import { MissionCard } from '@/components/missions/MissionCard'
 import { Plus } from 'lucide-react'
 import { Spinner } from 'phosphor-react'
 import { MissionEntity } from '@/core/entities/Mission'
+import { MissionDetailDrawer } from './MissionDetailDrawer'
 import { useToggleMission } from './useToggleMission'
 import { showToast } from '@/utils/toasts'
 import { deleteField } from 'firebase/firestore'
@@ -38,6 +39,9 @@ export function MissionsPage() {
   const { data: count } = useMissionsCount()
   const missions = list.items
   const isLoadingMissions = list.isLoading
+
+  const [openId, setOpenId] = useState<string | null>(null)
+  const openMission = missions.find(m => m.id === openId) ?? null
 
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingMission, setEditingMission] = useState<MissionEntity | null>(null)
@@ -141,7 +145,7 @@ export function MissionsPage() {
     }
   }
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async (id: string): Promise<boolean> => {
     const mission = missions.find(m => m.id === id)
     const confirmed = await confirm({
       title: mission
@@ -152,12 +156,14 @@ export function MissionsPage() {
       confirmLabel: 'Eliminar missão',
       tone: 'danger'
     })
-    if (!confirmed) return
+    if (!confirmed) return false
     try {
       await deleteMission.mutateAsync(id)
       showToast('success', 'Missão eliminada.')
+      return true
     } catch (error) {
       showToast('error', 'Não foi possível eliminar a missão. Tente de novo.')
+      return false
     }
   }
 
@@ -212,10 +218,7 @@ export function MissionsPage() {
               key={mission.id}
               mission={mission}
               isAdmin={true}
-              onEdit={handleOpenModal}
-              onToggle={toggleMission}
-              toggling={togglingId === mission.id}
-              onDelete={handleDelete}
+              onOpen={m => setOpenId(m.id)}
             />
           ))}
         </div>
@@ -228,6 +231,22 @@ export function MissionsPage() {
           hasMore={!!list.hasNextPage}
           loadingMore={list.isFetchingNextPage}
           onLoadMore={() => list.fetchNextPage()}
+        />
+      )}
+
+      {openMission && (
+        <MissionDetailDrawer
+          mission={openMission}
+          toggling={togglingId === openMission.id}
+          onClose={() => setOpenId(null)}
+          onEdit={() => {
+            setOpenId(null)
+            handleOpenModal(openMission)
+          }}
+          onToggle={() => void toggleMission(openMission)}
+          onDelete={async () => {
+            if (await handleDelete(openMission.id)) setOpenId(null)
+          }}
         />
       )}
 

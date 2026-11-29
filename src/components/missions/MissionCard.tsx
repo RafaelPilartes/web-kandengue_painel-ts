@@ -1,10 +1,9 @@
 import React from 'react'
 import { MissionEntity } from '@/core/entities/Mission'
-import { Bike, Target, Trophy, CheckCircle2, Trash2 } from 'lucide-react'
+import { Bike, Target, Trophy, CheckCircle2 } from 'lucide-react'
 import { Spinner } from 'phosphor-react'
 import { formatKwanza } from '@/utils/number'
 import { StatusBadge } from '@/components/ui/status-badge'
-import { Button } from '@/components/ui/button'
 import { missionServicesSummary } from '@/helpers/missionRideTypes'
 
 interface MissionCardProps {
@@ -15,11 +14,8 @@ interface MissionCardProps {
   isPaid?: boolean
   isPaying?: boolean
   typePaid?: 'cash' | 'wallet'
-  onEdit?: (mission: MissionEntity) => void
-  onToggle?: (mission: MissionEntity) => void
-  /** The activate / deactivate call is running. */
-  toggling?: boolean
-  onDelete?: (id: string) => void
+  /** Admin mode: the whole card is a button that opens the mission's detail. */
+  onOpen?: (mission: MissionEntity) => void
   onPay?: (type: 'cash' | 'wallet') => void
 }
 
@@ -31,16 +27,46 @@ export const MissionCard: React.FC<MissionCardProps> = ({
   isPaid = false,
   isPaying = false,
   typePaid,
-  onEdit,
-  onToggle,
-  toggling = false,
-  onDelete,
+  onOpen,
   onPay
 }) => {
   const percentage = Math.min(
     Math.round((progress / mission.target) * 100),
     100
   )
+
+  if (isAdmin) {
+    return (
+      <button
+        type="button"
+        onClick={() => onOpen?.(mission)}
+        className="flex w-full flex-col gap-3 rounded-md border border-gray-200 bg-light p-4 text-left transition-colors hover:border-primary-300 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:bg-dark dark:hover:bg-gray-800"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <StatusBadge domain="missionCycle" value={mission.type} />
+          <StatusBadge
+            domain="promotion"
+            value={mission.is_active ? 'active' : 'inactive'}
+          />
+        </div>
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="flex items-center gap-2 text-base font-bold text-gray-800 dark:text-white">
+            <Target size={16} className="shrink-0 text-primary-500" aria-hidden="true" />
+            {mission.target} {mission.target === 1 ? 'corrida' : 'corridas'}
+          </span>
+          <span className="text-lg font-black text-primary-600 dark:text-primary-400">
+            {formatKwanza(mission.reward)}
+            <span className="ml-1 text-xs font-medium text-gray-500">de bónus</span>
+          </span>
+        </div>
+        {/* Always shown, even for "Todos os serviços": see the note below. */}
+        <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+          <Bike size={14} className="shrink-0" aria-hidden="true" />
+          <span className="truncate">{missionServicesSummary(mission)}</span>
+        </div>
+      </button>
+    )
+  }
 
   return (
     <div className="relative flex flex-col gap-4 overflow-hidden rounded-md border border-gray-200 bg-light p-5 dark:border-gray-700 dark:bg-dark">
@@ -130,37 +156,6 @@ export const MissionCard: React.FC<MissionCardProps> = ({
         </div>
       )}
 
-      {isAdmin && (
-        <div className="mt-4 flex items-center justify-between border-t border-gray-200 pt-4 dark:border-gray-700">
-          <StatusBadge
-            domain="promotion"
-            value={mission.is_active ? 'active' : 'inactive'}
-          />
-          <div className="flex gap-2">
-            <Button
-              variant="danger"
-              size="sm"
-              icon={<Trash2 size={14} aria-hidden="true" />}
-              onClick={() => mission.id && onDelete?.(mission.id)}
-              aria-label="Eliminar missão"
-            >
-              Eliminar
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => onToggle?.(mission)}
-              loading={toggling}
-              disabled={toggling}
-            >
-              {mission.is_active ? 'Desactivar' : 'Activar'}
-            </Button>
-            <Button size="sm" onClick={() => onEdit?.(mission)}>
-              Editar
-            </Button>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
