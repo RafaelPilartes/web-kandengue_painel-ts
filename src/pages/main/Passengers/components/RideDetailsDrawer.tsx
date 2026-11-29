@@ -2,6 +2,7 @@ import { MapPin, Clock, CreditCard, User as UserIcon } from 'lucide-react'
 import { rideChargeOnScreen } from '@/helpers/fareReview'
 import type { RideInterface } from '@/interfaces/IRide'
 import { formatDateTimeFromFirestore } from '@/utils/date'
+import { rateBandLabel, rideRateBand } from '@rafaelpilartes/kandengue-shared/functions'
 import { formatKwanza } from '@/utils/number'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { Avatar } from '@/components/ui/avatar'
@@ -29,6 +30,8 @@ export function RideDetailsDrawer({ ride, isOpen, onClose }: RideDetailsDrawerPr
    * uma corrida a decorrer mostrava 0 AOA.
    */
   const fareTotal = isCanceled ? 0 : rideChargeOnScreen(ride).total
+  // The lib's parameter is a weak type that a V1 fare (no `pricing`) does not satisfy; the helper returns null for it.
+  const appliedBand = rideRateBand(ride as Parameters<typeof rideRateBand>[0])
 
   return (
     <AppModal isOpen onClose={onClose} title="Detalhes da corrida">
@@ -137,6 +140,12 @@ export function RideDetailsDrawer({ ride, isOpen, onClose }: RideDetailsDrawerPr
                 <CreditCard size={18} /> Resumo financeiro
               </h4>
               <div className="text-sm space-y-2 text-gray-600 dark:text-gray-300">
+                {appliedBand && (
+                  <div className="flex justify-between">
+                    <span>Tarifa aplicada:</span>
+                    <span>{rateBandLabel(appliedBand)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span>Tarifa base:</span>
                   <span>{formatKwanza(ride.fare.breakdown?.base_fare || 0)}</span>

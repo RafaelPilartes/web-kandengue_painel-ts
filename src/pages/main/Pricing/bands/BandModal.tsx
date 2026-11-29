@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import type { RateBandInterface } from '@rafaelpilartes/kandengue-shared/interfaces'
+import { RATE_BAND_NAME_MAX_LENGTH } from '@rafaelpilartes/kandengue-shared/constants'
 import { isValidClockTime } from '@rafaelpilartes/kandengue-shared/functions'
 import { AppModal } from '@/components/modal/AppModal'
 import { Button } from '@/components/ui/button'
 import { FormField } from '@/components/ui/field'
 
 type Draft = {
+  name: string
   start_time: string
   end_time: string
   base_fare: string
@@ -15,6 +17,7 @@ type Draft = {
 }
 
 const toDraft = (band: RateBandInterface): Draft => ({
+  name: band.name ?? '',
   start_time: band.start_time,
   end_time: band.end_time,
   base_fare: String(band.base_fare),
@@ -63,8 +66,12 @@ export function BandModal({
   const save = () => {
     setTried(true)
     if (Object.keys(errors).length > 0) return
+    // An empty name is an absent key: never `""` or `undefined` inside a band.
+    const { name: _previousName, ...rest } = band
+    const name = draft.name.trim()
     onSave({
-      ...band,
+      ...rest,
+      ...(name ? { name } : {}),
       start_time: draft.start_time,
       end_time: draft.end_time,
       base_fare: Number(draft.base_fare),
@@ -92,6 +99,13 @@ export function BandModal({
       }
     >
       <div className="flex flex-col gap-4">
+        <FormField
+          label="Nome da faixa (opcional)"
+          hint="Aparece no painel e no detalhe da corrida, para explicar o preço. Se ficar vazio, mostram-se as horas."
+          maxLength={RATE_BAND_NAME_MAX_LENGTH}
+          value={draft.name}
+          onChange={set('name')}
+        />
         <div className="grid grid-cols-2 gap-3">
           <FormField
             label="Começa às"

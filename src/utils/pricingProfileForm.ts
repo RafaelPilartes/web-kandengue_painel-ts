@@ -10,6 +10,7 @@ import type {
 import {
   parseClockTime,
   pricingProfileId,
+  rateBandLabel,
   resolveRateBand
 } from '@rafaelpilartes/kandengue-shared/functions'
 import type {
@@ -134,36 +135,18 @@ function bandIndexAt(bands: RateBandInterface[], minute: number): number {
   }
 }
 
-/**
- * "Dia" / "Noite" for the usual pair of bands (the one holding noon, the one
- * holding midnight); "Faixa N" when the bands are something else, or invalid.
- */
-export function bandName(bands: RateBandInterface[], index: number): string {
-  if (bands.length === 2) {
-    const day = bandIndexAt(bands, NOON)
-    const night = bandIndexAt(bands, MIDNIGHT)
-    if (day !== -1 && night !== -1 && day !== night) {
-      if (index === day) return 'Dia'
-      if (index === night) return 'Noite'
-    }
-  }
-  return `Faixa ${index + 1}`
-}
-
 /** `06:30 → 17:31`, the title of a band's card. */
 export function bandHours(band: RateBandInterface): string {
   return `${band.start_time} → ${band.end_time}`
 }
 
 /**
- * The name shown to the admin: "Dia" / "Noite" for the usual pair, otherwise
- * "Faixa 06:00–20:00". Bands have no stored name; this is derived from hours.
+ * The title shown to the admin: the band's name, or its hours when it has
+ * none (`rateBandLabel`, the lib's one rule). `Faixa N` only if the band is gone.
  */
 export function bandTitle(bands: RateBandInterface[], index: number): string {
-  const named = bandName(bands, index)
   const band = bands[index]
-  if (!named.startsWith('Faixa') || !band) return named
-  return `Faixa ${band.start_time}–${band.end_time}`
+  return band ? rateBandLabel(band) : `Faixa ${index + 1}`
 }
 
 /** The indexes of `bands`, earliest start first (the order is display-only). */
@@ -460,6 +443,18 @@ export function buildProfileDiff(
         label: `${name} · Horas`,
         before: bandHours(was),
         after: bandHours(now),
+        percent: null,
+        kind: 'changed',
+        suspicious: false,
+        tone: 'normal'
+      })
+    }
+    if ((was.name ?? '') !== (now.name ?? '')) {
+      rows.push({
+        key: `band-${nowIndex}-name`,
+        label: `${name} · Nome`,
+        before: was.name || '—',
+        after: now.name || '—',
         percent: null,
         kind: 'changed',
         suspicious: false,

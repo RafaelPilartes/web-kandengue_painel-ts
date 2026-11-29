@@ -4,7 +4,6 @@ import {
   BIG_CHANGE_PERCENT,
   bandCoverage,
   bandIndexAtMinute,
-  bandName,
   bandOrder,
   bandTitle,
   coverageProblems,
@@ -75,6 +74,22 @@ describe('formToInput', () => {
 })
 
 describe('buildProfileDiff', () => {
+  it('lists a band name change on its own, so that it can be saved', () => {
+    const rows = buildProfileDiff(saved, withBand({ name: 'Hora de ponta' }))
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      key: 'band-0-name',
+      label: 'Hora de ponta · Nome',
+      before: '—',
+      after: 'Hora de ponta',
+      kind: 'changed'
+    })
+    expect(buildProfileDiff(withBand({ name: 'Hora de ponta' }), saved)[0]).toMatchObject({
+      before: 'Hora de ponta',
+      after: '—'
+    })
+  })
+
   it('is empty when nothing changed, and the note does not count', () => {
     expect(buildProfileDiff(saved, { ...saved, note: 'x' })).toEqual([])
     expect(hasProfileChanges(saved, saved)).toBe(false)
@@ -83,7 +98,7 @@ describe('buildProfileDiff', () => {
   it('names the band and the unit of a changed price', () => {
     const rows = buildProfileDiff(saved, withBand({ price_per_km: 250 }))
     expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({ label: 'Dia · Por km', percent: 25, suspicious: false })
+    expect(rows[0]).toMatchObject({ label: '06:30–17:31 · Por km', percent: 25, suspicious: false })
     expect(rows[0]?.before).toContain('200')
     expect(rows[0]?.before).toContain('Kz/km')
     expect(rows[0]?.after).toContain('250')
@@ -210,14 +225,6 @@ describe('previewFare', () => {
   })
 })
 
-describe('bandName', () => {
-  it('calls the usual pair Dia and Noite, and anything else Faixa N', () => {
-    expect(bandName(saved.rate_bands, 0)).toBe('Dia')
-    expect(bandName(saved.rate_bands, 1)).toBe('Noite')
-    expect(bandName([saved.rate_bands[0]!], 0)).toBe('Faixa 1')
-  })
-})
-
 describe('mapProfileError', () => {
   it('names the field in Portuguese and points at it', () => {
     expect(mapProfileError('driver_percent tem de estar entre 0 e 100')).toMatchObject({
@@ -290,11 +297,12 @@ describe('band coverage', () => {
     expect(bandCoverage([band('00:00', '00:00')])).toHaveLength(1)
   })
 
-  it('names the usual pair Dia/Noite and any other band by its hours', () => {
-    expect(bandTitle(saved.rate_bands, 0)).toBe('Dia')
-    expect(bandTitle([band('06:00', '20:00'), band('20:00', '06:00'), band('00:00', '00:00')], 0)).toBe(
-      'Faixa 06:00–20:00'
-    )
+  it('titles an unnamed band by its hours and a named one by its name', () => {
+    // Before 7.2.0 the title was derived ("Dia"/"Noite"/"Faixa 06:00–20:00"); old bands now show their hours.
+    expect(bandTitle(saved.rate_bands, 0)).toBe('06:30–17:31')
+    expect(bandTitle([band('06:00', '20:00'), band('20:00', '06:00')], 1)).toBe('20:00–06:00')
+    expect(bandTitle(withBand({ name: 'Hora de ponta' }).rate_bands, 0)).toBe('Hora de ponta')
+    expect(bandTitle([], 2)).toBe('Faixa 3')
   })
 
   it('sorts by start time without touching the order that is written', () => {
