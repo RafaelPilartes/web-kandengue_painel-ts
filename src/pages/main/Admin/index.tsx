@@ -135,7 +135,7 @@ export function AdminPage() {
         header={{
           title: 'Administradores',
           description:
-            'Consulte, crie e edite as contas de quem gere o painel, com o departamento e o perfil de cada uma.',
+            'Consulte e crie as contas de quem gere o painel, com o departamento e o perfil de cada uma. Abra um administrador para ver tudo e para o editar.',
           breadcrumbs
         }}
         filters={

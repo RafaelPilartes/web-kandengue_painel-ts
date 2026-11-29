@@ -1,8 +1,6 @@
 import React from 'react'
-import { Eye } from 'lucide-react'
 import { rideChargeOnScreen } from '@/helpers/fareReview'
 import type { RideInterface } from '../../interfaces/IRide'
-import { ActionsMenu } from '../ActionsMenu'
 import { DataRow } from '@/components/list/DataTable'
 import { Avatar } from '@/components/ui/avatar'
 import { StatusBadge } from '@/components/ui/status-badge'
@@ -91,17 +89,6 @@ const TableRow: React.FC<TableRowProps> = ({
         <span className="block max-w-[18rem] truncate" title={route}>
           {route}
         </span>
-      </td>
-      <td className="px-3 py-3">
-        <ActionsMenu
-          actions={[
-            {
-              icon: <Eye size={16} />,
-              label: 'Ver detalhes',
-              onClick: () => openPageViewRow?.(rowItem.id as string)
-            }
-          ]}
-        />
       </td>
     </DataRow>
   )

@@ -109,11 +109,12 @@ export function Login() {
           // Initialize audit service with admin data
           auditService.setAdmin(adminData)
           auditService.initialize()
-          await auditService.logLogin(true, dataForm.email)
+          // Not awaited: it waits up to 3 s for the location and never rejects.
+          void auditService.logLogin(true, dataForm.email)
 
           showToast('success', 'Sessão iniciada.')
         } else {
-          await auditService.logLogin(
+          void auditService.logLogin(
             false,
             dataForm.email,
             'Dados do administrador não encontrados'
@@ -122,7 +123,7 @@ export function Login() {
         }
       }
     } catch (err: any) {
-      await auditService.logLogin(
+      void auditService.logLogin(
         false,
         dataForm.email,
         err?.message || 'Erro desconhecido'

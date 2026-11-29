@@ -72,7 +72,7 @@ export function PromotionsPage() {
       header={{
         title: 'Promoções',
         description:
-          'Consulte, crie e edite os códigos promocionais e as promoções de referência.',
+          'Consulte e crie os códigos promocionais e as promoções de referência. Abra uma promoção para a ver e editar.',
         breadcrumbs: [{ label: 'Promoções' }]
       }}
       filters={

@@ -38,7 +38,6 @@ const columns: DataTableColumn[] = [
   { key: 'fare', header: 'Valor', width: 'min-w-[7rem]' },
   { key: 'requestedAt', header: 'Pedida em', width: 'min-w-[6rem]' },
   { key: 'route', header: 'Percurso', width: 'min-w-[14rem]', mobile: 'hide' },
-  { key: 'actions', header: 'Acções', srOnly: true, width: 'w-[4rem]', mobile: 'actions' }
 ]
 
 export function RidesPage() {

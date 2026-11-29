@@ -62,7 +62,6 @@ describe('people list rows', () => {
             status: 'pending'
           } as never
         }
-        handleDeleteRow={vi.fn()}
       />
     )
     expect(screen.getByText('Maria Costa')).toBeTruthy()
@@ -75,7 +74,6 @@ describe('people list rows', () => {
     inTable(
       <TableRowApplication
         rowItem={{ id: 'c1', first_name: 'Maria', last_name: 'Costa', status: 'pending' } as never}
-        handleDeleteRow={vi.fn()}
         openPageViewRow={open}
       />
     )

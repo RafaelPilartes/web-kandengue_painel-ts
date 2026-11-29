@@ -166,11 +166,15 @@ export function FinancePage() {
           <RidesTable
             rows={statement.rides.items}
             loading={statement.rides.isLoading}
+            error={statement.rides.error}
+            onRetry={() => void statement.rides.refetch()}
           />
         ) : (
           <TopupsTable
             rows={statement.topups.items}
             loading={statement.topups.isLoading}
+            error={statement.topups.error}
+            onRetry={() => void statement.topups.refetch()}
           />
         )}
 
@@ -325,14 +329,30 @@ const NOTHING = {
   description: 'Mude as datas ou retire o filtro de pessoa.'
 }
 
-function RidesTable({ rows, loading }: { rows: RideEntity[]; loading: boolean }) {
+function RidesTable({
+  rows,
+  loading,
+  error,
+  onRetry
+}: {
+  rows: RideEntity[]
+  loading: boolean
+  error: unknown
+  onRetry: () => void
+}) {
   const [open, setOpen] = useState<RideEntity | null>(null)
   return (
     <>
       <DataTable
         columns={RIDE_COLUMNS}
         caption="Corridas concluídas do intervalo"
-        state={{ isLoading: loading, isError: false, isEmpty: rows.length === 0 }}
+        state={{
+          isLoading: loading,
+          // With rows already read, a failed "load more" must not hide them.
+          isError: !!error && rows.length === 0,
+          onRetry,
+          isEmpty: rows.length === 0
+        }}
         empty={NOTHING}
       >
         {rows.map(r => (
@@ -365,10 +385,14 @@ function RidesTable({ rows, loading }: { rows: RideEntity[]; loading: boolean })
 
 function TopupsTable({
   rows,
-  loading
+  loading,
+  error,
+  onRetry
 }: {
   rows: WalletTopupRequestEntity[]
   loading: boolean
+  error: unknown
+  onRetry: () => void
 }) {
   const { byId } = useEntitiesByIds('drivers', rows.map(r => r.user_id))
   const [open, setOpen] = useState<WalletTopupRequestEntity | null>(null)
@@ -377,7 +401,12 @@ function TopupsTable({
       <DataTable
         columns={TOPUP_COLUMNS}
         caption="Carregamentos do intervalo"
-        state={{ isLoading: loading, isError: false, isEmpty: rows.length === 0 }}
+        state={{
+          isLoading: loading,
+          isError: !!error && rows.length === 0,
+          onRetry,
+          isEmpty: rows.length === 0
+        }}
         empty={NOTHING}
       >
         {rows.map(r => {
