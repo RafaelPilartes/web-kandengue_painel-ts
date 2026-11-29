@@ -4,6 +4,8 @@ import type { IMissionProgressRepository } from '@/core/interfaces/IMissionProgr
 import { FirebaseMissionProgressDAO } from './firebase/missionProgress.dao'
 import type { IAdminRepository } from '@/core/interfaces/IAdminRepository'
 import { FirebaseAdminDAO } from './firebase/admins.dao'
+import type { IAdRepository } from '@/core/interfaces/IAdRepository'
+import { FirebaseAdDAO } from './firebase/ad.dao'
 import type { IAppConfigRepository } from '@/core/interfaces/IAppConfigRepository'
 import { FirebaseAppConfigDAO } from './firebase/appConfig.dao'
 import type { IApplicationRepository } from '@/core/interfaces/IApplicationRepository'
@@ -52,6 +54,8 @@ import { AdminConfigDAO } from './rest/adminConfig.dao'
 import { AdminMissionDAO } from './rest/adminMission.dao'
 import { AdminNotificationDAO } from './rest/adminNotification.dao'
 import { AdminPromotionDAO } from './rest/adminPromotion.dao'
+import type { IAdminAdRepository } from '@/core/interfaces/IAdminAdRepository'
+import { AdminAdsDAO } from './rest/adminAds.dao'
 import { AdminMoneyDAO } from './rest/adminMoney.dao'
 import { AdminDriverDAO } from './rest/adminDriver.dao'
 import { AdminRideDAO } from './rest/adminRide.dao'
@@ -72,6 +76,7 @@ class ApiFactory {
   private _vehicles?: IVehicleRepository
   private _missionProgress?: IMissionProgressRepository
   private _admins?: IAdminRepository
+  private _ads?: IAdRepository
   private _appConfig?: IAppConfigRepository
   private _applications?: IApplicationRepository
   private _documents?: IDocumentRepository
@@ -96,6 +101,7 @@ class ApiFactory {
   private _adminRide?: IAdminRideRepository
   private _adminConfig?: IAdminConfigRepository
   private _adminPromotions?: IAdminPromotionRepository
+  private _adminAds?: IAdminAdRepository
   private _adminMissions?: IAdminMissionRepository
   private _adminNotifications?: IAdminNotificationRepository
   private _pricing?: IPricingRepository
@@ -110,6 +116,10 @@ class ApiFactory {
 
   get admins(): IAdminRepository {
     return (this._admins ??= new FirebaseAdminDAO())
+  }
+
+  get ads(): IAdRepository {
+    return (this._ads ??= new FirebaseAdDAO())
   }
 
   get appConfig(): IAppConfigRepository {
@@ -216,6 +226,11 @@ class ApiFactory {
    */
   get adminPromotions(): IAdminPromotionRepository {
     return (this._adminPromotions ??= new AdminPromotionDAO())
+  }
+
+  /** Writes of ads (create, edit, status). Reading is `ads` above. */
+  get adminAds(): IAdminAdRepository {
+    return (this._adminAds ??= new AdminAdsDAO())
   }
 
   /**

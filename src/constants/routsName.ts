@@ -168,6 +168,17 @@ export const routsNameMain = {
   },
 
   // ============================================
+  // ADS — Publicidade
+  ads: {
+    index: '/ads',
+    create: '/ads/new',
+    view: '/ads/:id',
+    viewStr: '/ads/',
+    edit: '/ads/:id/edit',
+    editStr: (id: string) => `/ads/${id}/edit`
+  },
+
+  // ============================================
   // REFERRAL — saques de ganhos de referência
   referral: {
     withdrawals: {

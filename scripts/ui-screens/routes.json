@@ -761,6 +761,134 @@
       "formShot": "edit-form"
     },
     {
+      "id": "ads-list",
+      "path": "/ads",
+      "group": "g5-promos-misc",
+      "states": [],
+      "list": true,
+      "search": "Natal",
+      "rows": "tbody tr",
+      "listCheck": true,
+      "smoke": [
+        {
+          "action": "select",
+          "option": "Activo"
+        },
+        {
+          "action": "select",
+          "option": "Parceiro",
+          "selector": "select >> nth=1"
+        },
+        {
+          "action": "select",
+          "option": "Todos os tipos",
+          "selector": "select >> nth=1"
+        },
+        {
+          "action": "select",
+          "option": "Todos os estados"
+        }
+      ]
+    },
+    {
+      "id": "ad-create",
+      "path": "/ads/new",
+      "group": "g5-promos-misc",
+      "smoke": [
+        {
+          "action": "formInvalid",
+          "submit": [
+            "Publicar"
+          ]
+        },
+        {
+          "action": "click",
+          "selector": "[role=radio]:has-text(\"Parceiro\")",
+          "shot": "type-partner"
+        },
+        {
+          "action": "click",
+          "selector": "[role=radio]:has-text(\"História\")",
+          "shot": "type-story"
+        },
+        {
+          "action": "click",
+          "name": "Detalhe",
+          "shot": "preview-detail"
+        }
+      ],
+      "formShot": "create-form"
+    },
+    {
+      "id": "ad-view",
+      "path": "/ads/{ad}",
+      "group": "g5-promos-misc",
+      "smoke": [
+        {
+          "action": "click",
+          "name": "Detalhe",
+          "shot": "preview-detail"
+        },
+        {
+          "action": "modal",
+          "open": "Pausar"
+        },
+        {
+          "action": "tab",
+          "name": "Estatísticas",
+          "shot": "stats"
+        },
+        {
+          "action": "tab",
+          "name": "Resumo"
+        }
+      ]
+    },
+    {
+      "id": "ad-view-story",
+      "path": "/ads/{adStory}",
+      "group": "g5-promos-misc",
+      "smoke": [
+        {
+          "action": "click",
+          "name": "Ver como",
+          "selector": "button:has-text(\"História\")",
+          "shot": "preview-story"
+        },
+        {
+          "action": "tab",
+          "name": "Estatísticas",
+          "shot": "stats"
+        }
+      ]
+    },
+    {
+      "id": "ad-edit",
+      "path": "/ads/{ad}/edit",
+      "group": "g5-promos-misc",
+      "smoke": [
+        {
+          "action": "formInvalid",
+          "fill": {
+            "Título": ""
+          },
+          "submit": [
+            "Guardar alterações"
+          ]
+        },
+        {
+          "action": "formValid",
+          "fill": {
+            "Título": "Viaje com 25 % de desconto"
+          },
+          "submit": [
+            "Guardar alterações"
+          ]
+        }
+      ],
+      "formShot": "edit-form"
+    },
+    {
       "id": "withdrawals-list",
       "path": "/referral/withdrawals",
       "group": "g5-promos-misc",

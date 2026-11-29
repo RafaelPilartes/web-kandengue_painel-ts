@@ -65,6 +65,8 @@ start() {
 
   export FIRESTORE_EMULATOR_HOST=localhost:8080
   export FIREBASE_AUTH_EMULATOR_HOST=localhost:9099
+  # The API accepts the Storage emulator's own http image URLs only when this is set.
+  export FIREBASE_STORAGE_EMULATOR_HOST=localhost:9199
 
   echo "2/4 seed"
   (cd "$PANEL" && node scripts/ui-screens/seed.mjs --project="$PROJECT") | tee /tmp/ui-stack-seed.log

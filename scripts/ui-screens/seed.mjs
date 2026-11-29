@@ -1127,6 +1127,190 @@ function seedMisc() {
   )
 }
 
+// ── Ads (Publicidade) ──────────────────────────────────────────────────────
+// The images are real small PNGs uploaded to the Storage EMULATOR, so the smoke
+// test does not hit a failed image request. Each file carries a download token,
+// the way a client `getDownloadURL` does: a plain GET of the emulator URL would
+// be refused by the storage rules otherwise.
+import { deflateSync } from 'node:zlib'
+import { randomUUID } from 'node:crypto'
+import { readFileSync, existsSync } from 'node:fs'
+
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+  let c = n
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+  return c >>> 0
+})
+const crc32 = buf => {
+  let c = 0xffffffff
+  for (const b of buf) c = CRC_TABLE[(c ^ b) & 0xff] ^ (c >>> 8)
+  return (c ^ 0xffffffff) >>> 0
+}
+const pngChunk = (type, data) => {
+  const body = Buffer.concat([Buffer.from(type), data])
+  const out = Buffer.alloc(body.length + 8)
+  out.writeUInt32BE(data.length, 0)
+  body.copy(out, 4)
+  out.writeUInt32BE(crc32(body), body.length + 4)
+  return out
+}
+/** A w×h RGB PNG: a diagonal gradient between two colours plus a soft circle. */
+function gradientPng(w, h, [r1, g1, b1], [r2, g2, b2]) {
+  const raw = Buffer.alloc((w * 3 + 1) * h)
+  const cx = w * 0.78
+  const cy = h * 0.35
+  const rad = Math.min(w, h) * 0.22
+  for (let y = 0; y < h; y++) {
+    raw[y * (w * 3 + 1)] = 0
+    for (let x = 0; x < w; x++) {
+      const t = (x / w + y / h) / 2
+      const inCircle = (x - cx) ** 2 + (y - cy) ** 2 < rad ** 2
+      const mix = (a, b) => Math.round(a + (b - a) * t) + (inCircle ? 40 : 0)
+      const o = y * (w * 3 + 1) + 1 + x * 3
+      raw[o] = Math.min(255, mix(r1, r2))
+      raw[o + 1] = Math.min(255, mix(g1, g2))
+      raw[o + 2] = Math.min(255, mix(b1, b2))
+    }
+  }
+  const head = Buffer.alloc(13)
+  head.writeUInt32BE(w, 0)
+  head.writeUInt32BE(h, 4)
+  head[8] = 8
+  head[9] = 2
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', head),
+    pngChunk('IDAT', deflateSync(raw)),
+    pngChunk('IEND', Buffer.alloc(0))
+  ])
+}
+
+/** The bucket the panel uses (a name, not a secret), or the project default. */
+function storageBucket() {
+  const arg = process.argv.find(a => a.startsWith('--bucket='))
+  if (arg) return arg.slice(9)
+  const envFile = path.resolve(here, '../../.env')
+  if (existsSync(envFile)) {
+    const m = /^VITE_FIREBASE_STORAGE_BUCKET=(.+)$/m.exec(readFileSync(envFile, 'utf8'))
+    if (m) return m[1].trim().replace(/^["']|["']$/g, '')
+  }
+  return `${PROJECT}.appspot.com`
+}
+
+async function seedAds() {
+  const emulator = process.env.STORAGE_EMULATOR_HOST || process.env.FIREBASE_STORAGE_EMULATOR_HOST || 'localhost:9199'
+  const host = emulator.replace(/^https?:\/\//, '')
+  process.env.STORAGE_EMULATOR_HOST = `http://${host}`
+  const bucketName = storageBucket()
+  const { getStorage } = requireFromApi('firebase-admin/storage')
+  const bucket = getStorage().bucket(bucketName)
+
+  let n = 0
+  async function upload(kind, [w, h], from, to) {
+    const file = `ads/seed/${kind}_${++n}.png`
+    const token = randomUUID()
+    await bucket.file(file).save(gradientPng(w, h, from, to), {
+      contentType: 'image/png',
+      metadata: { metadata: { firebaseStorageDownloadTokens: token } }
+    })
+    const url = `http://${host}/v0/b/${bucketName}/o/${encodeURIComponent(file)}?alt=media&token=${token}`
+    return { url, path: file, width: w, height: h }
+  }
+  const card = (a, b) => upload('card', [600, 300], a, b)
+  const slide = (a, b) => upload('slide', [270, 480], a, b)
+  const logo = (a, b) => upload('logo', [128, 128], a, b)
+
+  const BLUE = [29, 78, 216], VIOLET = [124, 58, 237], GREEN = [6, 95, 70], CYAN = [14, 116, 144]
+  const AMBER = [253, 230, 138], ORANGE = [251, 146, 60], INK = [17, 24, 39], RED = [224, 33, 45]
+  const SKY = [14, 165, 233], NAVY = [30, 58, 138], ROSE = [244, 63, 94], BROWN = [124, 45, 18]
+
+  const base = {
+    text_tone: 'light',
+    priority: 50,
+    audience: {},
+    created_by: adminIds[7],
+    stats_total: { views: 0, clicks: 0, cta_clicks: 0, story_completions: 0 }
+  }
+  const ad = (id, over) =>
+    put('ads', id, { ...base, id, name_search: normalizeSearchName(over.internal_name), ...over })
+
+  const natalCard = await card(BLUE, VIOLET)
+  const moto = await card(INK, RED)
+  const banco = await card(GREEN, CYAN)
+  const bancoLogo = await logo([255, 255, 255], [220, 220, 220])
+  const verao = await card(AMBER, ORANGE)
+  const slides = [await slide(SKY, NAVY), await slide(ROSE, BROWN), await slide(GREEN, INK)]
+
+  // Daily counters for the two ads the smoke opens: the last 30 Luanda days,
+  // a quiet day now and then so the "zero" rows are on screen too.
+  const stats = {}
+  const dailyFor = (adId, scale, story) => {
+    const total = { views: 0, clicks: 0, cta_clicks: 0, story_completions: 0 }
+    for (let k = 29; k >= 0; k--) {
+      if (k % 6 === 3) continue
+      const views = Math.round(scale * (0.6 + rnd()) * (30 - k) / 6 + 20)
+      const clicks = Math.round(views * (0.04 + rnd() * 0.05))
+      const cta = Math.round(clicks * (0.3 + rnd() * 0.3))
+      const done = story ? Math.round(views * (0.2 + rnd() * 0.3)) : 0
+      const day = luandaDay(ago(k))
+      putAt(`ad_stats_daily/${adId}_${day}`, { ad_id: adId, day, views, clicks, cta_clicks: cta, story_completions: done, updated_at: ago(k) })
+      total.views += views
+      total.clicks += clicks
+      total.cta_clicks += cta
+      total.story_completions += done
+    }
+    stats[adId] = total
+  }
+  dailyFor('ad-demo-01', 30, false)
+  dailyFor('ad-demo-04', 12, true)
+
+  ad('ad-demo-01', {
+    type: 'promo_code', status: 'active', internal_name: 'Natal 2026 – 20 % de desconto',
+    title: 'Viaje com 25 % de desconto', subtitle: 'Só até ao fim do mês',
+    body: 'Use o código NATAL25 na sua próxima corrida de moto-táxi ou entrega e poupe até 1 500 Kz.',
+    cta_label: 'Usar agora', card_image: natalCard, promo_code: 'NATAL25', priority: 80,
+    audience: { region_codes: ['AO-LUA'], user_age: 'new', new_user_days: 30, rides: 'any' },
+    start_at: ago(10), end_at: ahead(20), created_at: ago(12), stats_total: stats['ad-demo-01']
+  })
+  ad('ad-demo-02', {
+    type: 'app_screen', status: 'active', internal_name: 'Peça uma moto',
+    title: 'Peça já a sua moto-táxi', subtitle: 'Chega em minutos', cta_label: 'Pedir moto',
+    card_image: moto, target: 'ride_moto', priority: 60, bg_color: '#111827',
+    start_at: ago(20), end_at: ahead(40), created_at: ago(22), stats_total: { views: 4210, clicks: 380, cta_clicks: 0, story_completions: 0 }
+  })
+  ad('ad-demo-03', {
+    type: 'partner', status: 'active', internal_name: 'Banco Atlântico – conta jovem',
+    title: 'Abra a sua conta jovem', subtitle: 'Sem comissões no primeiro ano', body: 'O Banco Atlântico oferece a primeira conta aos passageiros Kandengue.',
+    cta_label: 'Saber mais', card_image: banco, priority: 70,
+    sponsor: { name: 'Banco Atlântico', logo: bancoLogo, website: 'https://example.test/banco', whatsapp: '+244900000001', phone: '+244900000002' },
+    start_at: ago(5), end_at: ahead(25), created_at: ago(6), stats_total: { views: 1890, clicks: 205, cta_clicks: 88, story_completions: 0 }
+  })
+  ad('ad-demo-04', {
+    type: 'story', status: 'active', internal_name: 'História de verão', text_tone: 'dark',
+    title: 'O verão chegou', subtitle: 'Veja a história', cta_label: 'Ver história', card_image: verao, promo_code: 'AMIGO10', priority: 65,
+    slides: slides.map((image, i) => ({ image, duration_ms: 4000 + i * 1500 })),
+    end_cta: { kind: 'apply_promo' },
+    start_at: ago(8), end_at: ahead(10), created_at: ago(9), stats_total: stats['ad-demo-04']
+  })
+  ad('ad-demo-05', {
+    type: 'promo_code', status: 'draft', internal_name: 'Carnaval – rascunho', title: 'Carnaval com 15 %', cta_label: 'Usar agora',
+    card_image: natalCard, promo_code: 'LUANDA15', priority: 40, start_at: ahead(60), end_at: ahead(70), created_at: ago(2)
+  })
+  ad('ad-demo-06', {
+    type: 'app_screen', status: 'paused', internal_name: 'Ganhos de referência', title: 'Convide e ganhe', cta_label: 'Ver ganhos',
+    card_image: moto, target: 'referral_earnings', priority: 30, start_at: ago(30), end_at: ahead(30), created_at: ago(31),
+    stats_total: { views: 760, clicks: 41, cta_clicks: 0, story_completions: 0 }
+  })
+  ad('ad-demo-07', {
+    type: 'partner', status: 'archived', internal_name: 'Parceiro antigo', title: 'Oferta terminada', cta_label: 'Ver',
+    card_image: banco, sponsor: { name: 'Loja Central', website: 'https://example.test/loja' }, priority: 10,
+    start_at: ago(120), end_at: ago(60), created_at: ago(125), stats_total: { views: 5200, clicks: 310, cta_clicks: 120, story_completions: 0 }
+  })
+
+  ids.ad = 'ad-demo-01'
+  ids.adStory = 'ad-demo-04'
+}
+
 // ── metrics_daily: the last 30 Luanda days ─────────────────────────────────
 function luandaDay(date) {
   const d = new Date(date.getTime() + 60 * 60000)
@@ -1202,6 +1386,7 @@ seedPassengers()
 seedRides()
 seedMoney()
 seedPromotions()
+await seedAds()
 seedMisc()
 seedMetrics()
 await writer.close()
@@ -1217,6 +1402,8 @@ Object.assign(ids, {
   profileEdit: pricingProfileId('AO-LUA', 'moto_taxi', 'motorcycle'),
   ruleEdit: 'rule-demo-peak',
   notification: 'nft-demo-01',
+  ad: 'ad-demo-01',
+  adStory: 'ad-demo-04',
   workProject: null,
   adminEmail: 'demo-admin@kandengue.test',
   adminPassword: ADMIN_PASSWORD

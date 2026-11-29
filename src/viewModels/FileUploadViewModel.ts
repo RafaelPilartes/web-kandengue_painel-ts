@@ -35,6 +35,8 @@ export function useFileUploadViewModel() {
       opts?: {
         folder?: string
         fileName?: string
+        /** The exact storage path; wins over `folder` and `fileName`. */
+        path?: string
         metadata?: UploadMetadata
       }
     ): Promise<UploadResult> => {
@@ -46,7 +48,7 @@ export function useFileUploadViewModel() {
       setUploadedPath(null)
 
       const folder = opts?.folder ?? 'uploads'
-      const path = generatePath(folder, opts?.fileName)
+      const path = opts?.path ?? generatePath(folder, opts?.fileName)
       const storageRef = ref(storage, path)
 
       try {

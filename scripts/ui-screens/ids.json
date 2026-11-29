@@ -1,6 +1,8 @@
 {
   "ride": "rid-demo-01",
   "rideActive": "rid-demo-24",
+  "ad": "ad-demo-01",
+  "adStory": "ad-demo-04",
   "driver": "dri-demo-01",
   "driverPending": "dri-demo-10",
   "passenger": "us-demo-01",

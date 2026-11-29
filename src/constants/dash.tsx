@@ -24,7 +24,8 @@ import {
   KanbanSquare,
   FolderKanban,
   CalendarDays,
-  BarChart3
+  BarChart3,
+  Megaphone
 } from 'lucide-react'
 import { routsNameMain } from './routsName'
 
@@ -218,6 +219,12 @@ const dashItem = [
         label: 'Códigos promocionais',
         icon: <Tag size={16} />,
         to: routsNameMain.promotions.index,
+        notification: 0
+      },
+      {
+        label: 'Publicidade',
+        icon: <Megaphone size={16} />,
+        to: routsNameMain.ads.index,
         notification: 0
       },
       {

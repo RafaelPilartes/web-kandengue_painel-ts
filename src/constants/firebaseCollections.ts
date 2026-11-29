@@ -142,6 +142,17 @@ export const firebaseCollections = {
   },
 
   // ============================================
+  // ADS — written by the API only; the panel reads
+  ads: {
+    root: 'ads',
+    single: (adId: string) => `ads/${adId}`
+  },
+  adStatsDaily: {
+    root: 'ad_stats_daily',
+    single: (adId: string, day: string) => `ad_stats_daily/${adId}_${day}`
+  },
+
+  // ============================================
   // PROMOTION USAGES
   promotionUsages: {
     root: 'promotion_usages',

@@ -33,6 +33,11 @@ import type {
   ReferralRewardType,
   WithdrawalStatus
 } from '@rafaelpilartes/kandengue-shared/types'
+import {
+  AD_STATUS_LABELS,
+  AD_TYPE_LABELS
+} from '@rafaelpilartes/kandengue-shared/constants'
+import type { AdStatus, AdType } from '@rafaelpilartes/kandengue-shared/types'
 import type { AuditModule, AuditSeverity } from '@/interfaces/IAuditLog'
 
 export type StatusDomain =
@@ -59,6 +64,8 @@ export type StatusDomain =
   | 'notificationCategory'
   | 'missionCycle'
   | 'department'
+  | 'adStatus'
+  | 'adType'
 
 export type StatusEntry = { label: string; tone: BadgeTone }
 export type StatusMap = Record<string, StatusEntry>
@@ -281,5 +288,20 @@ export const STATUS: Record<StatusDomain, StatusMap> = {
   department: own({
     active: { label: 'Activo', tone: 'success' },
     inactive: { label: 'Inactivo', tone: 'neutral' }
-  })
+  }),
+
+  // Labels come from the lib, so the panel and any other reader agree.
+  adStatus: own({
+    draft: { label: AD_STATUS_LABELS.draft, tone: 'neutral' },
+    active: { label: AD_STATUS_LABELS.active, tone: 'success' },
+    paused: { label: AD_STATUS_LABELS.paused, tone: 'warning' },
+    archived: { label: AD_STATUS_LABELS.archived, tone: 'neutral' }
+  } satisfies Record<AdStatus, StatusEntry>),
+
+  adType: own({
+    promo_code: { label: AD_TYPE_LABELS.promo_code, tone: 'brand' },
+    app_screen: { label: AD_TYPE_LABELS.app_screen, tone: 'info' },
+    partner: { label: AD_TYPE_LABELS.partner, tone: 'success' },
+    story: { label: AD_TYPE_LABELS.story, tone: 'warning' }
+  } satisfies Record<AdType, StatusEntry>)
 }
