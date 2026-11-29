@@ -17,6 +17,7 @@ import { useConfirm } from '@/hooks/useConfirm'
 import { routsNameMain } from '@/constants/routsName'
 import {
   Car,
+  CircleFadingArrowUp,
   ClipboardList,
   FileText,
   Hash,
@@ -47,7 +48,6 @@ import {
 } from '@/core/interfaces/IAdminDriverRepository'
 import {
   type DocumentWithValidity,
-  endOfDayInLuanda,
   validityLabel
 } from '@/helpers/documentValidity'
 import { RIDE_TYPE_LABELS } from '@rafaelpilartes/kandengue-shared/constants'
@@ -78,19 +78,20 @@ import {
   getWalletTopupMethodTypeLabel
 } from '@/utils/gettersLabels'
 import { ReviewCard, ReviewGrid } from '@/components/review/ReviewCard'
+import { DocumentReviewDrawer } from '@/components/review/DocumentReviewDrawer'
+import { VehicleReviewDrawer } from '@/pages/main/Vehicles/VehicleReviewDrawer'
 import { ModalEditDriver } from './components/ModalEditDriver'
-import { DriverVehicleDrawer } from './components/DriverVehicleDrawer'
-import { DriverDocumentDrawer } from './components/DriverDocumentDrawer'
 import { DriverTopupDrawer } from './components/DriverTopupDrawer'
 import type { WalletTopupRequestInterface } from '@/interfaces/IWalletTopupRequest'
 import { mapFirebaseError } from '@/helpers/mapFirebaseError'
 import type { UserInterface } from '@/interfaces/IUser'
 import type { DocumentEntity } from '@/core/entities/Document'
+import type { DriverEntity } from '@/core/entities/Driver'
+import type { VehicleEntity } from '@/core/entities/Vehicle'
 import { useFileUploadViewModel } from '@/viewModels/FileUploadViewModel'
 import { userStatusOptions } from '@/data/selectOption'
 import { SelectCustom } from '@/components/selects/SelectCustom'
 import { DriverProgressTracker } from '@/components/drivers/DriverProgressTracker'
-import { useAccess } from '@/hooks/useAccess'
 import { WalletStatement } from '@/components/wallet/WalletStatement'
 
 /**
@@ -120,7 +121,6 @@ export function DriverViewPage() {
   } = useDriversActions()
   const { fetchOneWalletByField } = useWalletsActions()
   const { fetchAllVehiclesByField, reviewVehicle } = useVehiclesActions()
-  const { can } = useAccess()
   const {
     fetchAllDocumentsByField,
     createDocument,
@@ -425,40 +425,8 @@ export function DriverViewPage() {
   const handleDecideDocument = async (
     document: DocumentInterface,
     decision: 'approved' | 'rejected',
-    { reason = '', expiry = '' }: { reason?: string; expiry?: string } = {}
+    { reason = '', expiresAt = null }: { reason?: string; expiresAt?: Date | null } = {}
   ) => {
-    if (decision === 'rejected' && reason.trim().length < 5) {
-      showToast('error', 'Indique o motivo: é o que o motorista vê.')
-      return
-    }
-
-    const expiresAt =
-      decision === 'approved' && expiry
-        ? endOfDayInLuanda(expiry)
-        : null
-    if (decision === 'approved' && expiry && !expiresAt) {
-      showToast('error', 'Essa data não existe no calendário.')
-      return
-    }
-
-    /*
-     * ⚠️ **A renewal with no date renews nothing.** Found by the independent
-     * review of phase 4: on an already-approved document the API takes its
-     * early exit (`mesmaValidade`) and returns **200 `changed: false`**,
-     * writing nothing and auditing nothing — and the panel said "approved".
-     * The admin walked away convinced the renewal had happened, and the driver
-     * stayed blocked.
-     */
-    const isRenewal =
-      decision === 'approved' && document.status === 'approved'
-    if (isRenewal && !expiresAt) {
-      showToast(
-        'error',
-        'Escolha a nova validade: sem data, a renovação não muda nada.'
-      )
-      return
-    }
-
     const toastId = showToastLoading(
       `${decision === 'approved' ? 'A aprovar' : 'A recusar'} o documento`
     )
@@ -1251,8 +1219,8 @@ export function DriverViewPage() {
                               doc => doc.vehicle_id === vehicle.id
                             )
                             return (
+                              <div key={vehicle.id} className="flex flex-col gap-1.5">
                               <ReviewCard
-                                key={vehicle.id}
                                 thumbnail={vehicle.image}
                                 icon={<Car size={24} aria-hidden="true" />}
                                 title={vehicle.plate}
@@ -1274,6 +1242,19 @@ export function DriverViewPage() {
                                 label={`Abrir a viatura ${vehicle.plate}`}
                                 onOpen={() => setOpenVehicleId(vehicle.id)}
                               />
+                              {vehicle.status !== 'under_analysis' &&
+                                rowDataDriver.vehicle?.id !== vehicle.id && (
+                                  <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    className="self-start"
+                                    icon={<CircleFadingArrowUp size={14} aria-hidden="true" />}
+                                    onClick={() => void handleDefaultVehicle(vehicle)}
+                                  >
+                                    Predefinir
+                                  </Button>
+                                )}
+                              </div>
                             )
                           })}
                         </ReviewGrid>
@@ -1455,34 +1436,31 @@ export function DriverViewPage() {
       )}
 
       {openVehicle && (
-        <DriverVehicleDrawer
-          vehicle={openVehicle}
-          documents={(rowsDataDocuments ?? []).filter(
-            doc => doc.vehicle_id === openVehicle.id
-          )}
-          isDefault={rowDataDriver.vehicle?.id === openVehicle.id}
-          // Reviewing a vehicle needs manage_vehicles; this page only needs
-          // manage_drivers.
-          canReview={can('manage_vehicles')}
-          canSetDefault={openVehicle.status !== 'under_analysis'}
+        <VehicleReviewDrawer
+          vehicle={openVehicle as unknown as VehicleEntity}
+          driver={rowDataDriver as unknown as DriverEntity}
+          documents={
+            (rowsDataDocuments ?? []).filter(
+              doc => doc.vehicle_id === openVehicle.id
+            ) as unknown as DocumentEntity[]
+          }
           isPending={isReviewingVehicle}
           onClose={() => setOpenVehicleId(null)}
           onApprove={() => handleValidateVehicle(openVehicle, 'validated')}
           onReject={reason => handleValidateVehicle(openVehicle, 'rejected', reason)}
-          onSetDefault={() => void handleDefaultVehicle(openVehicle)}
         />
       )}
 
       {openDocument && (
-        <DriverDocumentDrawer
+        <DocumentReviewDrawer
           key={openDocument.id}
           document={openDocument}
           siblings={idSiblings}
-          driverName={rowDataDriver.name}
+          ownerName={rowDataDriver.name}
           canDecide
           isPending={isDecidingDocument}
           onClose={() => setOpenDocumentId(null)}
-          onApprove={expiry => handleDecideDocument(openDocument, 'approved', { expiry })}
+          onApprove={expiresAt => handleDecideDocument(openDocument, 'approved', { expiresAt })}
           onReject={reason => handleDecideDocument(openDocument, 'rejected', { reason })}
         />
       )}
