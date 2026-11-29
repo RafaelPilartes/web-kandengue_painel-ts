@@ -4,7 +4,7 @@ import { AppModal } from '@/components/modal/AppModal'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { routsNameMain } from '@/constants/routsName'
-import { bandName } from '@/utils/pricingProfileForm'
+import { rateBandLabel } from '@rafaelpilartes/kandengue-shared/functions'
 import { formatKwanza } from '@/utils/number'
 import {
   RIDE_TYPE_LABELS,
@@ -22,7 +22,7 @@ export function serviceLabel(service: Pick<PricingProfileInterface, 'ride_type' 
 
 export function bandSummary(bands: RateBandInterface[], index: number): string {
   const band = bands[index] as RateBandInterface
-  return `${bandName(bands, index)}: ${formatKwanza(band.base_fare)} + ${formatKwanza(band.price_per_km)}/km`
+  return `${rateBandLabel(band)}: ${formatKwanza(band.base_fare)} + ${formatKwanza(band.price_per_km)}/km`
 }
 
 /** All the bands of a profile, one line each, with units. */
@@ -32,10 +32,12 @@ export function BandLines({ profile }: { profile: PricingProfileInterface }) {
       {profile.rate_bands.map((band, i) => (
         <span key={`${band.start_time}-${band.end_time}`}>
           {bandSummary(profile.rate_bands, i)}
-          <span className="text-xs text-gray-500 dark:text-gray-400">
-            {' '}
-            ({band.start_time} → {band.end_time})
-          </span>
+          {band.name?.trim() && (
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              {' '}
+              ({band.start_time} → {band.end_time})
+            </span>
+          )}
         </span>
       ))}
     </div>

@@ -406,7 +406,17 @@
       "id": "rides-list",
       "path": "/rides",
       "group": "g3-lists",
-      "states": [],
+      "states": [
+        {
+          "id": "detail-drawer",
+          "actions": [
+            { "type": "fill", "selector": "input[placeholder*=\"código da corrida\"]", "value": "rid-demo-08" },
+            { "type": "wait", "ms": 1500 },
+            { "type": "click", "selector": "[data-row-open]", "nth": 0 },
+            { "type": "waitText", "text": "Tarifa aplicada" }
+          ]
+        }
+      ],
       "list": true,
       "search": "rid-demo-01",
       "smoke": [],
@@ -1461,6 +1471,20 @@
         {
           "action": "click",
           "name": "Cancelar"
+        },
+        {
+          "action": "modal",
+          "open": "Editar",
+          "steps": [
+            {
+              "action": "formValid",
+              "fill": {
+                "Nome da faixa": "Hora de ponta da tarde"
+              },
+              "submit": "Guardar faixa",
+              "expect": "Hora de ponta da tarde"
+            }
+          ]
         },
         {
           "action": "formInvalid",

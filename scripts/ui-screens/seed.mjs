@@ -299,7 +299,7 @@ function profileFor(region, service, extra = {}) {
     ride_type: service.ride_type,
     vehicle_type: service.vehicle_type,
     rate_bands: [
-      { start_time: '06:00', end_time: '20:00', base_fare: service.base, price_per_km: service.km, price_per_minute: 15, wait_time_free_minutes: 5 },
+      { name: 'Hora de ponta', start_time: '06:00', end_time: '20:00', base_fare: service.base, price_per_km: service.km, price_per_minute: 15, wait_time_free_minutes: 5 },
       { start_time: '20:00', end_time: '06:00', base_fare: Math.round(service.base * 1.25), price_per_km: Math.round(service.km * 1.2), price_per_minute: 20, wait_time_free_minutes: 3 }
     ],
     min_fare: service.min,
@@ -761,6 +761,10 @@ function seedRides() {
         tracked_km: flags.includes('fare_estimated_fallback') ? null : Math.round(km * (idx === 9 ? 1.5 : 1.02) * 10) / 10,
         deviation_percent: idx === 9 ? 50 : 2,
         review_required: idx === 9 || idx === 8
+      }
+      // One ride carries the band name explicitly, whatever the hour it was seeded at.
+      if (idx === 7 && fare.pricing?.rate_band) {
+        fare.pricing = { ...fare.pricing, rate_band: { ...fare.pricing.rate_band, name: 'Hora de ponta' } }
       }
       ride.fare = fare
       ride.fare_finalized_at = ago(d, Math.max(0, h - 1))

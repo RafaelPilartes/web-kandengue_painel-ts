@@ -106,9 +106,11 @@ export function BandsSection({
                     />
                     {bandTitle(bands, i)}
                   </h3>
-                  <p className="text-sm tabular-nums text-gray-600 dark:text-gray-300">
-                    Das {band.start_time} às {band.end_time}
-                  </p>
+                  {band.name?.trim() && (
+                    <p className="text-sm tabular-nums text-gray-600 dark:text-gray-300">
+                      Das {band.start_time} às {band.end_time}
+                    </p>
+                  )}
                 </div>
                 <div className="flex gap-1">
                   <Button
