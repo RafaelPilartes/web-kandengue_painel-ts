@@ -868,7 +868,7 @@
           "actions": [
             {
               "type": "click",
-              "selector": "button[aria-label^='Abrir '][aria-label*=' de ']"
+              "selector": "button[data-review-card]"
             }
           ]
         },
