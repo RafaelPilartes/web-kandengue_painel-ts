@@ -64,7 +64,9 @@ async function getSessionLocation(): Promise<AuditLocation | undefined> {
   const cached = sessionStorage.getItem('audit_location')
   if (cached) {
     try {
-      return JSON.parse(cached)
+      const parsed: unknown = JSON.parse(cached)
+      // A non-object here would make the strict API schema reject the event.
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as AuditLocation
     } catch {
       // ignore
     }

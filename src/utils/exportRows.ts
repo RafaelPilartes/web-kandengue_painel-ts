@@ -56,9 +56,7 @@ export function toAuditLogExportRows(items: AuditLogInterface[]) {
     Severidade: log.severity,
     Sucesso: log.success ? "Sim" : "Não",
     IP: log.ip_address,
-    Localização: log.location
-      ? `${log.location.city || ""} ${log.location.country || ""}`.trim()
-      : "N/A",
+    Localização: auditLocationText(log.location),
   }));
 }
 
@@ -135,4 +133,14 @@ export function toWalletExportRows(items: WalletEntity[]) {
     "Data de criação": doc.created_at,
     "Última atualização": doc.updated_at,
   }));
+}
+
+// City and country when known, else the coordinates, else "N/A".
+function auditLocationText(location?: { city?: string; country?: string; latitude?: number; longitude?: number }): string {
+  const place = [location?.city, location?.country].filter(Boolean).join(", ")
+  if (place) return place
+  if (location?.latitude != null && location?.longitude != null) {
+    return `${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}`
+  }
+  return "N/A"
 }

@@ -131,8 +131,7 @@ export function AuditLogDrawer({
             <p className="flex items-center gap-1">
               <MapPin size={12} className="text-gray-500" aria-hidden="true" />
               <span>
-                {log.location.city && `${log.location.city}, `}
-                {log.location.country || ''}
+                {[log.location.city, log.location.country].filter(Boolean).join(', ')}
               </span>
             </p>
           )}
