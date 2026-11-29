@@ -14,6 +14,8 @@ import type {
   WalletTopupStatus
 } from '@/types/enum'
 import type {
+  AdStatus,
+  AdType,
   EarningStatus,
   PromotionType,
   PromotionUsageStatus,
@@ -102,6 +104,12 @@ const ENUMS: Partial<Record<StatusDomain, Record<string, true>>> = {
     MissionType,
     true
   >,
+  adStatus: {
+    draft: true, active: true, paused: true, archived: true
+  } satisfies Record<AdStatus, true>,
+  adType: {
+    promo_code: true, app_screen: true, partner: true, story: true
+  } satisfies Record<AdType, true>,
   online: { true: true, false: true }
 }
 

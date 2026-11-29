@@ -34,6 +34,9 @@ import { AuditLogsPage } from '@/pages/main/AuditLogs'
 import { PromotionsPage } from '@/pages/main/Promotions'
 import { PromotionFormPage } from '@/pages/main/Promotions/PromotionForm'
 import { PromotionDetailsPage } from '@/pages/main/Promotions/PromotionDetails'
+import { AdsPage } from '@/pages/main/Ads'
+import { AdFormPage } from '@/pages/main/Ads/AdForm'
+import { AdDetailsPage } from '@/pages/main/Ads/AdDetails'
 import { WithdrawalsPage } from '@/pages/main/Referral/Withdrawals'
 import { WithdrawalDetailsPage } from '@/pages/main/Referral/WithdrawalDetails'
 import { PricingProfilesPage } from '@/pages/main/Pricing'
@@ -486,6 +489,47 @@ export function Router() {
               <React.Suspense fallback={<Loading />}>
                 <Private>
                   <PromotionDetailsPage />
+                </Private>
+              </React.Suspense>
+            }
+          />
+          {/* Ads (Publicidade) */}
+          <Route
+            path={routsNameMain.ads.index}
+            element={
+              <React.Suspense fallback={<Loading />}>
+                <Private>
+                  <AdsPage />
+                </Private>
+              </React.Suspense>
+            }
+          />
+          <Route
+            path={routsNameMain.ads.create}
+            element={
+              <React.Suspense fallback={<Loading />}>
+                <Private>
+                  <AdFormPage />
+                </Private>
+              </React.Suspense>
+            }
+          />
+          <Route
+            path={routsNameMain.ads.edit}
+            element={
+              <React.Suspense fallback={<Loading />}>
+                <Private>
+                  <AdFormPage />
+                </Private>
+              </React.Suspense>
+            }
+          />
+          <Route
+            path={routsNameMain.ads.view}
+            element={
+              <React.Suspense fallback={<Loading />}>
+                <Private>
+                  <AdDetailsPage />
                 </Private>
               </React.Suspense>
             }

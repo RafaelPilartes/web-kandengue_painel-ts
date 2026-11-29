@@ -24,6 +24,10 @@ describe('permissionFor', () => {
     expect(permissionFor('/departments')).toBe('manage_departments')
     // The documents queue needs what the API's decision routes need.
     expect(permissionFor('/documents')).toBe('manage_drivers')
+    // Ads are managed with the promotions permission, every screen of them.
+    for (const path of ['/ads', '/ads/new', '/ads/ad1', '/ads/ad1/edit']) {
+      expect(permissionFor(path), path).toBe('manage_promotions')
+    }
   })
 
   it('does not match a prefix inside another word', () => {

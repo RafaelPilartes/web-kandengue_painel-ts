@@ -34,6 +34,7 @@ const RULES: [prefix: string, permission: AdminPermission | AdminPermission[]][]
   ['/wallet', 'manage_wallet'],
   ['/missions', 'manage_missions'],
   ['/promotions', 'manage_promotions'],
+  ['/ads', 'manage_promotions'],
   ['/referral', 'manage_referrals'],
   ['/pricing', 'manage_pricing'],
   ['/notifications', 'manage_notifications'],
