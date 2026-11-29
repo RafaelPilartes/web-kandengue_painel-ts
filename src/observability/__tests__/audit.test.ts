@@ -190,6 +190,38 @@ describe('location lookup that never answers', () => {
   })
 })
 
+describe('location is sent as coordinates, never to a third party', () => {
+  const geo = (impl: (ok: (p: any) => void, err: () => void) => void) =>
+    Object.defineProperty(navigator, 'geolocation', {
+      value: { getCurrentPosition: vi.fn(impl) },
+      configurable: true
+    })
+
+  it('sends coordinates when geolocation resolves, with no external fetch', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('{}'))
+    geo(ok => ok({ coords: { latitude: -8.84, longitude: 13.23 } }))
+
+    await auditService.log(INPUT)
+
+    expect(post.mock.calls[0][1].location).toEqual({
+      latitude: -8.84,
+      longitude: 13.23
+    })
+    expect(fetchSpy).not.toHaveBeenCalled()
+    const hosts = fetchSpy.mock.calls.map(c => String(c[0]))
+    expect(hosts.join(' ')).not.toMatch(/nominatim|ipify/)
+  })
+
+  it('sends the event without location when geolocation is denied', async () => {
+    geo((_ok, err) => err())
+    await expect(auditService.log(INPUT)).resolves.toBeUndefined()
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(post.mock.calls[0][1].location).toBeUndefined()
+  })
+})
+
 describe('withAudit', () => {
   it('returns the result and records success: true', async () => {
     await expect(withAudit(async () => 42, INPUT)).resolves.toBe(42)

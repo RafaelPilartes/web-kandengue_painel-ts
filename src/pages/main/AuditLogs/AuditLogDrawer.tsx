@@ -127,7 +127,7 @@ export function AuditLogDrawer({
         <div className="flex flex-col gap-2">
           <DetailTitle>Contexto</DetailTitle>
           <Line label="Endereço IP">{log.ip_address || '—'}</Line>
-          {log.location && (
+          {(log.location?.city || log.location?.country) && (
             <p className="flex items-center gap-1">
               <MapPin size={12} className="text-gray-500" aria-hidden="true" />
               <span>
