@@ -47,14 +47,15 @@ export class RideTrackingUseCase extends BaseUseCase {
    */
   listenByRideId(
     rideId: string,
-    onUpdate: (tracking: RideTrackingEntity) => void,
+    /** `null` when the ride has no recorded route: the caller must stop loading. */
+    onUpdate: (tracking: RideTrackingEntity | null) => void,
     onError?: (err: Error) => void
   ): () => void {
     return this.repository.listenAllByField(
       'ride_id',
       rideId,
       trackings => {
-        if (trackings.length) onUpdate(trackings[0])
+        onUpdate(trackings[0] ?? null)
       },
       onError,
       { limit: 1 }
