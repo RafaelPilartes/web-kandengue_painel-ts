@@ -1,5 +1,5 @@
 import React from 'react'
-import { Eye, Pencil, Trash2 } from 'lucide-react'
+import { Eye, Trash2 } from 'lucide-react'
 import type { DriverInterface } from '../../interfaces/IDriver'
 import { ActionsMenu } from '../ActionsMenu'
 import { DataRow } from '@/components/list/DataTable'
@@ -11,13 +11,11 @@ interface TableRowProps {
   rowItem: DriverInterface
   openPageViewRow?: (id: string) => void
   handleDeleteRow: (action: DriverInterface) => void
-  openModalEditRow: (action: DriverInterface) => void
 }
 
 const TableRow: React.FC<TableRowProps> = ({
   rowItem,
   openPageViewRow,
-  openModalEditRow,
   handleDeleteRow
 }) => {
   return (
@@ -53,11 +51,6 @@ const TableRow: React.FC<TableRowProps> = ({
               icon: <Eye size={16} />,
               label: 'Ver detalhes',
               onClick: () => openPageViewRow?.(rowItem.id as string)
-            },
-            {
-              icon: <Pencil size={16} />,
-              label: 'Editar',
-              onClick: () => openModalEditRow(rowItem)
             },
             {
               icon: <Trash2 size={16} />,
