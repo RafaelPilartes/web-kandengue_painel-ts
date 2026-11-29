@@ -13,13 +13,15 @@ const base: AdPreviewData = {
   body: 'Use o código na próxima corrida.',
   ctaLabel: 'Usar agora',
   imageUrl: 'https://img.test/card.webp',
+  imageRatio: 2,
   bgColor: '',
   tone: 'light',
   promoCode: 'NATAL25',
   targetLabel: '',
   sponsor: null,
   slides: [],
-  endCtaKind: null
+  endCtaKind: null,
+  validUntil: 'Válido até 31/12/2026'
 }
 
 describe('AdPhonePreview', () => {
@@ -45,6 +47,18 @@ describe('AdPhonePreview', () => {
     expect(scrim()).toBe(true)
     rerender(<AdPhonePreview data={{ ...base, tone: 'dark' }} />)
     expect(scrim()).toBe(false)
+    // Light text but no image: no scrim either.
+    rerender(<AdPhonePreview data={{ ...base, imageUrl: null }} />)
+    expect(scrim()).toBe(false)
+  })
+
+  it('sizes the card as the app does: phone screen - 48, with a 20 px gutter and a 12 px gap', () => {
+    const { container } = render(<AdPhonePreview data={base} />)
+    const card = container.querySelector<HTMLElement>('[class*="aspect-[2/1]"]')!
+    expect(card.style.width).toBe('296px')
+    const row = card.parentElement!
+    expect(row.style.paddingLeft).toBe('20px')
+    expect(row.style.gap).toBe('12px')
   })
 
   it('light tone has a white pill with dark text, dark tone a black pill with white text', () => {
@@ -65,16 +79,27 @@ describe('AdPhonePreview', () => {
     expect(container.textContent).not.toMatch(/undefined|NaN|\[object/)
   })
 
-  it('promo: the detail shows the code and the apply button', () => {
+  it('promo: the detail has the code box, how to copy it, the validity, and apply + close in the bar', () => {
     render(<AdPhonePreview data={base} />)
     fireEvent.click(screen.getByRole('button', { name: 'Detalhe' }))
     expect(screen.getByText('NATAL25')).toBeTruthy()
-    expect(screen.getByText('Aplicar na próxima corrida')).toBeTruthy()
+    expect(screen.getByText('Toque longo para copiar')).toBeTruthy()
+    expect(screen.getByText('Válido até 31/12/2026')).toBeTruthy()
+    expect(screen.getByText('Aplicar na próxima corrida').style.backgroundColor).toBe('rgb(224, 33, 45)')
+    expect(screen.getByText('Fechar')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Cartão' }))
     expect(screen.queryByText('Aplicar na próxima corrida')).toBeNull()
   })
 
-  it('partner: "Patrocinado" chip and the logo on the card, and the contacts that exist in the detail', () => {
+  it('detail hero takes the ratio of the image, with no fixed height', () => {
+    const { container } = render(<AdPhonePreview data={{ ...base, imageRatio: 1.5 }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Detalhe' }))
+    const hero = container.querySelector<HTMLElement>('img[src="https://img.test/card.webp"]')!.parentElement!
+    expect(hero.style.aspectRatio).toBe('1.5')
+    expect(hero.className).not.toContain('230')
+  })
+
+  it('partner: "Patrocinado" chip and the logo on the card, and stacked contacts in the detail, site first', () => {
     const data: AdPreviewData = {
       ...base,
       type: 'partner',
@@ -84,15 +109,22 @@ describe('AdPhonePreview', () => {
     expect(screen.getByText('Patrocinado')).toBeTruthy()
     expect(container.querySelector('img[src="https://img.test/logo.webp"]')?.parentElement?.className).toContain('rounded-full')
     fireEvent.click(screen.getByRole('button', { name: 'Detalhe' }))
-    expect(screen.getByText('Visitar site')).toBeTruthy()
-    expect(screen.getByText('Ligar')).toBeTruthy()
+    const site = screen.getByText('Visitar site')
+    expect(site.className).toContain('w-full')
+    expect(site.style.backgroundColor).toBe('rgb(224, 33, 45)')
+    expect(screen.getByText('Ligar').style.backgroundColor).toBe('')
     expect(screen.queryByText('WhatsApp')).toBeNull()
+    // The chip in the detail is the app's: light grey with muted text.
+    const chip = screen.getByText('Patrocinado')
+    expect(chip.style.backgroundColor).toBe('rgb(243, 244, 246)')
+    expect(chip.style.color).toBe('rgb(107, 114, 128)')
   })
 
-  it('app_screen: the detail has the button and says where it goes', () => {
+  it('app_screen: no detail at all, a caption says where a tap goes', () => {
     render(<AdPhonePreview data={{ ...base, type: 'app_screen', targetLabel: 'Pedir moto-táxi' }} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Detalhe' }))
-    expect(screen.getByText('Abre: Pedir moto-táxi')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Detalhe' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Cartão' })).toBeNull()
+    expect(screen.getByText('Ao tocar, abre: Pedir moto-táxi')).toBeTruthy()
   })
 
   it('story: a "História" chip on the card, and the viewer with one progress segment per slide', () => {
@@ -109,10 +141,18 @@ describe('AdPhonePreview', () => {
     fireEvent.click(screen.getByRole('button', { name: 'História' }))
     expect(container.querySelectorAll('[class*="h-[3px]"]')).toHaveLength(3)
     expect(container.querySelector('img[src="https://img.test/s1.webp"]')).toBeTruthy()
-    expect(screen.getByText('Usar agora')).toBeTruthy()
+    // The action shows only on the last slide, and the header is the title, with no "K" badge.
+    expect(screen.queryByText('Usar agora')).toBeNull()
+    expect(screen.getByText('Viaje com 20 %')).toBeTruthy()
+    expect(screen.queryByText('K')).toBeNull()
     // Tapping the right side moves on.
     fireEvent.click(screen.getByRole('button', { name: 'Diapositivo seguinte' }))
     expect(container.querySelector('img[src="https://img.test/s2.webp"]')).toBeTruthy()
+    expect(screen.queryByText('Usar agora')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Diapositivo seguinte' }))
+    expect(screen.getByText('Usar agora')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Diapositivo anterior' }))
+    expect(screen.queryByText('Usar agora')).toBeNull()
   })
 
   it('story with no slides yet still renders', () => {

@@ -5,7 +5,6 @@ import {
   Bike,
   Car,
   Clock,
-  Copy,
   Globe,
   Home,
   ImageIcon,
@@ -27,8 +26,11 @@ import type { AdPreviewData } from './adPreviewData'
 /*
  * The passenger app's home, drawn to scale, with THIS ad where the carousel is.
  * The card spec mirrors the app exactly (the app agent builds from the same):
- * 2:1, radius 20, full-bleed image on `bg_color`, a dark scrim for the light
- * text tone, 16 padding, pill button at the bottom left.
+ * the image's own ratio (2:1), radius 20, full-bleed image on `bg_color`, a dark
+ * scrim when there is an image AND the text is light, 16 padding, pill button
+ * at the bottom left. What a tap opens follows `useAdCardPress`: `app_screen`
+ * goes straight to its target (no detail), a story opens the viewer, the rest
+ * open the detail.
  *
  * The phone is always light, whatever the panel's theme: it is a picture of
  * the app, not part of the panel. So nothing in here uses `dark:` classes and
@@ -38,7 +40,13 @@ import type { AdPreviewData } from './adPreviewData'
 const BRAND = '#e0212d'
 const PHONE_W = 360
 const PHONE_H = 740
-const CARD_W = 296
+/** The phone's screen is the frame minus its 8 px bezel on each side. */
+const SCREEN_W = PHONE_W - 16
+/** As the app: `screenWidth - 48`, so the next card peeks in the right gutter. */
+const CARD_W = SCREEN_W - 48
+const SIDE_PADDING = 20
+const CARD_GAP = 12
+const MUTED = '#6b7280'
 const INK = '#111827'
 
 type View = 'card' | 'detail' | 'story'
@@ -88,12 +96,12 @@ function StatusBar({ onDark = false }: { onDark?: boolean }) {
   )
 }
 
-/** The "Patrocinado" chip, the same on the card and in the detail. */
+/** The "Patrocinado" chip on the card: translucent black, white text. */
 function SponsoredChip({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full bg-black/45 px-2 py-[3px] text-[11px] font-semibold leading-none text-white',
+        'inline-flex items-center rounded-full bg-black/45 px-2 py-[3px] text-[11px] font-medium leading-none text-white',
         className
       )}
     >
@@ -102,6 +110,7 @@ function SponsoredChip({ className }: { className?: string }) {
   )
 }
 
+/** The sponsor's logo in a white circle: 32 on the card, 36 with a border in the detail. */
 function SponsorLogo({
   sponsor,
   size = 32,
@@ -112,16 +121,22 @@ function SponsorLogo({
   className?: string
 }) {
   const initial = sponsor.name.trim().charAt(0).toUpperCase()
+  const inner = size === 32 ? 22 : 26
   return (
     <span
       className={cn(
-        'grid shrink-0 place-items-center overflow-hidden rounded-full bg-white text-[13px] font-bold shadow-sm',
+        'grid shrink-0 place-items-center overflow-hidden rounded-full bg-white text-[13px] font-bold',
         className
       )}
       style={{ width: size, height: size, color: INK }}
     >
       {sponsor.logoUrl ? (
-        <img src={sponsor.logoUrl} alt="" className="h-full w-full object-contain p-1" />
+        <img
+          src={sponsor.logoUrl}
+          alt=""
+          className="object-contain"
+          style={{ width: inner, height: inner }}
+        />
       ) : (
         initial || <ImageIcon size={14} />
       )}
@@ -156,43 +171,42 @@ export function AdCardPreview({ data }: { data: AdPreviewData }) {
           <ImageIcon size={36} />
         </div>
       )}
-      {light && (
+      {data.imageUrl && light && (
         <div
           className="absolute inset-0"
           style={{ background: CARD_SCRIM }}
         />
       )}
 
-      {data.type === 'partner' && (
-        <>
-          <SponsoredChip className="absolute left-3 top-3" />
-          {data.sponsor && (
-            <SponsorLogo sponsor={data.sponsor} className="absolute right-3 top-3" />
-          )}
-        </>
-      )}
-      {data.type === 'story' && (
-        <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-[3px] text-[11px] font-semibold leading-none text-white">
-          <Play size={9} fill="currentColor" aria-hidden="true" />
-          História
-        </span>
-      )}
+      <div className="absolute inset-0 flex flex-col justify-between p-4">
+        <div className="flex items-start justify-between">
+          {data.type === 'partner' ? <SponsoredChip /> : <span />}
+          {data.type === 'partner' && data.sponsor?.logoUrl ? (
+            <SponsorLogo sponsor={data.sponsor} />
+          ) : data.type === 'story' ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-[3px] text-[11px] font-medium leading-none text-white">
+              <Play size={10} fill="currentColor" aria-hidden="true" />
+              História
+            </span>
+          ) : null}
+        </div>
 
-      <div className="absolute inset-0 flex flex-col justify-end p-4" style={{ color: ink }}>
-        <p className="line-clamp-2 text-[18px] font-bold leading-[22px]">
-          {textOf(data.title, 'O título aparece aqui')}
-        </p>
-        {data.subtitle.trim() && (
-          <p className="mt-0.5 line-clamp-1 text-[14px] leading-5 opacity-[0.85]">
-            {data.subtitle}
+        <div style={{ color: ink }}>
+          <p className="line-clamp-2 text-[18px] font-bold leading-[22px]">
+            {textOf(data.title, 'O título aparece aqui')}
           </p>
-        )}
-        <span
-          className="mt-2 inline-flex self-start rounded-full px-[14px] py-2 text-[13px] font-semibold leading-none"
-          style={pill}
-        >
-          {textOf(data.ctaLabel, 'Botão')}
-        </span>
+          {data.subtitle.trim() && (
+            <p className="mt-0.5 line-clamp-1 text-[14px] opacity-[0.85]">
+              {data.subtitle}
+            </p>
+          )}
+          <span
+            className="mt-3 inline-flex max-w-full self-start rounded-full px-[14px] py-2 text-[13px] font-medium leading-none"
+            style={pill}
+          >
+            {textOf(data.ctaLabel, 'Botão')}
+          </span>
+        </div>
       </div>
     </div>
   )
@@ -272,7 +286,10 @@ function HomeView({ data }: { data: AdPreviewData }) {
         <p className="mt-5 text-[15px] font-semibold">Para si</p>
       </div>
 
-      <div className="mt-2.5 flex gap-3 overflow-hidden pl-4">
+      <div
+        className="mt-2.5 flex overflow-hidden"
+        style={{ gap: CARD_GAP, paddingLeft: SIDE_PADDING }}
+      >
         <AdCardPreview data={data} />
         <NeighbourCard />
       </div>
@@ -298,6 +315,7 @@ function HomeView({ data }: { data: AdPreviewData }) {
   )
 }
 
+/** The app's `PrimaryButton`: a full-width pill, brand fill or brand outline. */
 function ActionButton({
   icon,
   children,
@@ -310,112 +328,144 @@ function ActionButton({
   return (
     <span
       className={cn(
-        'inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl px-4 text-[14px] font-semibold',
-        primary ? 'text-white' : 'border border-gray-200 bg-white'
+        'flex w-full items-center justify-center rounded-full px-8 py-3 text-[16px] font-semibold leading-6',
+        primary ? 'text-white' : 'border bg-transparent'
       )}
-      style={primary ? { backgroundColor: BRAND } : { color: INK }}
+      style={
+        primary
+          ? { backgroundColor: BRAND }
+          : { borderColor: BRAND, color: BRAND }
+      }
     >
-      {icon}
+      {icon && <span className="mr-2 inline-flex">{icon}</span>}
       {children}
     </span>
   )
 }
 
-/** The full-screen modal an ad opens (promo, screen or partner). */
+/** The translucent circular X of the app's ad screens (`AdCloseButton`). */
+function CloseButton({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn('grid h-9 w-9 place-items-center rounded-full bg-black/45 text-white', className)}
+    >
+      <X size={20} />
+    </span>
+  )
+}
+
+/** The full-screen modal of a promo code or a partner (`AdDetailScreen`). `app_screen` has none. */
 function DetailView({ data }: { data: AdPreviewData }) {
   const light = data.tone === 'light'
+  const isPromo = data.type === 'promo_code'
+  const sponsor = data.type === 'partner' ? data.sponsor : null
+  const hasWebsite = !!sponsor?.website.trim()
   return (
-    <div className="absolute inset-0 overflow-hidden bg-white" style={{ color: INK }}>
-      <div
-        className="relative h-[230px] w-full"
-        style={{ backgroundColor: cardBackground(data) }}
-      >
-        {data.imageUrl ? (
-          <img src={data.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
-        ) : (
-          <div className="absolute inset-0 grid place-items-center opacity-30" style={{ color: light ? '#fff' : INK }}>
-            <ImageIcon size={44} />
-          </div>
-        )}
+    <div className="absolute inset-0 flex flex-col bg-white" style={{ color: INK }}>
+      <div className="relative min-h-0 flex-1 overflow-hidden">
         <div
-          className="absolute inset-x-0 top-0 h-24"
-          style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.35), rgba(0,0,0,0))' }}
-        />
-        <span className="absolute right-4 top-11 grid h-8 w-8 place-items-center rounded-full bg-white/90 shadow">
-          <X size={16} aria-hidden="true" />
-        </span>
-      </div>
-
-      <div className="-mt-5 rounded-t-[24px] bg-white px-5 pt-5">
-        {data.type === 'partner' && data.sponsor && (
-          <div className="mb-3 flex items-center gap-2">
-            <SponsorLogo sponsor={data.sponsor} size={28} className="border border-gray-200" />
-            <span className="text-[13px] font-semibold">{textOf(data.sponsor.name, 'Patrocinador')}</span>
-            <SponsoredChip />
-          </div>
-        )}
-        <h3 className="text-[22px] font-bold leading-7">
-          {textOf(data.title, 'O título aparece aqui')}
-        </h3>
-        {data.subtitle.trim() && (
-          <p className="mt-1 text-[14px] leading-5 text-gray-500">{data.subtitle}</p>
-        )}
-        <p className="mt-3 line-clamp-6 whitespace-pre-line text-[14px] leading-[22px] text-gray-600">
-          {textOf(data.body, 'O texto do anúncio aparece aqui, por baixo do título.')}
-        </p>
-      </div>
-
-      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3 px-5 pb-8">
-        {data.type === 'promo_code' && (
-          <>
+          className="relative w-full"
+          style={{ aspectRatio: data.imageRatio, backgroundColor: cardBackground(data) }}
+        >
+          {data.imageUrl ? (
+            <img src={data.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          ) : (
             <div
-              className="flex items-center justify-between rounded-2xl border border-dashed px-4 py-3"
-              style={{ borderColor: `${BRAND}66`, backgroundColor: `${BRAND}0d` }}
+              className="absolute inset-0 grid place-items-center opacity-30"
+              style={{ color: light ? '#fff' : INK }}
             >
-              <span>
-                <span className="block text-[11px] font-medium uppercase tracking-wide text-gray-500">
-                  Código
-                </span>
-                <span className="font-mono text-[20px] font-bold tracking-[0.12em]">
+              <ImageIcon size={44} />
+            </div>
+          )}
+        </div>
+
+        <div className="px-5 pt-5">
+          {sponsor && (
+            <div className="mb-[14px] flex items-center gap-[10px]">
+              {sponsor.logoUrl && (
+                <SponsorLogo sponsor={sponsor} size={36} className="border border-gray-200" />
+              )}
+              <span className="min-w-0 truncate text-[15px] font-medium">
+                {textOf(sponsor.name, 'Patrocinador')}
+              </span>
+              <span
+                className="inline-flex items-center rounded-full px-2 py-[3px] text-[11px] font-medium leading-none"
+                style={{ backgroundColor: '#f3f4f6', color: MUTED }}
+              >
+                {AD_SPONSORED_LABEL}
+              </span>
+            </div>
+          )}
+          <h3 className="text-[22px] font-bold leading-7">
+            {textOf(data.title, 'O título aparece aqui')}
+          </h3>
+          {data.subtitle.trim() && (
+            <p className="mt-1.5 text-[15px] leading-[21px]" style={{ color: MUTED }}>
+              {data.subtitle}
+            </p>
+          )}
+
+          {isPromo && (
+            <div className="mt-5">
+              <div
+                className="flex items-center justify-center rounded-2xl border-[1.5px] border-dashed py-[18px]"
+                style={{ borderColor: BRAND, backgroundColor: '#fef2f2' }}
+              >
+                <span className="text-[28px] font-bold tracking-[4px]" style={{ color: BRAND }}>
                   {textOf(data.promoCode, '——')}
                 </span>
-              </span>
-              <Copy size={18} className="text-gray-500" aria-hidden="true" />
+              </div>
+              <p className="mt-2 text-center text-[13px]" style={{ color: MUTED }}>
+                Toque longo para copiar
+              </p>
+              {data.validUntil && (
+                <p className="mt-1 text-center text-[13px] font-medium">{data.validUntil}</p>
+              )}
             </div>
-            <div className="flex">
-              <ActionButton primary>Aplicar na próxima corrida</ActionButton>
-            </div>
-          </>
-        )}
-        {data.type === 'app_screen' && (
+          )}
+
+          <p className="mt-5 line-clamp-6 whitespace-pre-line text-[15px] leading-[22px] text-gray-700">
+            {textOf(data.body, 'O texto do anúncio aparece aqui, por baixo do título.')}
+          </p>
+        </div>
+
+        <CloseButton className="absolute right-4 top-[52px]" />
+      </div>
+
+      <div className="flex shrink-0 flex-col gap-[10px] border-t border-gray-100 bg-white px-5 pb-8 pt-[14px]">
+        {isPromo ? (
           <>
-            <div className="flex">
-              <ActionButton primary>{textOf(data.ctaLabel, 'Botão')}</ActionButton>
-            </div>
-            {data.targetLabel && (
-              <p className="text-center text-[12px] text-gray-500">Abre: {data.targetLabel}</p>
-            )}
+            <ActionButton primary>Aplicar na próxima corrida</ActionButton>
+            <ActionButton>Fechar</ActionButton>
           </>
-        )}
-        {data.type === 'partner' && data.sponsor && (
-          <div className="flex gap-2">
-            {data.sponsor.website.trim() && (
-              <ActionButton icon={<Globe size={16} />}>Visitar site</ActionButton>
-            )}
-            {data.sponsor.whatsapp.trim() && (
-              <ActionButton icon={<MessageCircle size={16} />}>WhatsApp</ActionButton>
-            )}
-            {data.sponsor.phone.trim() && (
-              <ActionButton icon={<Phone size={16} />}>Ligar</ActionButton>
-            )}
-          </div>
+        ) : (
+          sponsor && (
+            <>
+              {hasWebsite && (
+                <ActionButton primary icon={<Globe size={20} />}>
+                  Visitar site
+                </ActionButton>
+              )}
+              {sponsor.whatsapp.trim() && (
+                <ActionButton icon={<MessageCircle size={20} />}>WhatsApp</ActionButton>
+              )}
+              {sponsor.phone.trim() && (
+                <ActionButton icon={<Phone size={20} />}>Ligar</ActionButton>
+              )}
+            </>
+          )
         )}
       </div>
     </div>
   )
 }
 
-/** The story viewer: a segmented progress bar, the slide, and the final action. */
+/**
+ * The story viewer (`AdStoryScreen`): a segmented progress bar, the sponsor's
+ * name (or the title) with its logo when there is one, the close button, and
+ * the final action on the LAST slide only.
+ */
 function StoryView({ data }: { data: AdPreviewData }) {
   const slides = data.slides
   const [index, setIndex] = useState(0)
@@ -423,6 +473,8 @@ function StoryView({ data }: { data: AdPreviewData }) {
   const current = Math.min(index, last)
   const slide = slides[current]
   const count = Math.max(1, slides.length)
+  const showCta = current === last && !!data.endCtaKind
+  const header = data.sponsor?.name.trim() || textOf(data.title, 'O título aparece aqui')
 
   return (
     <div className="absolute inset-0 overflow-hidden bg-black text-white">
@@ -433,67 +485,55 @@ function StoryView({ data }: { data: AdPreviewData }) {
           <ImageIcon size={48} />
         </div>
       )}
-      <div
-        className="absolute inset-x-0 top-0 h-28"
-        style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.5), rgba(0,0,0,0))' }}
-      />
-      <div
-        className="absolute inset-x-0 bottom-0 h-44"
-        style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.6), rgba(0,0,0,0))' }}
-      />
 
-      <div className="absolute inset-x-3 top-11 z-10 flex gap-1" aria-hidden="true">
-        {Array.from({ length: count }, (_, i) => (
-          <span key={i} className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/35">
-            <span
-              className="block h-full rounded-full bg-white"
-              style={{ width: i < current ? '100%' : i === current ? '45%' : '0%' }}
-            />
+      <div className="absolute inset-x-3 top-[52px] z-10" aria-hidden="true">
+        <div className="flex gap-1">
+          {Array.from({ length: count }, (_, i) => (
+            <span key={i} className="h-[3px] flex-1 overflow-hidden rounded-sm bg-white/35">
+              <span
+                className="block h-full rounded-sm bg-white"
+                style={{ width: i < current ? '100%' : i === current ? '45%' : '0%' }}
+              />
+            </span>
+          ))}
+        </div>
+        <div className="mt-3 flex items-center justify-between">
+          <span className="flex min-w-0 items-center gap-2">
+            {data.sponsor?.logoUrl && <SponsorLogo sponsor={data.sponsor} />}
+            <span className="truncate text-[15px] font-medium">{header}</span>
           </span>
-        ))}
-      </div>
-      <div className="absolute inset-x-4 top-[58px] z-10 flex items-center justify-between">
-        <span className="flex min-w-0 items-center gap-2">
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-white/90 text-[11px] font-bold" style={{ color: BRAND }}>
-            K
-          </span>
-          <span className="truncate text-[13px] font-semibold">
-            {textOf(data.title, 'O título aparece aqui')}
-          </span>
-        </span>
-        <X size={18} aria-hidden="true" />
+          <CloseButton />
+        </div>
       </div>
 
       {/* Tap areas: left goes back, right goes on, like a story. */}
       <button
         type="button"
         aria-label="Diapositivo anterior"
-        className="absolute inset-y-24 left-0 z-10 w-1/3"
+        className="absolute inset-y-28 left-0 z-10 w-1/3"
         onClick={() => setIndex(Math.max(0, current - 1))}
       />
       <button
         type="button"
         aria-label="Diapositivo seguinte"
-        className="absolute inset-y-24 right-0 z-10 w-2/3"
+        className="absolute inset-y-28 right-0 z-10 w-2/3"
         onClick={() => setIndex(Math.min(last, current + 1))}
       />
 
-      <div className="absolute inset-x-0 bottom-0 z-10 flex justify-center px-5 pb-9">
-        <span
-          className="inline-flex h-12 items-center rounded-full bg-white px-6 text-[14px] font-semibold"
-          style={{ color: INK }}
-        >
-          {textOf(data.ctaLabel, 'Botão')}
-        </span>
-      </div>
+      {showCta && (
+        <div className="absolute inset-x-5 bottom-14 z-20">
+          <ActionButton primary>{textOf(data.ctaLabel, 'Botão')}</ActionButton>
+        </div>
+      )}
     </div>
   )
 }
 
 /**
  * The live preview of an ad inside a phone. Switch between the card in the
- * home carousel and what opens when it is tapped: the detail, or for a story
- * the story viewer.
+ * home carousel and what opens when it is tapped: the detail (promo code,
+ * partner), or the story viewer. An `app_screen` ad opens no view at all: the
+ * app goes straight to the target, so there is a caption instead of a toggle.
  */
 export function AdPhonePreview({
   data,
@@ -503,25 +543,27 @@ export function AdPhonePreview({
   className?: string
 }) {
   const isStory = data.type === 'story'
+  const hasView = data.type !== 'app_screen'
   const [view, setView] = useState<View>('card')
-  // A story has no detail and the others have no story viewer.
   const openView: View = isStory ? 'story' : 'detail'
-  const shown: View = view === 'card' ? 'card' : openView
+  const shown: View = view === 'card' || !hasView ? 'card' : openView
   const { ref, scale } = useFitScale()
 
   return (
     <div className={cn('flex w-full flex-col items-center gap-3', className)}>
-      <div className="flex w-full justify-center">
-        <Segmented<View>
-          label="Ver como"
-          value={shown}
-          onChange={setView}
-          options={[
-            { value: 'card', label: 'Cartão' },
-            { value: openView, label: isStory ? 'História' : 'Detalhe' }
-          ]}
-        />
-      </div>
+      {hasView && (
+        <div className="flex w-full justify-center">
+          <Segmented<View>
+            label="Ver como"
+            value={shown}
+            onChange={setView}
+            options={[
+              { value: 'card', label: 'Cartão' },
+              { value: openView, label: isStory ? 'História' : 'Detalhe' }
+            ]}
+          />
+        </div>
+      )}
       <div
         ref={ref}
         className="w-full max-w-[360px]"
@@ -551,6 +593,11 @@ export function AdPhonePreview({
           </div>
         </div>
       </div>
+      {!hasView && (
+        <p className="text-center text-[12px] text-gray-500 dark:text-gray-400">
+          Ao tocar, abre: {data.targetLabel || '—'}
+        </p>
+      )}
     </div>
   )
 }
