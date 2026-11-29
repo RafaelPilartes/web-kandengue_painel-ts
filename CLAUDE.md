@@ -259,3 +259,18 @@ documento do Firestore, uma chave de um corpo HTTP ou um valor de um `enum`
 que já está gravado são **contrato**, não identificador: mudam com uma
 migração ou numa subida major combinada entre as duas pontas, nunca num
 `rename` de um lado só.
+
+## Versões — toda a mudança sobe a versão (regra permanente)
+
+**Posta a 2026-11-29 pelo Rafael. Vale em todos os repositórios.**
+
+- **Cada mudança sobe a versão do repositório que mudou**, em semver:
+  - **patch** para uma correcção;
+  - **minor** para uma funcionalidade;
+  - **major** para uma quebra de contrato.
+- **Cada subida leva uma linha no `CHANGELOG.md`** da raiz do repositório, com a versão, a data e o que mudou.
+- **Nas apps, a subida inclui as três coisas, sempre juntas:**
+  - a versão visível (`expo.version` no `app.json`, e o `package.json` com a mesma);
+  - o `ios.buildNumber`;
+  - o `android.versionCode`.
+- A versão sobe **na `dev`, no commit que fecha a mudança**. A tag `vX.Y.Z` vai com o merge `dev → main`, que é do Rafael. **Excepção:** a lib, que se publica pela tag.
