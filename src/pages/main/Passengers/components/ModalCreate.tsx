@@ -30,37 +30,38 @@ import type { modalCreateType } from '@/types/modal'
 
 // Utils
 import { showToast } from '@/utils/toasts'
+import { useConfirm } from '@/hooks/useConfirm'
 import { validationFileImage } from '@/utils/file'
 import { useAuthViewModel } from '@/viewModels/AuthViewModel'
 import { mapFirebaseError } from '@/helpers/mapFirebaseError'
 
-const requiredStringField = (message = 'Campo obrigatório') =>
+const requiredStringField = (message = 'Preencha este campo.') =>
   z
     .string(message)
-    .min(3, 'É necessário no mínimo 3 caracteres')
+    .min(3, 'Escreva pelo menos 3 caracteres.')
     .refine(value => value, {
-      message: 'Por favor, preencha este campo'
+      message: 'Preencha este campo.'
     })
 
 const formSchema = z.object({
-  name: requiredStringField('O nome é obrigatório!'),
-  email: z.string('O email é obrigatório!').toLowerCase().trim(),
+  name: requiredStringField('Indique o nome.'),
+  email: z.string('Indique o email.').toLowerCase().trim(),
   phone: requiredStringField(),
   status: z.enum(['active', 'inactive', 'pending'], {
     error: () => ({
-      message: "Selecione 'Ativo', 'Inativo' ou 'Pendente' "
+      message: "Escolha 'Activo', 'Inactivo' ou 'Pendente'. "
     })
   }),
   password: z
-    .string('A palavra-passe é obrigatório!')
-    .min(6, 'A palavra-passe tem de no mínimo 6 caracteres')
+    .string('A palavra-passe é obrigatória.')
+    .min(6, 'A palavra-passe tem de ter no mínimo 6 caracteres')
     .trim()
     .refine(value => value, {
-      message: 'Por favor, preencha este campo.'
+      message: 'Preencha a palavra-passe.'
     }),
   confirm_password: z
     .string()
-    .min(6, 'A confirmação de palavra-passe deve ter no mínimo 6 caracteres')
+    .min(6, 'Confirme a palavra-passe (mínimo de 6 caracteres)')
 })
 type formType = z.infer<typeof formSchema>
 
@@ -71,13 +72,13 @@ export function ModalCreateUser({
   const { createUser, fetchOneUserByField } = useUsersActions()
   const { uploadSimple, isUploading, uploadError } = useFileUploadViewModel()
   const { register, isRegistering, registerError } = useAuthViewModel()
+  const confirm = useConfirm()
 
   // Image
   const [selectedFile, setSelectedFile] = useState<File | undefined>()
   const [imagePreview, setImagePreview] = useState<string>('')
 
   // Const
-  const namePageSingular = 'Usuário'
 
   // Form Zod
   const {
@@ -122,7 +123,7 @@ export function ModalCreateUser({
     urlFile: string
     pathFile: string
   }> {
-    if (!selectedFile) showToast('error', 'Ficheiro não selecionada')
+    if (!selectedFile) showToast('error', 'Ficheiro não seleccionado')
 
     try {
       const { url, path } = await uploadSimple(
@@ -133,9 +134,9 @@ export function ModalCreateUser({
       if (!url || !path) {
         showToast(
           'error',
-          uploadError ? uploadError : 'Houve algum erro no upload do ficheiro'
+          uploadError ? uploadError : 'Não foi possível carregar o ficheiro'
         )
-        throw new Error('Erro ao carregar ficheiro: retorno inválido')
+        throw new Error('Upload returned no URL')
       }
 
       const urlFile = url as string
@@ -147,7 +148,7 @@ export function ModalCreateUser({
       }
     } catch (err) {
       console.error('Erro no upload:', err)
-      showToast('error', 'Erro ao carregar ficheiro')
+      showToast('error', 'Não foi possível carregar o ficheiro')
       throw err // mantém consistência de Promise
     }
   }
@@ -155,18 +156,24 @@ export function ModalCreateUser({
   // Function Submit Form
   async function handleSubmitForm(dataForm: formType) {
     if (dataForm.password !== dataForm.confirm_password) {
-      showToast('error', 'As palavras pass não convidem')
+      showToast('error', 'As palavras-passe não coincidem')
       return
     }
 
     try {
       const userFounded = await fetchOneUserByField('email', dataForm.email)
       if (userFounded) {
-        showToast('error', `Este email email já encontra-se em uso`)
+        showToast('error', 'Este email já está em uso')
         return
       }
 
-      const proceed = confirm('Não poderá alterar o email, pretende continuar?')
+      // A flow step, not a warning: the email becomes the account's identity.
+      const proceed = await confirm({
+        title: 'Criar a conta com este email?',
+        description:
+          'Depois de a conta ser criada, o email não se pode alterar.',
+        confirmLabel: 'Criar passageiro'
+      })
       if (!proceed) {
         return
       }
@@ -179,7 +186,7 @@ export function ModalCreateUser({
       if (registerError) {
         showToast(
           'error',
-          `Não foi possivel efetuar login com esse email e senha ${registerError}`
+          `Não foi possível criar o acesso à conta. ${registerError}`
         )
         return
       }
@@ -194,7 +201,7 @@ export function ModalCreateUser({
         const { urlFile } = resUrl
 
         if (!urlFile) {
-          showToast('error', 'Erro ao carregar imagem')
+          showToast('error', 'Não foi possível carregar a imagem')
           return
         }
 
@@ -213,9 +220,9 @@ export function ModalCreateUser({
       await createUser.mutateAsync(dataToSave)
 
       if (createUser.isError) {
-        showToast('error', 'Erro ao salvar motorista')
+        showToast('error', 'Não foi possível criar o passageiro')
       } else {
-        showToast('success', 'Motorista criado com sucesso!')
+        showToast('success', `Passageiro ${dataForm.name} criado.`)
         setTimeout(() => {
           closeModal()
         }, 3000)
@@ -237,11 +244,11 @@ export function ModalCreateUser({
             Cancelar
           </Button>
           <Button type="submit" form="passenger-create" loading={isUploading || createUser.isPending || isRegistering}>
-            Guardar
+            Criar passageiro
           </Button>
         </>
       }
-      title={`Criar ${namePageSingular}`}
+      title="Criar passageiro"
     >
             <form
               id="passenger-create"
@@ -265,9 +272,9 @@ export function ModalCreateUser({
                         >
                           <path
                             stroke="currentColor"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="2"
                             d="M13 13h3a3 3 0 0 0 0-6h-.025A5.56 5.56 0 0 0 16 6.5 5.5 5.5 0 0 0 5.207 5.021C5.137 5.017 5.071 5 5 5a4 4 0 0 0 0 8h2.167M10 15V6m0 0L8 8m2-2 2 2"
                           />
                         </svg>
@@ -285,7 +292,7 @@ export function ModalCreateUser({
                       <img
                         className=" w-full h-full object-cover absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 transition-transform duration-300"
                         src={imagePreview}
-                        alt="Rafael Pilartes"
+                        alt="Pré-visualização da foto"
                       />
                     )}
                     <input
@@ -302,7 +309,7 @@ export function ModalCreateUser({
                 type="text"
                 htmlFor="name"
                 label="Nome"
-                placeholder="Ex.: Rafael"
+                placeholder="Ex.: Ana Silva"
                 control={control}
                 error={errors.name}
               />
@@ -312,7 +319,8 @@ export function ModalCreateUser({
                   type="email"
                   htmlFor="email"
                   label="Endereço de email"
-                  placeholder="Ex.: rafael@saudeemcasa.com"
+                  placeholder="Ex.: ana.silva@email.com"
+                  hint="Depois de criada a conta, o email não se pode alterar."
                   control={control}
                   error={errors.email}
                 />
@@ -341,7 +349,8 @@ export function ModalCreateUser({
                 <CustomInput
                   type="password"
                   htmlFor="password"
-                  label="Palavra Pass"
+                  label="Palavra-passe"
+                  hint="Mínimo de 6 caracteres."
                   placeholder="•••••••••"
                   control={control}
                   error={errors.password}
@@ -349,7 +358,7 @@ export function ModalCreateUser({
                 <CustomInput
                   type="password"
                   htmlFor="confirm_password"
-                  label="Confirme a Palavra Pass"
+                  label="Confirmar palavra-passe"
                   placeholder="•••••••••"
                   control={control}
                   error={errors.confirm_password}

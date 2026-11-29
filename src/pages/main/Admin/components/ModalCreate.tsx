@@ -41,21 +41,21 @@ import { showToast } from '@/utils/toasts'
 import { validationFileImage } from '@/utils/file'
 import { mapFirebaseError } from '@/helpers/mapFirebaseError'
 
-const requiredStringField = (message = 'Campo obrigatório') =>
+const requiredStringField = (message = 'Preencha este campo.') =>
   z
     .string(message)
-    .min(3, 'É necessário no mínimo 3 caracteres')
+    .min(3, 'Escreva pelo menos 3 caracteres.')
     .refine(value => value, {
-      message: 'Por favor, preencha este campo'
+      message: 'Preencha este campo.'
     })
 
 const formSchema = z.object({
-  name: requiredStringField('O nome é obrigatório!'),
-  email: z.string('O email é obrigatório!').toLowerCase().trim(),
+  name: requiredStringField('Indique o nome.'),
+  email: z.string('Indique o email.').toLowerCase().trim(),
   phone: requiredStringField(),
   status: z.enum(['active', 'inactive', 'pending'], {
     error: () => ({
-      message: "Selecione 'Ativo', 'Inativo' ou 'Pendente' "
+      message: "Escolha 'Activo', 'Inactivo' ou 'Pendente'. "
     })
   }),
   department_id: z
@@ -101,9 +101,6 @@ export function ModalCreateAdmin({
   const [imagePreview, setImagePreview] = useState<string>('')
 
 
-  // Const
-  const namePageSingular = 'Usuário'
-
   // Form Zod
   const {
     control,
@@ -148,7 +145,7 @@ export function ModalCreateAdmin({
     urlFile: string
     pathFile: string
   }> {
-    if (!selectedFile) showToast('error', 'Ficheiro não selecionada')
+    if (!selectedFile) showToast('error', 'Ficheiro não seleccionado')
 
     try {
       const { url, path } = await uploadSimple(
@@ -159,9 +156,9 @@ export function ModalCreateAdmin({
       if (!url || !path) {
         showToast(
           'error',
-          uploadError ? uploadError : 'Houve algum erro no upload do ficheiro'
+          uploadError ? uploadError : 'Não foi possível carregar o ficheiro'
         )
-        throw new Error('Erro ao carregar ficheiro: retorno inválido')
+        throw new Error('Upload returned no URL')
       }
 
       const urlFile = url as string
@@ -173,7 +170,7 @@ export function ModalCreateAdmin({
       }
     } catch (err) {
       console.error('Erro no upload:', err)
-      showToast('error', 'Erro ao carregar ficheiro')
+      showToast('error', 'Não foi possível carregar o ficheiro')
       throw err // mantém consistência de Promise
     }
   }
@@ -199,7 +196,7 @@ export function ModalCreateAdmin({
       if (selectedFile) {
         const { urlFile } = await handleUploadPhoto()
         if (!urlFile) {
-          showToast('error', 'Erro ao carregar imagem')
+          showToast('error', 'Não foi possível carregar a imagem')
           return
         }
         imageUploaded = urlFile
@@ -230,7 +227,7 @@ export function ModalCreateAdmin({
       } catch {
         showToast(
           'warning',
-          'Administrador criado, mas o email para definir a palavra-passe não saiu. Usa "Esqueci-me da palavra-passe" no login com este email.'
+          'Administrador criado, mas o email para definir a palavra-passe não saiu. Peça à pessoa que use "Esqueci-me da palavra-passe" no ecrã de entrada, com este email.'
         )
       }
       setTimeout(() => {
@@ -257,11 +254,11 @@ export function ModalCreateAdmin({
             form="admin-create"
             loading={isUploading || createAdmin.isPending}
           >
-            Guardar
+            Criar administrador
           </Button>
         </>
       }
-      title={`Criar ${namePageSingular}`}
+      title="Criar administrador"
     >
             <form
               id="admin-create"
@@ -285,9 +282,9 @@ export function ModalCreateAdmin({
                         >
                           <path
                             stroke="currentColor"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="2"
                             d="M13 13h3a3 3 0 0 0 0-6h-.025A5.56 5.56 0 0 0 16 6.5 5.5 5.5 0 0 0 5.207 5.021C5.137 5.017 5.071 5 5 5a4 4 0 0 0 0 8h2.167M10 15V6m0 0L8 8m2-2 2 2"
                           />
                         </svg>
@@ -305,7 +302,7 @@ export function ModalCreateAdmin({
                       <img
                         className=" w-full h-full object-cover absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 transition-transform duration-300"
                         src={imagePreview}
-                        alt="Rafael Pilartes"
+                        alt="Pré-visualização da foto"
                       />
                     )}
                     <input
@@ -322,7 +319,7 @@ export function ModalCreateAdmin({
                 type="text"
                 htmlFor="name"
                 label="Nome"
-                placeholder="Ex.: Rafael"
+                placeholder="Ex.: Ana Silva"
                 control={control}
                 error={errors.name}
               />
@@ -332,7 +329,8 @@ export function ModalCreateAdmin({
                   type="email"
                   htmlFor="email"
                   label="Endereço de email"
-                  placeholder="Ex.: rafael@saudeemcasa.com"
+                  placeholder="Ex.: ana.silva@email.com"
+                  hint="Depois de criada a conta, o email não se pode alterar."
                   control={control}
                   error={errors.email}
                 />
@@ -358,6 +356,7 @@ export function ModalCreateAdmin({
                 <SelectCustomZod
                   name="gender"
                   label="Tratamento na saudação"
+                  hint="Opcional. Sem escolha, a saudação fica neutra."
                   control={control}
                   error={errors.gender}
                   options={genderOptions}

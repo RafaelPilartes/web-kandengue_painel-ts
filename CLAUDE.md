@@ -133,6 +133,24 @@ src/
 - **O guarda de código** (teste de fonte, fase Dados, tarefa 21) falha quando isto se quebra. Um ecrã novo **entra no guarda**. Uma excepção escreve-se na lista do guarda com a razão, e essa lista só encolhe.
 - **Uma query nova precisa do índice composto certo**, com a mesma direcção do `orderBy`, em `node-fastify-kandengue_atrevido-ts/firestore.indexes.json`. O emulador não exige índices; em produção, uma query sem índice falha com `failed-precondition`.
 
+## Uma lista mostra o resumo, o detalhe mostra tudo, e nada se edita na lista
+
+**Regra permanente, posta pelo Rafael a 2026-11-29.** Vale para o painel todo e para qualquer ecrã futuro.
+
+1. **Uma lista mostra só o resumo de cada item**, em 3 a 5 campos que dizem o que ele é: a identificação, o estado e o valor ou a data principal.
+   - No ecrã largo é uma tabela compacta (`ListPage` + `DataTable`).
+   - No ecrã estreito são cartões compactos.
+   - No desktop pode ser uma grelha de até 3 colunas de cartões, se ficar melhor do que a tabela.
+   - A informação completa de cada item **não** se despeja na lista: com 20, 50 ou 100 itens obrigava a um scroll enorme, sobretudo no telemóvel.
+2. **Clicar num item abre o detalhe**, numa página ou num painel lateral, com a informação completa.
+3. **Nunca se edita dentro da lista:**
+   - não há campos editáveis em linha;
+   - não há botão "Gravar" no fundo da lista;
+   - a edição faz-se no detalhe, com um botão **Editar** explícito;
+   - as acções rápidas que mexem em dinheiro ou em estado passam pelo `ConfirmModal` (`useConfirm`).
+
+**O teste de fumo verifica isto** (`scripts/ui-screens/smoke.mjs`): nenhuma lista tem inputs editáveis, e clicar num item abre o detalhe. Uma lista corrigida tem screenshots em desktop e em mobile (390 px).
+
 ## Schema source-of-truth
 
 `PromotionEntity`, `PromotionUsageEntity`, `ReferralEarningEntity` e

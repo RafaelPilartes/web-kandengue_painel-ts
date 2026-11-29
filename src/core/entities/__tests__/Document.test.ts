@@ -75,7 +75,7 @@ describe('documentConverter.fromFirestore', () => {
     expect(() => isExpired(entity, now)).not.toThrow()
     expect(isExpired(entity, now)).toBe(true)
     expect(validityLabel(entity, now)).toEqual({
-      text: 'caducou 2026-01-05',
+      text: 'caducou 05/01/2026',
       expired: true
     })
   })

@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Spinner } from 'phosphor-react'
-import swal from 'sweetalert'
-import { CheckCircle2, Info, TicketPercent } from 'lucide-react'
 
-import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { BadgeSimple } from '@/components/badge/BadgeSimple'
-import { FareReviewMap } from './FareReviewMap'
+import { PageHeader } from '@/components/ui/page-header'
+import { Section } from '@/components/ui/panel'
+import { EmptyState } from '@/components/ui/empty-state'
+import { DataRow, DataTable } from '@/components/list/DataTable'
+import type { DataTableColumn } from '@/components/list/DataTable'
+import { useAdminStore } from '@/stores/userStore'
+import { useConfirm } from '@/hooks/useConfirm'
+import { showToast } from '@/utils/toasts'
+import { FareReviewDetail } from './FareReviewDetail'
 
 import {
   useRidesActions,
@@ -19,23 +23,15 @@ import {
   compareQuotedToCharged,
   failedReservation,
   forcedCloseReason,
-  reviewFlagExplanation,
   reviewFlagLabel,
   fareDistance,
   signedDeviationPercent
 } from '@/helpers/fareReview'
-import type { FareComparison } from '@/helpers/fareReview'
 import type { RideReviewFlag } from '@rafaelpilartes/kandengue-shared/types'
-import { mapApiError, stripMarkdown } from '@/helpers/apiError'
+import { mapApiError } from '@/helpers/apiError'
 import { auditService } from '@/observability/audit'
 import { formatDateTimeFromFirestore } from '@/utils/date'
 import { formatKwanza } from '@/utils/number'
-import {
-  FARE_DISTANCE_SOURCE_LABELS,
-  TRACK_END_REFERENCE_LABELS,
-  TRACK_UNRELIABLE_REASON_HINTS,
-  TRACK_UNRELIABLE_REASON_LABELS
-} from '@rafaelpilartes/kandengue-shared/constants'
 import { RIDE_TYPE_LABELS, VEHICLE_TYPE_LABELS } from '@rafaelpilartes/kandengue-shared/constants'
 
 /**
@@ -83,9 +79,100 @@ const REASON_FILTERS: Array<{ key: ReviewReasonFilter; label: string }> = [
   { key: 'flags', label: 'Marcadas pelo servidor' }
 ]
 
+const columns: DataTableColumn[] = [
+  { key: 'ride', header: 'Corrida', width: 'min-w-[16rem]', mobile: 'title' },
+  { key: 'reasons', header: 'Motivos', width: 'min-w-[12rem]', mobile: 'meta' },
+  { key: 'amounts', header: 'Cotado → Cobrado', width: 'min-w-[11rem]', mobile: 'meta', mobileLabel: true },
+  { key: 'completedAt', header: 'Concluída em', width: 'min-w-[8rem]', mobile: 'meta' },
+  { key: 'state', header: 'Estado', width: 'min-w-[7rem]', mobile: 'meta' }
+]
+
+function FareReviewRow({
+  ride,
+  onOpen
+}: {
+  ride: RideEntity
+  onOpen: () => void
+}) {
+  const distance = fareDistance(ride)
+  const signed = distance ? signedDeviationPercent(distance) : null
+  const completedAt = formatDateTimeFromFirestore(ride.completed_at)
+  const comparison = compareQuotedToCharged(ride)
+  const reviewed = !!ride.fare_reviewed_by
+  const byDistance = distance?.review_required === true
+  const reservationFailed =
+    failedReservation(ride) || !!comparison?.discountNotApplied
+  // The failed-reservation chip already says it: skip the server flag twin.
+  const flags = (ride.review_flags ?? []).filter(
+    flag => !(reservationFailed && flag === 'promotion_reservation_failed')
+  )
+  const name = ride.user?.name || 'Passageiro sem nome'
+
+  return (
+    <DataRow onOpen={onOpen} label={`Abrir a revisão da corrida de ${name}`}>
+      <td className="px-3 py-3">
+        <div className="flex min-w-0 flex-col" title={`Código: ${ride.id}`}>
+          <span className="text-sm font-semibold text-dark dark:text-light">
+            {ride.type ? RIDE_TYPE_LABELS[ride.type] : '—'}
+            {ride.vehicle_type ? ` · ${VEHICLE_TYPE_LABELS[ride.vehicle_type]}` : ''}
+          </span>
+          <span className="text-xs text-gray-500 dark:text-gray-400">
+            {name} → {ride.dropoff?.name || 'destino sem nome'}
+          </span>
+        </div>
+      </td>
+      <td className="px-3 py-3">
+        <div className="flex flex-row flex-wrap gap-1.5">
+          {byDistance && <BadgeSimple label="Desvio de distância" color="orange" />}
+          {reservationFailed && <BadgeSimple label="Reserva falhada" color="orange" />}
+          {flags.map(flag => (
+            <BadgeSimple key={flag} label={reviewFlagLabel(flag)} color="orange" />
+          ))}
+          {!byDistance && !reservationFailed && flags.length === 0 && '—'}
+        </div>
+      </td>
+      <td className="px-3 py-3">
+        <div className="flex flex-col">
+          <span className="font-mono text-sm text-dark dark:text-light">
+            {comparison?.quoted ? formatKwanza(comparison.quoted.total) : '—'} →{' '}
+            {comparison ? formatKwanza(comparison.charged.total) : '—'}
+          </span>
+          {signed !== null && (
+            <span
+              className={`text-xs ${
+                Math.abs(signed) >= 40
+                  ? 'font-semibold text-red-600 dark:text-red-400'
+                  : 'text-gray-500 dark:text-gray-400'
+              }`}
+            >
+              {signed > 0 ? '+' : ''}
+              {signed} % de distância
+            </span>
+          )}
+        </div>
+      </td>
+      <td className="px-3 py-3">
+        {completedAt.date} às {completedAt.time}
+      </td>
+      <td className="px-3 py-3">
+        {reviewed ? (
+          <BadgeSimple label="Revista" color="green" />
+        ) : (
+          <BadgeSimple label="Por revisar" color="orange" />
+        )}
+      </td>
+    </DataRow>
+  )
+}
+
 export function FareReviewPage() {
+  const confirm = useConfirm()
   const [onlyPending, setOnlyPending] = useState(true)
   const [reason, setReason] = useState<ReviewReasonFilter>('all')
+  const adminId = useAdminStore(s => s.currentAdminData?.id)
+  // The ride open in the drawer, kept as a snapshot: marking it reviewed
+  // removes it from the "only pending" query, and the drawer must still show it.
+  const [selected, setSelected] = useState<RideEntity | null>(null)
 
   /*
    * The queue is a server query: completed rides, optionally only the ones not
@@ -145,6 +232,11 @@ export function FareReviewPage() {
    * being a major change for the panel.
    */
   const FORCED_CLOSE_FLAG: RideReviewFlag = 'force_completed'
+  const open = selected
+    ? (flagged.find(r => r.id === selected.id)?.fare_reviewed_by
+        ? flagged.find(r => r.id === selected.id)!
+        : selected)
+    : null
 
   /*
    * The reason behind each forced close, read from the audit log
@@ -192,33 +284,24 @@ export function FareReviewPage() {
     }
   }, [flagged, closeReasons])
 
-  const itemsBreadcrumbs = [
-    { label: 'Início', to: '/' },
-    { label: 'Revisão de tarifas' }
-  ]
-
   async function handleMarkReviewed(ride: RideEntity) {
-    const willMark = await swal({
-      title: 'Marcar como revista?',
-      text: 'Não altera a tarifa — só registra que foi vista, e por quem.',
-      content: {
-        element: 'textarea',
-        attributes: {
-          placeholder: 'Nota (opcional): o que concluiu',
-          rows: 3,
-          id: 'fare-review-note'
-        }
-      },
-      buttons: ['Cancelar', 'Marcar'],
-      icon: 'info'
+    const answer = await confirm({
+      title: `Marcar como revista a corrida de ${ride.user?.name || 'passageiro sem nome'}?`,
+      description:
+        'Não altera a tarifa. Regista apenas que a corrida foi vista, e por quem.',
+      confirmLabel: 'Marcar como revista',
+      reason: {
+        label: 'Nota para o registo',
+        hint: 'Opcional. O que concluiu da revisão.',
+        placeholder: 'Ex.: distância confirmada com o motorista',
+        minLength: 0
+      }
     })
 
-    if (!willMark) return
+    if (!answer) return
 
-    const textarea = document.getElementById(
-      'fare-review-note'
-    ) as HTMLTextAreaElement | null
-    const note = textarea?.value.trim() || undefined
+    const note =
+      typeof answer === 'object' ? answer.reason.trim() || undefined : undefined
 
     try {
       const result = await markFareReviewed.mutateAsync({
@@ -226,9 +309,15 @@ export function FareReviewPage() {
         note
       })
 
-      swal(
-        result.changed ? 'Marcada como revista' : 'Já estava marcada',
-        { icon: result.changed ? 'success' : 'info' }
+      showToast(
+        result.changed ? 'success' : 'info',
+        result.changed ? 'Corrida marcada como revista.' : 'A corrida já estava marcada como revista.'
+      )
+      // Show "Revista por …" right away, before the refetch lands.
+      setSelected(prev =>
+        prev && prev.id === ride.id && adminId
+          ? { ...prev, fare_reviewed_by: adminId }
+          : prev
       )
     } catch (error) {
       /*
@@ -240,33 +329,34 @@ export function FareReviewPage() {
        * "body/code Code must contain only A-Z…" on a passenger's screen, and
        * the reason the error contract landed in this batch.
        */
-      swal('Erro ao marcar', {
-        text: mapApiError(error, 'Houve algum erro ao marcar a revisão...'),
-        icon: 'error'
-      })
+      showToast(
+        'error',
+        `Não foi possível marcar a revisão. ${mapApiError(error, 'Tente de novo dentro de instantes.')}`
+      )
     }
   }
 
   return (
     <div className="w-full h-full flex flex-col gap-6">
-      <div className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-4">
-        <div className="flex flex-row justify-between items-center">
-          <h1 className="text-2xl font-bold text-dark dark:text-light">
-            Revisão de tarifas
-          </h1>
-          <Breadcrumbs items={itemsBreadcrumbs} />
-        </div>
-        <p className="text-sm text-gray-600 dark:text-gray-300">
-          Corridas que o servidor marcou para confirmação humana: o{' '}
-          <strong>desvio de distância</strong> no fecho da tarifa, a{' '}
-          <strong>reserva de promoção que falhou</strong> na criação — em que o
-          cliente viu um preço e pagou outro — e qualquer{' '}
-          <strong>marca escrita pelo servidor</strong> (fecho forçado, fecho
-          antecipado, tarifa cobrada pela distância estimada), cada uma
-          explicada na linha da corrida.{' '}
-          <strong>Marcar como revista não altera a tarifa</strong> — registra
-          apenas quem reviu e quando.
-        </p>
+      <PageHeader
+        title="Revisão de tarifas"
+        description="Corridas que o sistema marcou para confirmação humana. Marcar como revista não altera a tarifa: regista apenas quem reviu e quando."
+        breadcrumbs={[{ label: 'Corridas' }, { label: 'Revisão de tarifas' }]}
+      />
+      <Section>
+        <details className="group text-sm text-gray-600 dark:text-gray-300">
+          <summary className="w-fit cursor-pointer rounded font-medium text-primary-300 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-200 dark:text-primary-100">
+            Saber mais
+          </summary>
+          <p className="mt-2 max-w-[70ch]">
+            Entram aqui o <strong>desvio de distância</strong> no fecho da
+            tarifa, a <strong>reserva de promoção que falhou</strong> na
+            criação (o passageiro viu um preço e pagou outro) e qualquer{' '}
+            <strong>marca do sistema</strong>: fecho forçado, fecho antecipado
+            ou tarifa cobrada pela distância estimada. Cada uma vem explicada
+            no detalhe da corrida.
+          </p>
+        </details>
         <div className="flex flex-row flex-wrap gap-2">
           {REASON_FILTERS.map(f => {
             const active = reason === f.key
@@ -307,242 +397,71 @@ export function FareReviewPage() {
           />
           Mostrar só as que ainda não foram revistas
         </label>
-        <p className="text-xs text-gray-500 dark:text-gray-400">
-          Mostra as corridas concluídas que pedem revisão. A lista vem do
-          servidor.
-        </p>
-      </div>
+      </Section>
 
       {isLoadingRides ? (
-        <div className="w-full py-16 flex justify-center">
-          <Spinner size={28} className="text-primary-200 animate-spin" />
-        </div>
-      ) : flagged.length === 0 ? (
-        <div className="w-full p-10 rounded-md bg-light dark:bg-dark text-center text-sm text-gray-500 dark:text-gray-400">
-          Nenhuma corrida à espera de revisão.
-        </div>
-      ) : (
-        <div className="w-full flex flex-col gap-6">
-          {flagged.map(ride => {
-            /*
-             * ⚠️ A distância pode faltar, e a linha aparece na mesma.
-             *
-             * Era `if (!distance) return null` — razoável quando o único
-             * motivo era o desvio de distância. Com as reservas falhadas, uma
-             * corrida pode estar aqui sem nada de errado na distância (ou com
-             * uma tarifa V1, que não tem o bloco). Devolver `null` fazia o
-             * filtro contar a corrida e não a mostrar: uma lista com um número
-             * que não bate com as linhas.
-             */
-            const distance = fareDistance(ride)
-            const signed = distance ? signedDeviationPercent(distance) : null
-            const completedAt = formatDateTimeFromFirestore(ride.completed_at)
-            const comparison = compareQuotedToCharged(ride)
-            const reviewed = !!ride.fare_reviewed_by
-
-            const porDistancia = distance?.review_required === true
-            // A marca do `onRideCreated`, o recuo para as corridas de antes
-            // dela, ou o que os números dizem (cotação com desconto, fecho
-            // sem nenhum).
-            const reservaFalhada =
-              failedReservation(ride) || !!comparison?.discountNotApplied
-
-            return (
+        <Section>
+          <div
+            role="status"
+            className="flex flex-col gap-3"
+            aria-label="A carregar corridas"
+          >
+            {[0, 1, 2].map(i => (
               <div
+                key={i}
+                className="h-16 animate-pulse rounded bg-gray-200 dark:bg-gray-700"
+              />
+            ))}
+          </div>
+        </Section>
+      ) : list.error ? (
+        <Section>
+          <EmptyState
+            variant="error"
+            title="Não foi possível ler a fila de revisão"
+            description="Verifique a ligação e tente de novo."
+            onRetry={() => void list.refetch()}
+          />
+        </Section>
+      ) : flagged.length === 0 ? (
+        <Section>
+          <EmptyState
+            variant="empty"
+            title="Nenhuma corrida à espera de revisão"
+            description="As corridas marcadas pelo sistema aparecem aqui."
+          />
+        </Section>
+      ) : (
+        <Section>
+          <DataTable
+            columns={columns}
+            caption="Corridas à espera de revisão de tarifa"
+            state={{
+              isLoading: false,
+              isError: false,
+              isEmpty: false
+            }}
+            empty={{ title: 'Nenhuma corrida à espera de revisão' }}
+          >
+            {flagged.map(ride => (
+              <FareReviewRow
                 key={ride.id}
-                className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-5"
-              >
-                {/* Cabeçalho: que corrida, e porque está aqui */}
-                <div className="flex flex-row flex-wrap justify-between items-start gap-4">
-                  <div className="flex flex-col">
-                    <span className="text-sm font-mono text-gray-500 dark:text-gray-400">
-                      {ride.id}
-                    </span>
-                    <span className="text-base font-semibold text-dark dark:text-light">
-                      {ride.type ? RIDE_TYPE_LABELS[ride.type] : '—'}
-                      {ride.vehicle_type
-                        ? ` · ${VEHICLE_TYPE_LABELS[ride.vehicle_type]}`
-                        : ''}
-                    </span>
-                    <span className="text-xs text-gray-500 dark:text-gray-400">
-                      {ride.driver?.name ?? '— sem motorista —'} · concluída a{' '}
-                      {completedAt.date} às {completedAt.time}
-                    </span>
-                  </div>
+                ride={ride}
+                onOpen={() => setSelected(ride)}
+              />
+            ))}
+          </DataTable>
+        </Section>
+      )}
 
-                  {reviewed ? (
-                    <BadgeSimple label="Revista" color="green" />
-                  ) : (
-                    <BadgeSimple label="Por revisar" color="orange" />
-                  )}
-                </div>
-
-                {/* O motivo da distância, traduzido, com o que procurar */}
-                {porDistancia && distance && (
-                  <div className="p-4 rounded-md bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/50">
-                    <div className="flex flex-row items-start gap-2">
-                      <Info
-                        size={16}
-                        className="mt-0.5 text-amber-600 dark:text-amber-400 shrink-0"
-                      />
-                      <div className="flex flex-col gap-1">
-                        <span className="text-sm font-semibold text-dark dark:text-light">
-                          {distance.reason
-                            ? TRACK_UNRELIABLE_REASON_LABELS[distance.reason]
-                            : `Desvio de distância acima do limite (${distance.deviation_percent} %)`}
-                        </span>
-                        <span className="text-xs text-gray-600 dark:text-gray-300">
-                          {distance.reason
-                            ? TRACK_UNRELIABLE_REASON_HINTS[distance.reason]
-                            : 'A distância do percurso gravado afastou-se muito da estimada na cotação. Cobrou-se a real.'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* As marcas do servidor, com o nome cru quando a etiqueta
-                    ainda não existe: uma marca nova aparece, não desaparece */}
-                {(ride.review_flags ?? []).length > 0 && (
-                  <div className="flex flex-col gap-2">
-                    <div className="flex flex-row flex-wrap gap-2">
-                      {(ride.review_flags ?? []).map(flag => (
-                        <BadgeSimple
-                          key={flag}
-                          label={reviewFlagLabel(flag)}
-                          color="orange"
-                        />
-                      ))}
-                    </div>
-
-                    {/*
-                      O que cada marca quer dizer.
-
-                      ⚠️ **A etiqueta sozinha não serve a quem revê.** "Cobrada
-                      pela distância estimada" diz o quê e não diz o que fazer:
-                      a tarifa está errada, ou está certa e só não foi medida?
-                      São conversas diferentes com o passageiro, e essa
-                      diferença vivia no HANDOFF — que o operador não lê.
-                    */}
-                    <ul className="flex flex-col gap-1.5 rounded-lg bg-gray-50 p-3 dark:bg-gray-900/40">
-                      {(ride.review_flags ?? []).map(flag => {
-                        const explanation = reviewFlagExplanation(flag)
-                        const isForcedClose = flag === FORCED_CLOSE_FLAG
-                        const reason = isForcedClose
-                          ? closeReasons[ride.id as string]
-                          : undefined
-                        return (
-                          <li
-                            key={`exp-${flag}`}
-                            className="text-xs text-gray-600 dark:text-gray-300"
-                          >
-                            <span className="font-medium text-gray-800 dark:text-gray-100">
-                              {reviewFlagLabel(flag)}:
-                            </span>{' '}
-                            {explanation
-                              ? stripMarkdown(explanation)
-                              : 'Marca nova — ainda sem explicação escrita no painel.'}
-                            {isForcedClose && (
-                              <span className="mt-1 block">
-                                <span className="font-medium text-gray-800 dark:text-gray-100">
-                                  Motivo:
-                                </span>{' '}
-                                {reason === undefined
-                                  ? 'a ler a auditoria…'
-                                  : (reason ?? 'sem motivo registado na auditoria.')}
-                              </span>
-                            )}
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  </div>
-                )}
-
-                {/* A promoção que não pegou — antes dos números, porque é
-                    ela que os explica */}
-                {reservaFalhada && (
-                  <ReservationFailedNotice comparison={comparison} />
-                )}
-
-                {/* As distâncias, quando a tarifa as traz */}
-                {distance && (
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Figure
-                      label="Distância estimada"
-                      value={`${distance.estimated_km.toFixed(1)} km`}
-                      hint="da cotação"
-                    />
-                    <Figure
-                      label="Distância real"
-                      value={
-                        distance.tracked_km === null
-                          ? '— sem percurso —'
-                          : `${distance.tracked_km.toFixed(1)} km`
-                      }
-                      hint={
-                        signed === null
-                          ? undefined
-                          : `${signed > 0 ? '+' : ''}${signed} % face à estimada`
-                      }
-                      emphasis={signed !== null && Math.abs(signed) >= 40}
-                    />
-                  </div>
-                )}
-
-                {/* Os três números de cada lado */}
-                {comparison && <FareBreakdown comparison={comparison} />}
-
-                {distance && (
-                  <div className="grid gap-2 sm:grid-cols-2 text-xs text-gray-600 dark:text-gray-300">
-                    <span>
-                      <strong>Cobrou-se:</strong>{' '}
-                      {FARE_DISTANCE_SOURCE_LABELS[distance.source]} (
-                      {distance.used_km.toFixed(1)} km)
-                    </span>
-                    {distance.end_reference && (
-                      <span>
-                        <strong>Fim medido contra:</strong>{' '}
-                        {TRACK_END_REFERENCE_LABELS[distance.end_reference]}
-                      </span>
-                    )}
-                  </div>
-                )}
-
-                {/* O percurso, com os descartados a outra cor */}
-                <FareReviewMap ride={ride} />
-
-                <div className="flex flex-row flex-wrap items-center justify-between gap-3 pt-2 border-t border-gray-200 dark:border-gray-700">
-                  {reviewed ? (
-                    <span className="flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
-                      <CheckCircle2 size={16} />
-                      Revista por {ride.fare_reviewed_by}
-                      {ride.fare_reviewed_at
-                        ? ` a ${formatDateTimeFromFirestore(ride.fare_reviewed_at).date}`
-                        : ''}
-                    </span>
-                  ) : (
-                    <>
-                      <span className="text-xs text-gray-500 dark:text-gray-400">
-                        Marcar não altera a tarifa nem o que o motorista
-                        recebeu.
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleMarkReviewed(ride)}
-                        disabled={markFareReviewed.isPending}
-                        className="flex items-center justify-center gap-2 px-5 py-2 rounded-md bg-primary-500 text-white text-sm font-semibold hover:bg-primary-600 disabled:opacity-50"
-                      >
-                        <CheckCircle2 size={16} />
-                        Marcar como revista
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            )
-          })}
-        </div>
+      {open && (
+        <FareReviewDetail
+          ride={open}
+          closeReason={closeReasons[open.id as string]}
+          onMarkReviewed={handleMarkReviewed}
+          isMarking={markFareReviewed.isPending}
+          onClose={() => setSelected(null)}
+        />
       )}
 
       {!isLoadingRides && (
@@ -558,208 +477,3 @@ export function FareReviewPage() {
   )
 }
 
-/**
- * O cotado contra o cobrado, nos três números.
- *
- * O ecrã comparava só os totais. Desde as functions 1.4.0 os dois são
- * depois do desconto e a comparação está certa — **excepto numa reserva
- * falhada**, em que a cotação mostrou desconto e o fecho não aplicou nenhum:
- * a diferença aparecia como desvio de tarifa sem o ser.
- *
- * O destaque está no **bruto**, que é o que o motor produziu e não se mexe
- * com a promoção ter pegado: é essa a linha que diz se a tarifa se desviou.
- */
-function FareBreakdown({ comparison }: { comparison: FareComparison }) {
-  const { quoted, charged, grossDelta, discountNotApplied } = comparison
-
-  return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <MoneyColumn
-        title="Valor cotado"
-        subtitle="estimativa mostrada ao passageiro"
-        side={quoted}
-      />
-      <MoneyColumn
-        title="Valor cobrado"
-        subtitle="fechado pelo servidor"
-        side={charged}
-        // Um desvio no bruto é um desvio de tarifa. Um desconto que não pegou
-        // não é, e tem o seu próprio aviso em cima.
-        grossDelta={grossDelta}
-        discountMissing={discountNotApplied}
-      />
-    </div>
-  )
-}
-
-function MoneyColumn({
-  title,
-  subtitle,
-  side,
-  grossDelta,
-  discountMissing
-}: {
-  title: string
-  subtitle: string
-  side: { gross: number; discount: number; total: number } | null
-  grossDelta?: number | null
-  discountMissing?: boolean
-}) {
-  if (!side) {
-    return (
-      <div className="flex flex-col gap-1 p-4 rounded-md bg-gray-50 dark:bg-gray-800">
-        <span className="text-xs text-gray-500 dark:text-gray-400">
-          {title}
-        </span>
-        <span className="text-lg font-bold text-dark dark:text-light">—</span>
-        <span className="text-xs text-gray-500 dark:text-gray-400">
-          sem estimativa gravada
-        </span>
-      </div>
-    )
-  }
-
-  const desvioBruto =
-    grossDelta === null || grossDelta === undefined || grossDelta === 0
-      ? null
-      : `${grossDelta > 0 ? '+' : '−'}${formatKwanza(Math.abs(grossDelta))}`
-
-  return (
-    <div className="flex flex-col gap-2 p-4 rounded-md bg-gray-50 dark:bg-gray-800">
-      <div className="flex flex-col">
-        <span className="text-xs text-gray-500 dark:text-gray-400">
-          {title}
-        </span>
-        <span className="text-[10px] text-gray-400 dark:text-gray-500">
-          {subtitle}
-        </span>
-      </div>
-
-      <dl className="flex flex-col gap-1 text-sm">
-        <div className="flex flex-row justify-between">
-          <dt className="text-gray-600 dark:text-gray-300">Bruto</dt>
-          <dd
-            className={`font-mono ${
-              desvioBruto
-                ? 'font-bold text-amber-600 dark:text-amber-400'
-                : 'text-dark dark:text-light'
-            }`}
-          >
-            {formatKwanza(side.gross)}
-          </dd>
-        </div>
-
-        <div className="flex flex-row justify-between">
-          <dt className="text-gray-600 dark:text-gray-300">Desconto</dt>
-          <dd
-            className={`font-mono ${
-              discountMissing
-                ? 'font-bold text-amber-600 dark:text-amber-400'
-                : side.discount > 0
-                  ? 'text-green-700 dark:text-green-400'
-                  : 'text-gray-400 dark:text-gray-500'
-            }`}
-          >
-            {side.discount > 0 ? `−${formatKwanza(side.discount)}` : '—'}
-          </dd>
-        </div>
-
-        <div className="flex flex-row justify-between pt-1 border-t border-gray-200 dark:border-gray-700">
-          <dt className="font-semibold text-dark dark:text-light">Total</dt>
-          <dd className="font-mono font-bold text-dark dark:text-light">
-            {formatKwanza(side.total)}
-          </dd>
-        </div>
-      </dl>
-
-      {desvioBruto && (
-        <span className="text-xs text-amber-700 dark:text-amber-400">
-          {desvioBruto} no bruto face ao cotado
-        </span>
-      )}
-    </div>
-  )
-}
-
-/**
- * A reserva falhada, dita pelo nome.
- *
- * O desconto saiu entre cotar e criar a corrida: a promoção esgotou-se, o
- * `apply` não reservou, e a corrida nasceu com o preço cheio. O cliente viu
- * um número e pagou outro — e isto **não é um desvio de tarifa**, que era o
- * que o ecrã dizia antes.
- */
-function ReservationFailedNotice({
-  comparison
-}: {
-  comparison: FareComparison | null
-}) {
-  const perdido = comparison?.quoted?.discount ?? 0
-  // `=== 0` e não `!grossDelta`: `null` é "não há cotação para comparar", e
-  // isso não é o mesmo que "o bruto bate".
-  const brutoBate = comparison?.grossDelta === 0
-
-  return (
-    <div className="p-4 rounded-md bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800/50">
-      <div className="flex flex-row items-start gap-2">
-        <TicketPercent
-          size={16}
-          className="mt-0.5 text-purple-600 dark:text-purple-400 shrink-0"
-        />
-        <div className="flex flex-col gap-1">
-          <span className="text-sm font-semibold text-dark dark:text-light">
-            A promoção não pegou — reserva falhada
-          </span>
-          <span className="text-xs text-gray-600 dark:text-gray-300">
-            {perdido > 0 ? (
-              <>
-                A cotação mostrou <strong>{formatKwanza(perdido)}</strong> de
-                desconto e o fecho não aplicou nenhum: o código esgotou-se
-                entre a cotação e a criação da corrida.{' '}
-              </>
-            ) : (
-              <>
-                A corrida tem código promocional e não tem reserva
-                (`promotion_id` sem `promotion_usage_id`).{' '}
-              </>
-            )}
-            {brutoBate
-              ? 'Não é um desvio de tarifa — o bruto bate com o cotado.'
-              : 'Confirmar também o bruto: há diferença para além do desconto.'}{' '}
-            O <code>onRideCreated</code> avisa isto nos logs.
-          </span>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function Figure({
-  label,
-  value,
-  hint,
-  emphasis
-}: {
-  label: string
-  value: string
-  hint?: string
-  emphasis?: boolean
-}) {
-  return (
-    <div className="flex flex-col gap-1 p-3 rounded-md bg-gray-50 dark:bg-gray-800">
-      <span className="text-xs text-gray-500 dark:text-gray-400">{label}</span>
-      <span
-        className={`text-lg font-bold ${
-          emphasis
-            ? 'text-amber-600 dark:text-amber-400'
-            : 'text-dark dark:text-light'
-        }`}
-      >
-        {value}
-      </span>
-      {hint && (
-        <span className="text-xs text-gray-500 dark:text-gray-400">{hint}</span>
-      )}
-    </div>
-  )
-}

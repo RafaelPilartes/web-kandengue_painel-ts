@@ -1,147 +1,96 @@
 import React from 'react'
 import { rideChargeOnScreen } from '@/helpers/fareReview'
-import { motion } from 'framer-motion'
-import { FiEdit } from 'react-icons/fi'
-import { AiFillDelete } from 'react-icons/ai'
-import { BadgeSimple } from '../badge/BadgeSimple'
 import type { RideInterface } from '../../interfaces/IRide'
-import { getRideStatusLabel } from '../../utils/gettersLabels'
-import { ActionsMenu } from '../ActionsMenu'
-import { Eye } from 'lucide-react'
-import { formatDateTimeFromFirestore } from '@/utils/date'
-import { colorRideStatusSimple } from '@/utils/colorBy'
+import { DataRow } from '@/components/list/DataTable'
+import { Avatar } from '@/components/ui/avatar'
+import { StatusBadge } from '@/components/ui/status-badge'
 import { formatKwanza } from '@/utils/number'
 
 interface TableRowProps {
   rowItem: RideInterface
   openPageViewRow?: (id: string) => void
-  handleDeleteRow: (action: string) => void
-  openModalEditRow: (action: any) => void
+}
+
+/** Request date and time in the Angolan locale; "—" when the document has none. */
+function formatRequestedAt(value: unknown): string {
+  if (!value) return '—'
+  const date =
+    typeof (value as { toDate?: unknown }).toDate === 'function'
+      ? (value as { toDate: () => Date }).toDate()
+      : new Date(value as string | number | Date)
+  if (Number.isNaN(date.getTime())) return '—'
+  return `${date.toLocaleDateString('pt-AO', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
+  })} ${date.toLocaleTimeString('pt-AO', { hour: '2-digit', minute: '2-digit' })}`
 }
 
 const TableRow: React.FC<TableRowProps> = ({
   rowItem,
-  openPageViewRow,
-  openModalEditRow,
-  handleDeleteRow
+  openPageViewRow
 }) => {
   const charge = rideChargeOnScreen(rowItem)
 
+  const passenger = rowItem.user?.name || '—'
+  const driver = rowItem.driver?.name || 'Sem motorista'
+  const route = `${rowItem.pickup?.name || '—'} → ${rowItem.dropoff?.name || '—'}`
+
   return (
-    <motion.tr
-      initial={{ opacity: 0, x: -50 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: -50 }}
-      className="border-b dark:border-gray-700 hover:bg-gray-100/40 dark:hover:bg-gray-700/40 transition-all duration-300 cursor-pointer"
+    <DataRow
+      onOpen={() => openPageViewRow?.(rowItem.id as string)}
+      label={`Abrir a corrida de ${passenger}`}
     >
-      <td className="px-3 py-3 min-w-[6rem]">
-        <p>#{rowItem.id}</p>
-      </td>
-      <td className="px-3 py-3 min-w-[6rem]">
-        <div className="flex flex-row justify-start items-center gap-2">
-          <div className="relative w-9 h-9 overflow-hidden">
-            <img
-              className="w-full h-full object-cover rounded-full"
-              src={rowItem.user.photo || '/default-avatar.png'}
-              alt={rowItem.user.name}
-            />
-          </div>
-          <div className="flex flex-col justify-center items-start">
-            <span className="text-dark dark:text-light font-semibold text-sm">
-              {rowItem.user.name}
+      <td className="px-3 py-3">
+        <div
+          className="flex flex-row items-center justify-start gap-3"
+          title={`Código: ${rowItem.id}`}
+        >
+          <Avatar src={rowItem.user?.photo} alt={rowItem.user?.name} size="sm" />
+          {/*
+            ⚠️ The phone left this row on 2026-10-24: the API stopped writing
+            `user.phone` on the ride, and the number lives in
+            `rides/{id}/private/contacts`. In a table row that cost one read
+            per listed ride; the number is in the detail, which loads it.
+          */}
+          <div className="flex min-w-0 flex-col items-start">
+            <span className="text-sm font-semibold text-dark dark:text-light">
+              {passenger}
             </span>
-            {/*
-              ⚠️ O telefone saiu daqui a 2026-10-24: a API deixou de escrever
-              `user.phone` na corrida, e o número vive em
-              `rides/{id}/private/contacts`. Numa linha de tabela isso custava
-              uma leitura por corrida listada — o número está no detalhe, que
-              já carrega esse documento.
-            */}
+            <span
+              className={
+                rowItem.driver
+                  ? 'text-xs text-gray-500 dark:text-gray-400'
+                  : 'text-xs text-gray-400 dark:text-gray-500'
+              }
+            >
+              {rowItem.driver ? `Motorista: ${driver}` : driver}
+            </span>
           </div>
         </div>
       </td>
-      <td className="px-3 py-3 min-w-[6rem]">
-        <div className="flex flex-row justify-start items-center gap-2">
-          <div className="relative w-9 h-9 overflow-hidden">
-            <img
-              className="w-full h-full object-cover rounded-full"
-              src={rowItem.driver?.photo || '/default-avatar.png'}
-              alt={rowItem.driver?.name || 'Sem motorista'}
-            />
-          </div>
-          <div className="flex flex-col justify-center items-start">
-            <span className="text-dark dark:text-light font-semibold text-sm">
-              {rowItem.driver ? (
-                rowItem.driver.name
-              ) : (
-                <span className="text-gray-400 dark:text-gray-500 italic font-normal">
-                  Sem Motorista
-                </span>
-              )}
-            </span>
-            <span className="text-xs">{rowItem.driver?.email || '-'}</span>
-          </div>
-        </div>
+      <td className="px-3 py-3">
+        <StatusBadge domain="ride" value={rowItem.status} />
       </td>
-      <td className="px-3 py-3 min-w-[6rem]">
-        <BadgeSimple
-          color={colorRideStatusSimple(rowItem.status)}
-          label={getRideStatusLabel(rowItem.status)}
-        />
-      </td>
-
-      <td className="px-3 py-3 min-w-[6rem]">
-        <p>{rowItem.pickup.name}</p>
-      </td>
-
-      <td className="px-3 py-3 min-w-[6rem]">
-        <p>{rowItem.dropoff.name}</p>
-      </td>
-
-      <td className="px-3 py-3 min-w-[6rem]">
-        <p>{rowItem.distance}</p>
-      </td>
-
-      <td className="px-3 py-3 min-w-[6rem]">
+      <td className="px-3 py-3 whitespace-nowrap">
         {/*
-          ⚠️ O `fare` só existe depois do fecho; uma corrida a decorrer
-          mostrava 0 AOA. Ver `rideChargeOnScreen`.
+          ⚠️ The `fare` only exists after the close; a ride in progress used
+          to show 0 AOA. See `rideChargeOnScreen`.
         */}
-        <p>{formatKwanza(charge.total)}</p>
+        <p className="font-medium text-dark dark:text-light">
+          {formatKwanza(charge.total)}
+        </p>
         {charge.provisional && (
-          <p className="text-[10px] text-gray-400">a confirmar</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">a confirmar</p>
         )}
       </td>
-
-      <td className="px-3 py-3 min-w-[6rem]">
-        <p>{formatDateTimeFromFirestore(rowItem.created_at as any).date}</p>
+      <td className="px-3 py-3">{formatRequestedAt(rowItem.created_at)}</td>
+      <td className="px-3 py-3">
+        <span className="block max-w-[18rem] truncate" title={route}>
+          {route}
+        </span>
       </td>
-      <td className="px-3 py-3 min-w-[6rem]">
-        <div className="flex flex-row justify-start items-center gap-4">
-          <ActionsMenu
-            actions={[
-              {
-                icon: <Eye size={16} />,
-                label: 'Ver detalhes',
-                onClick: () => openPageViewRow?.(rowItem.id as string)
-              },
-              {
-                icon: <FiEdit size={16} />,
-                label: 'Editar',
-                onClick: () => openModalEditRow(rowItem)
-              },
-              {
-                icon: <AiFillDelete size={16} />,
-                label: 'Excluir',
-                onClick: () => handleDeleteRow(rowItem.id as string),
-                className:
-                  'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900'
-              }
-            ]}
-          />
-        </div>
-      </td>
-    </motion.tr>
+    </DataRow>
   )
 }
 

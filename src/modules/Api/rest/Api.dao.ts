@@ -20,6 +20,10 @@ class ApiDAO {
    * genérico a meio de uma aprovação de dinheiro.
    */
   private async authHeader(): Promise<Record<string, string>> {
+    // On a full page load the persisted admin (Zustand) is there at once, but
+    // Firebase restores its session asynchronously: until then `currentUser`
+    // is null and the request would go out without a token (401).
+    await auth.authStateReady()
     const user = auth.currentUser
     if (!user) return {}
 

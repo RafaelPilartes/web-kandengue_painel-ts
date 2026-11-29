@@ -2,7 +2,7 @@ import { Loader2 } from 'lucide-react'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { cn } from '@/lib/tailwind-merge'
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerSolid'
 type Size = 'sm' | 'md'
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -20,7 +20,8 @@ const variants: Record<Variant, string> = {
   ghost:
     'text-gray-700 hover:bg-gray-200/70 dark:text-gray-200 dark:hover:bg-gray-700',
   danger:
-    'border border-primary-200/40 text-primary-300 hover:bg-primary-50 dark:text-primary-100 dark:hover:bg-primary-900/40'
+    'border border-primary-200/40 text-primary-300 hover:bg-primary-50 dark:text-primary-100 dark:hover:bg-primary-900/40',
+  dangerSolid: 'bg-primary-300 text-white hover:bg-primary-400 active:bg-primary-600'
 }
 
 const sizes: Record<Size, string> = {

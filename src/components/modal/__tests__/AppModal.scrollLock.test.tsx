@@ -3,11 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { StrictMode, useState } from 'react'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 
-/*
- * `AppModal` calls `ReactModal.setAppElement('#root')` at import time. The
- * element has to exist before the import, otherwise react-modal warns on
- * every open and `aria-hidden` never lands anywhere.
- */
+/* `AppModal` hides `#root` from screen readers while open; the element must exist. */
 let AppModal: typeof import('../AppModal').AppModal
 let resetScrollLockForTests: typeof import('../AppModal').resetScrollLockForTests
 
@@ -151,5 +147,46 @@ describe('AppModal scroll lock', () => {
       fireEvent.click(screen.getByLabelText('Fechar'))
       expect(isScrollLocked()).toBe(false)
     }
+  })
+})
+
+describe('AppModal hides the app from screen readers', () => {
+  const rootHidden = () => document.getElementById('root')?.getAttribute('aria-hidden')
+
+  it('sets aria-hidden on #root while open and removes it on close', () => {
+    renderStrict(<OneModal />)
+    fireEvent.click(screen.getByText('abrir'))
+    expect(rootHidden()).toBe('true')
+
+    fireEvent.click(screen.getByLabelText('Fechar'))
+    expect(rootHidden()).toBeNull()
+  })
+
+  it('keeps it until the last of two stacked modals closes', () => {
+    renderStrict(<StackedModals />)
+    fireEvent.click(screen.getByText('abrir primeiro'))
+    fireEvent.click(screen.getByText('abrir segundo'))
+
+    fireEvent.click(screen.getAllByLabelText('Fechar')[1])
+    expect(rootHidden()).toBe('true')
+
+    fireEvent.click(screen.getAllByLabelText('Fechar')[0])
+    expect(rootHidden()).toBeNull()
+  })
+
+  it('does not leak when the modal is mounted already open', () => {
+    function Toggle() {
+      const [show, setShow] = useState(true)
+      return show ? (
+        <AppModal isOpen onClose={() => setShow(false)} title="Aberto">
+          <p>conteúdo</p>
+        </AppModal>
+      ) : null
+    }
+    renderStrict(<Toggle />)
+    expect(rootHidden()).toBe('true')
+
+    fireEvent.click(screen.getByLabelText('Fechar'))
+    expect(rootHidden()).toBeNull()
   })
 })

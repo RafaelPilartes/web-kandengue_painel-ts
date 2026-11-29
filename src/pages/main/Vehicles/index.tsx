@@ -1,12 +1,15 @@
 import { useState } from 'react'
-import { Spinner } from 'phosphor-react'
-import swal from 'sweetalert'
-import { Check, ExternalLink, X as XIcon } from 'lucide-react'
+import { Car } from 'lucide-react'
 
 // Components
-import { Breadcrumbs } from '@/components/Breadcrumbs'
+import { PageHeader } from '@/components/ui/page-header'
+import { Panel } from '@/components/ui/panel'
+import { FilterBar } from '@/components/ui/filter-bar'
+import { EmptyState } from '@/components/ui/empty-state'
+import { ReviewCard, ReviewGrid, ReviewGridSkeleton } from '@/components/review/ReviewCard'
+import { StatusBadge } from '@/components/ui/status-badge'
+import { showToast } from '@/utils/toasts'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
-import { BadgeSimple } from '@/components/badge/BadgeSimple'
 
 // Dados
 import {
@@ -19,13 +22,9 @@ import { useDriversByIds } from '@/hooks/useDriversByIds'
 import { useDocumentsByVehicleIds } from '@/hooks/useDocumentsByVehicleIds'
 import type { VehicleEntity } from '@/core/entities/Vehicle'
 import type { VehicleStatusEnumType } from '@/types/enum'
-import {
-  getDocumentStatusLabel,
-  getDocumentTypeLabel,
-  getVehicleStatusLabel
-} from '@/utils/gettersLabels'
 import { VEHICLE_TYPE_LABELS } from '@rafaelpilartes/kandengue-shared/constants'
-import { formatDateTimeFromFirestore } from '@/utils/date'
+import { useAccess } from '@/hooks/useAccess'
+import { VehicleReviewDrawer, formatReviewDate } from './VehicleReviewDrawer'
 
 /**
  * A fila de viaturas por validar.
@@ -42,6 +41,8 @@ export function VehiclesPage() {
     'under_analysis'
   )
 
+  const [openId, setOpenId] = useState<string>()
+  const { can } = useAccess()
   const { reviewVehicle } = useVehiclesActions()
   const list = useVehiclesList(status)
   const { data: count } = useVehiclesCount(status)
@@ -51,73 +52,31 @@ export function VehiclesPage() {
   const { driversById } = useDriversByIds(queue.map(v => v.user_id))
   const { documentsByVehicleId } = useDocumentsByVehicleIds(queue.map(v => v.id))
 
-  const itemsBreadcrumbs = [
-    { label: 'Início', to: '/' },
-    { label: 'Validação de Viaturas' }
-  ]
-
   async function handleValidate(vehicle: VehicleEntity) {
-    const willValidate = await swal({
-      title: `Validar a viatura ${vehicle.plate}?`,
-      text: 'A partir daí o motorista passa a poder receber corridas com ela.',
-      buttons: ['Cancelar', 'Validar'],
-      icon: 'warning'
-    })
-
-    if (!willValidate) return
-
     try {
       const result = await reviewVehicle.mutateAsync({
         id: vehicle.id,
         decision: 'validated'
       })
 
-      swal(
+      showToast(
+        result.changed ? 'success' : 'info',
         result.changed
-          ? 'Viatura validada'
-          : 'Esta viatura já estava validada',
-        { icon: result.changed ? 'success' : 'info' }
+          ? 'Viatura validada.'
+          : 'Esta viatura já estava validada.'
       )
+      setOpenId(undefined)
     } catch (error) {
-      swal('Erro ao validar', {
-        text:
-          error instanceof Error
-            ? error.message
-            : 'Houve algum erro durante a validação...',
-        icon: 'error'
-      })
+      showToast(
+        'error',
+        `Não foi possível validar a viatura. ${
+          error instanceof Error ? error.message : 'Tente de novo.'
+        }`
+      )
     }
   }
 
-  async function handleReject(vehicle: VehicleEntity) {
-    const willReject = await swal({
-      title: `Recusar a viatura ${vehicle.plate}?`,
-      text: 'O motivo fica visível ao motorista na app.',
-      content: {
-        element: 'textarea',
-        attributes: {
-          placeholder: 'Motivo da recusa — o que o motorista tem de corrigir',
-          rows: 4,
-          id: 'vehicle-rejection-reason'
-        }
-      },
-      buttons: ['Cancelar', 'Recusar'],
-      icon: 'warning',
-      dangerMode: true
-    })
-
-    if (!willReject) return
-
-    const textarea = document.getElementById(
-      'vehicle-rejection-reason'
-    ) as HTMLTextAreaElement | null
-    const reason = textarea?.value.trim()
-
-    if (!reason) {
-      swal('Erro!', 'Por favor, informe o motivo da recusa.', 'error')
-      return
-    }
-
+  async function handleReject(vehicle: VehicleEntity, reason: string) {
     try {
       const result = await reviewVehicle.mutateAsync({
         id: vehicle.id,
@@ -125,201 +84,131 @@ export function VehiclesPage() {
         reason
       })
 
-      swal(
-        result.changed ? 'Viatura recusada' : 'Esta viatura já estava recusada',
-        { icon: result.changed ? 'success' : 'info' }
+      showToast(
+        result.changed ? 'success' : 'info',
+        result.changed
+          ? 'Viatura recusada.'
+          : 'Esta viatura já estava recusada.'
       )
+      setOpenId(undefined)
     } catch (error) {
-      swal('Erro ao recusar', {
-        text:
-          error instanceof Error
-            ? error.message
-            : 'Houve algum erro durante a recusa...',
-        icon: 'error'
-      })
+      showToast(
+        'error',
+        `Não foi possível recusar a viatura. ${
+          error instanceof Error ? error.message : 'Tente de novo.'
+        }`
+      )
     }
   }
 
-  return (
-    <div className="w-full h-full flex flex-col gap-6">
-      <div className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-6">
-        <div className="flex flex-row justify-between items-center">
-          <h1 className="text-2xl font-bold text-dark dark:text-light">
-            Validação de Viaturas
-          </h1>
-          <Breadcrumbs items={itemsBreadcrumbs} />
-        </div>
-      </div>
+  const opened = queue.find(vehicle => vehicle.id === openId)
 
-      <div className="w-full grid gap-6 md:grid-cols-5">
-        <SelectSearchableCustom
-          name="status"
-          label="Estado"
-          defaultValue="under_analysis"
-          options={[
-            { value: '', label: 'Todos' },
-            { value: 'under_analysis', label: 'Em análise' },
-            { value: 'validated', label: 'Validado' },
-            { value: 'rejected', label: 'Rejeitado' }
-          ]}
-          onOptionChange={e =>
-            setStatus((e || undefined) as VehicleStatusEnumType | undefined)
-          }
-        />
-      </div>
+  return (
+    <div className="flex h-full w-full flex-col gap-6">
+      <PageHeader
+        title="Validação de viaturas"
+        description="Reveja as fotos e os documentos de cada viatura e decida se o motorista pode receber corridas com ela."
+        breadcrumbs={[{ label: 'Validação de viaturas' }]}
+      />
+
+      <FilterBar>
+        <div className="w-full min-w-[12rem] max-w-[16rem]">
+          <SelectSearchableCustom
+            name="status"
+            label="Estado"
+            defaultValue="under_analysis"
+            options={[
+              { value: '', label: 'Todos' },
+              { value: 'under_analysis', label: 'Em análise' },
+              { value: 'validated', label: 'Validado' },
+              { value: 'rejected', label: 'Rejeitado' }
+            ]}
+            onOptionChange={e =>
+              setStatus((e || undefined) as VehicleStatusEnumType | undefined)
+            }
+          />
+        </div>
+      </FilterBar>
 
       {loading ? (
-        <div className="w-full py-16 flex justify-center">
-          <Spinner size={28} className="text-primary-200 animate-spin" />
-        </div>
+        <ReviewGridSkeleton label="A carregar as viaturas…" />
+      ) : list.error && queue.length === 0 ? (
+        <Panel>
+          <EmptyState
+            variant="error"
+            title="Não foi possível ler as viaturas"
+            description="Verifique a ligação e tente de novo."
+            onRetry={() => void list.refetch()}
+          />
+        </Panel>
       ) : queue.length === 0 ? (
-        <div className="w-full p-10 rounded-md bg-light dark:bg-dark text-center text-sm text-gray-500 dark:text-gray-400">
-          Nenhuma viatura nesta fila.
-        </div>
+        <Panel>
+          <EmptyState
+            variant={status ? 'filtered' : 'empty'}
+            title="Nenhuma viatura nesta fila"
+            description={
+              status
+                ? 'Escolha outro estado para ver as restantes viaturas.'
+                : 'As viaturas submetidas pelos motoristas aparecem aqui.'
+            }
+          />
+        </Panel>
       ) : (
-        <div className="w-full grid gap-6 lg:grid-cols-2">
+        <ReviewGrid>
           {queue.map(vehicle => {
             const driver = driversById.get(vehicle.user_id)
-            const documents = documentsByVehicleId.get(vehicle.id) ?? []
-            const submittedAt = formatDateTimeFromFirestore(vehicle.created_at)
-            const isUnderAnalysis = vehicle.status === 'under_analysis'
-            const isRejected = vehicle.status === 'rejected'
+            const documentCount = (documentsByVehicleId.get(vehicle.id) ?? [])
+              .length
+            const plate = vehicle.plate || 'sem matrícula'
 
             return (
-              <div
+              <ReviewCard
                 key={vehicle.id}
-                className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-4"
-              >
-                <div className="flex flex-row justify-between items-start gap-4">
-                  <div className="flex flex-col">
-                    <span className="text-lg font-bold text-dark dark:text-light">
-                      {vehicle.plate || '— sem matrícula —'}
-                    </span>
-                    <span className="text-sm text-gray-600 dark:text-gray-300">
-                      {VEHICLE_TYPE_LABELS[vehicle.type]} ·{' '}
-                      {[vehicle.brand, vehicle.model, vehicle.color]
-                        .filter(Boolean)
-                        .join(' · ') || 'sem descritivo'}
-                    </span>
-                    <span className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                      {driver?.name ?? '— motorista não encontrado —'}
-                      {driver?.phone ? ` · ${driver.phone}` : ''}
-                    </span>
-                    <span className="text-xs text-gray-500 dark:text-gray-400">
-                      Submetida a {submittedAt.date} às {submittedAt.time}
-                    </span>
-                  </div>
-                  <BadgeSimple
-                    label={getVehicleStatusLabel(vehicle.status)}
-                    color={
-                      vehicle.status === 'validated'
-                        ? 'green'
-                        : isUnderAnalysis
-                        ? 'yellow'
-                        : 'red'
-                    }
-                  />
-                </div>
-
-                {/* Fotos: a da viatura, e as dos documentos que lhe pertencem */}
-                <div className="flex flex-row flex-wrap gap-3">
-                  {vehicle.image && (
-                    <a
-                      href={vehicle.image}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title="Foto da viatura"
-                      className="flex flex-col items-center gap-1"
-                    >
-                      <img
-                        src={vehicle.image}
-                        alt="Foto da viatura"
-                        loading="lazy"
-                        className="h-24 w-32 rounded object-cover border border-gray-200 dark:border-gray-700 hover:opacity-80"
-                      />
-                      <span className="text-xs text-gray-500 dark:text-gray-400">
-                        Viatura
-                      </span>
-                    </a>
-                  )}
-
-                  {documents.map(document => (
-                    <a
-                      key={document.id}
-                      href={document.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title={`${getDocumentTypeLabel(document.type)} — ${getDocumentStatusLabel(document.status)}`}
-                      className="flex flex-col items-center gap-1"
-                    >
-                      <img
-                        src={document.url}
-                        alt={getDocumentTypeLabel(document.type)}
-                        loading="lazy"
-                        className="h-24 w-32 rounded object-cover border border-gray-200 dark:border-gray-700 hover:opacity-80"
-                      />
-                      <span className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1">
-                        {getDocumentTypeLabel(document.type)}
-                        <ExternalLink size={12} />
-                      </span>
-                    </a>
-                  ))}
-
-                  {!vehicle.image && documents.length === 0 && (
-                    <span className="text-xs text-gray-400">
-                      Sem foto nem documentos submetidos
-                    </span>
-                  )}
-                </div>
-
-                {isRejected && vehicle.rejection_reason && (
-                  <div className="p-3 rounded-md bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/50">
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
-                      Motivo da recusa — é isto que o motorista vê na app
-                    </p>
-                    <p className="text-sm text-dark dark:text-light">
-                      {vehicle.rejection_reason}
-                    </p>
-                  </div>
-                )}
-
-                {/* Uma viatura validada não se retira por aqui: isso tira o
-                    motorista do dispatch e a API recusa-o. Uma recusada
-                    pode ser corrigida. */}
-                {vehicle.status !== 'validated' && (
-                  <div className="flex flex-row gap-3 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => handleValidate(vehicle)}
-                      disabled={reviewVehicle.isPending}
-                      className="flex-1 flex items-center justify-center gap-2 py-2 rounded-md bg-green-600 text-white text-sm font-semibold hover:bg-green-700 disabled:opacity-50"
-                    >
-                      <Check size={16} />
-                      Validar
-                    </button>
-                    {isUnderAnalysis && (
-                      <button
-                        type="button"
-                        onClick={() => handleReject(vehicle)}
-                        disabled={reviewVehicle.isPending}
-                        className="flex-1 flex items-center justify-center gap-2 py-2 rounded-md border border-red-500 text-red-600 dark:text-red-400 text-sm font-semibold hover:bg-red-50 dark:hover:bg-red-900/30 disabled:opacity-50"
-                      >
-                        <XIcon size={16} />
-                        Recusar
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
+                label={`Abrir a viatura ${plate}`}
+                thumbnail={vehicle.image || undefined}
+                icon={<Car size={28} aria-hidden="true" />}
+                title={plate}
+                subtitle={
+                  [
+                    VEHICLE_TYPE_LABELS[vehicle.type],
+                    [vehicle.brand, vehicle.model].filter(Boolean).join(' ')
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || 'sem descritivo'
+                }
+                meta={[
+                  `${driver?.name ?? '— motorista não encontrado —'}${
+                    driver?.phone ? ` · ${driver.phone}` : ''
+                  }`,
+                  `${documentCount} ${documentCount === 1 ? 'documento' : 'documentos'}`
+                ]}
+                status={<StatusBadge domain="vehicle" value={vehicle.status} />}
+                date={`Submetida a ${formatReviewDate(vehicle.created_at)}`}
+                onOpen={() => setOpenId(vehicle.id)}
+              />
             )
           })}
-        </div>
+        </ReviewGrid>
+      )}
+
+      {opened && (
+        <VehicleReviewDrawer
+          vehicle={opened}
+          driver={driversById.get(opened.user_id)}
+          documents={documentsByVehicleId.get(opened.id) ?? []}
+          canDecide={can('manage_vehicles')}
+          isPending={reviewVehicle.isPending}
+          onClose={() => setOpenId(undefined)}
+          onApprove={() => handleValidate(opened)}
+          onReject={reason => handleReject(opened, reason)}
+        />
       )}
 
       {!loading && (
         <ListFooter
           count={count}
           searching={false}
+          loadError={!!list.error && queue.length > 0}
           hasMore={!!list.hasNextPage}
           loadingMore={list.isFetchingNextPage}
           onLoadMore={() => list.fetchNextPage()}

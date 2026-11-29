@@ -24,7 +24,7 @@ export function InputFloatingLabel({
   return (
     <>
       <div className="w-full flex flex-col justify-center items-start">
-        <div className="relative flex flex-row justify-start items-center px-2.5 pb-2 pt-2 w-full rounded-lg appearance-none border dark:bg-gray-700 bg-gray-100/10 dark:border-gray-500/60 border-gray-300/60 ">
+        <div className="relative flex flex-row justify-start items-center px-2.5 pb-2 pt-2 w-full rounded-lg appearance-none border dark:bg-gray-700 bg-light dark:border-gray-500/60 border-gray-300 ">
           <span>{Icon && <Icon size={18} className="text-primary-200" />}</span>
           <Controller
             name={name}
@@ -34,6 +34,8 @@ export function InputFloatingLabel({
               <input
                 {...field}
                 {...inputProps}
+                // No default value yet (login form): never hand React `undefined`.
+                value={field.value ?? ''}
                 className={cn(
                   `text-sm w-full ${
                     Icon ? 'ml-2' : 'ml-0'

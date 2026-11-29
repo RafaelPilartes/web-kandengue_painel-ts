@@ -1,266 +1,265 @@
-import { useEffect, useState } from 'react'
-import { rideChargeOnScreen } from '@/helpers/fareReview'
+import { useEffect, useState } from "react";
+import { rideChargeOnScreen } from "@/helpers/fareReview";
 import {
-  useParams
+  useParams,
   // useNavigate
-} from 'react-router-dom'
-import { Spinner} from 'phosphor-react'
+} from "react-router-dom";
 
-// Components do teu projeto (ajusta imports conforme necessário)
-import { Avatar } from '@/components/ui/avatar'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
-import { ClipboardList, Mail, Phone, Wallet, XCircle } from 'lucide-react'
-import { RideDetailsDrawer } from './components/RideDetailsDrawer'
-import { useUsersActions } from '@/viewModels/UserViewModel'
-import type { UserInterface } from '@/interfaces/IUser'
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { ModalEditUser } from "./components/ModalEdit";
+import { DetailPage } from "@/components/ui/detail-page";
+import { DataTable, type DataTableColumn } from "@/components/list/DataTable";
+import { StatCard } from "@/components/ui/stat-card";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { Panel } from "@/components/ui/panel";
+import { routsNameMain } from "@/constants/routsName";
+import { ClipboardList, Mail, Pencil, Phone, Wallet, XCircle } from "lucide-react";
+import { RideDetailsDrawer } from "./components/RideDetailsDrawer";
+import { useUsersActions } from "@/viewModels/UserViewModel";
+import type { UserInterface } from "@/interfaces/IUser";
 import {
   personRidesFilter,
   usePassengerRideTotals,
   useRidesCount,
-  useRidesList
-} from '@/viewModels/RideViewModel'
-import { ListFooter } from '@/components/ListFooter'
-import type { RideInterface } from '@/interfaces/IRide'
-import { formatDateTimeFromFirestore } from '@/utils/date'
-import { formatMoney, formatKwanza } from '@/utils/number'
-import { Card } from '@/components/ui/card'
-import { getRideStatusLabel } from '@/utils/gettersLabels'
+  useRidesList,
+} from "@/viewModels/RideViewModel";
+import { ListFooter } from "@/components/ListFooter";
+import type { RideInterface } from "@/interfaces/IRide";
+import { formatDateTimeFromFirestore } from "@/utils/date";
+import { formatKwanza } from "@/utils/number";
 
 export function UserViewPage() {
-  const { clientId } = useParams<{ clientId: string }>()
+  const { clientId } = useParams<{ clientId: string }>();
   // const navigate = useNavigate()
 
-  const { fetchUserById } = useUsersActions()
+  const { fetchUserById } = useUsersActions();
 
   // Data
-  const [rowDataUser, setRowDataUser] = useState<UserInterface | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [missingId, setMissingId] = useState(false)
+  const [rowDataUser, setRowDataUser] = useState<UserInterface | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [missingId, setMissingId] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   // Header totals: aggregate reads instead of counting loaded rides.
-  const totals = usePassengerRideTotals(clientId)
+  const totals = usePassengerRideTotals(clientId);
   const canceledCount = useRidesCount(
-    clientId ? personRidesFilter('users', clientId, 'canceled') : undefined,
+    clientId ? personRidesFilter("users", clientId, "canceled") : undefined,
     undefined,
-    !!clientId
-  )
+    !!clientId,
+  );
 
-  const ridesFilters = clientId ? personRidesFilter('users', clientId) : {}
-  const rides = useRidesList({ filters: ridesFilters, enabled: !!clientId })
-  const ridesCount = useRidesCount(ridesFilters, undefined, !!clientId)
+  const ridesFilters = clientId ? personRidesFilter("users", clientId) : {};
+  const rides = useRidesList({ filters: ridesFilters, enabled: !!clientId });
+  const ridesCount = useRidesCount(ridesFilters, undefined, !!clientId);
 
   // Drawer state
-  const [selectedRide, setSelectedRide] = useState<RideInterface | null>(null)
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false)
+  const [selectedRide, setSelectedRide] = useState<RideInterface | null>(null);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
 
   useEffect(() => {
     if (!clientId) {
-      setMissingId(true)
-      setIsLoading(false)
-      return
+      setMissingId(true);
+      setIsLoading(false);
+      return;
     }
 
-    let cancelled = false
-    setMissingId(false)
-    setIsLoading(true)
-    setRowDataUser(null)
+    let cancelled = false;
+    setMissingId(false);
+    setLoadError(false);
+    setIsLoading(true);
+    setRowDataUser(null);
 
     fetchUserById(clientId)
-      .then(dataUser => {
-        if (cancelled) return
-        if (!dataUser) console.error('Erro ao buscar passageiro')
-        else setRowDataUser(dataUser)
+      .then((dataUser) => {
+        if (cancelled) return;
+        if (!dataUser) console.error("Passenger not found");
+        else setRowDataUser(dataUser);
       })
-      .catch(error => console.error('Erro ao buscar dados:', error))
+      .catch((error) => {
+        console.error("Failed to load the passenger:", error);
+        if (!cancelled) setLoadError(true);
+      })
       .finally(() => {
-        if (!cancelled) setIsLoading(false)
-      })
+        if (!cancelled) setIsLoading(false);
+      });
 
     return () => {
-      cancelled = true
-    }
+      cancelled = true;
+    };
     // `fetchUserById` is recreated on every render; the id is the real input.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clientId])
+  }, [clientId, reloadKey]);
 
-  if (isLoading) {
-    return (
-      <div className="w-full min-h-[60vh] flex flex-row items-center justify-center gap-4">
-        <span className="text-2xl text-gray-700 dark:text-gray-200">
-          Carregando dados do passageiro
-        </span>
-        <Spinner size={36} className="animate-spin text-primary-500" />
-      </div>
-    )
-  }
+  const columns: DataTableColumn[] = [
+    { key: "pickup", header: "Origem", width: "min-w-[12rem]" },
+    { key: "dropoff", header: "Destino", width: "min-w-[12rem]" },
+    { key: "fare", header: "Valor", align: "right" },
+    { key: "status", header: "Estado" },
+  ];
 
-  if (missingId || !rowDataUser) {
-    return (
-      <div className="p-8 text-center text-sm text-gray-600 dark:text-gray-300">
-        {missingId
-          ? 'Não foi fornecido o id do passageiro.'
-          : 'Passageiro não encontrado.'}
-      </div>
-    )
-  }
+  const openRide = (ride: RideInterface) => {
+    setSelectedRide(ride);
+    setIsDrawerOpen(true);
+  };
+
+  // The edit modal closes itself after saving; reload so the page shows the new data.
+  const handleEditOpenChange = (open: boolean) => {
+    setIsEditOpen(open);
+    if (!open) setReloadKey((k) => k + 1);
+  };
+
+  const memberSince = rowDataUser
+    ? formatDateTimeFromFirestore(rowDataUser.created_at as any).date
+    : undefined;
 
   return (
-    <div className="w-full flex flex-col gap-6">
-      
-      <RideDetailsDrawer 
-        ride={selectedRide} 
-        isOpen={isDrawerOpen} 
-        onClose={() => setIsDrawerOpen(false)} 
-      />
+    <DetailPage
+      title={rowDataUser?.name ?? "Passageiro"}
+      backTo={routsNameMain.users.passengers.index}
+      backLabel="Passageiros"
+      breadcrumbs={[
+        { label: "Utilizadores" },
+        { label: "Passageiros", to: routsNameMain.users.passengers.index },
+        { label: rowDataUser?.name ?? "Passageiro" },
+      ]}
+      meta={memberSince ? `Membro desde ${memberSince}` : undefined}
+      actions={
+        rowDataUser ? (
+          <Button
+            variant="secondary"
+            icon={<Pencil size={16} aria-hidden="true" />}
+            onClick={() => setIsEditOpen(true)}
+          >
+            Editar
+          </Button>
+        ) : undefined
+      }
+      loading={isLoading}
+      loadingLabel="A carregar os dados do passageiro…"
+      error={
+        loadError ? { onRetry: () => setReloadKey((k) => k + 1) } : undefined
+      }
+      notFound={!isLoading && (missingId || !rowDataUser)}
+      notFoundTitle="Passageiro não encontrado"
+    >
+      {rowDataUser && (
+        <>
+          <RideDetailsDrawer
+            ride={selectedRide}
+            isOpen={isDrawerOpen}
+            onClose={() => setIsDrawerOpen(false)}
+          />
 
-      {/* Header */}
-      <div className="w-full flex items-center gap-4 border-b border-gray-400 dark:border-gray-600 pb-4 max-w-s-640:flex-col">
-        {/* Top */}
-        <div className="w-full flex items-center justify-between gap-6 max-w-s-520:flex-col max-w-s-520:gap-4">
-          {/* Avatar */}
-          <div className="">
-            <Avatar
-              src={rowDataUser.photo}
-              fallback={rowDataUser.name
-                .split(' ')
-                .map(n => n[0])
-                .slice(0, 2)
-                .join('')}
-              alt="User"
-              size="xl"
+          {isEditOpen && (
+            <ModalEditUser
+              modalEditRowIsOpen={isEditOpen}
+              setModalEditRowIsOpen={handleEditOpenChange}
+              baseInfo={rowDataUser}
+            />
+          )}
+
+          <Panel>
+            <div className="flex flex-wrap items-center gap-4">
+              <Avatar
+                src={rowDataUser.photo}
+                fallback={rowDataUser.name
+                  .split(" ")
+                  .map((n) => n[0])
+                  .slice(0, 2)
+                  .join("")}
+                alt={rowDataUser.name}
+                size="xl"
+              />
+              <div className="flex flex-col gap-2 text-sm text-gray-600 dark:text-gray-300">
+                <span className="inline-flex items-center gap-2">
+                  <Phone size={14} aria-hidden="true" /> {rowDataUser.phone}
+                </span>
+                <span className="inline-flex items-center gap-2">
+                  <Mail size={14} aria-hidden="true" /> {rowDataUser.email}
+                </span>
+              </div>
+            </div>
+          </Panel>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <StatCard
+              label="Total gasto em corridas"
+              icon={<Wallet size={18} />}
+              value={totals.data ? formatKwanza(totals.data.spent) : "—"}
+              query={{
+                isLoading: totals.isLoading,
+                isError: totals.isError,
+                onRetry: () => void totals.refetch(),
+              }}
+            />
+            <StatCard
+              label="Corridas concluídas"
+              icon={<ClipboardList size={18} />}
+              value={`${totals.data?.n ?? "—"}`}
+              query={{
+                isLoading: totals.isLoading,
+                isError: totals.isError,
+                onRetry: () => void totals.refetch(),
+              }}
+            />
+            <StatCard
+              label="Corridas canceladas"
+              icon={<XCircle size={18} />}
+              value={`${canceledCount.data ?? "—"}`}
+              query={{
+                isLoading: canceledCount.isLoading,
+                isError: canceledCount.isError,
+                onRetry: () => void canceledCount.refetch(),
+              }}
             />
           </div>
 
-          {/* Content */}
-          <div className="w-full flex flex-col max-w-s-520:items-center">
-            {/* Name */}
-            <div className="w-full flex flex-row items-center gap-4 mb-4 max-w-s-640:gap-2 max-w-s-640:flex-col max-w-s-640:items-start max-w-s-640:mb-4 max-w-s-520:items-center">
-              <h2 className="text-2xl font-bold text-gray-800 dark:text-white">
-                {rowDataUser.name}
-              </h2>
-            </div>
-
-            {/* Contact */}
-            <div className="w-full text-xs flex flex-row flex-wrap gap-2 max-w-s-520:justify-center text-gray-600 dark:text-gray-300">
-              <div className="flex flex-row justify-start items-center gap-1">
-                <Phone size={14} /> {rowDataUser.phone}
-              </div>
-              <span className="hidden text-sm xs:inline">|</span>
-              <div className="flex flex-row justify-start items-center gap-1">
-                <Mail size={14} /> {rowDataUser.email}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Member */}
-        <div
-          className={`w-44 flex flex-col justify-center items-center py-2 px-3 text-xs font-normal rounded-full bg-red-200 text-red-600`}
-        >
-          Membro desde:
-          <span className="font-semibold">
-            {formatDateTimeFromFirestore(rowDataUser.created_at as any).date}
-          </span>
-        </div>
-      </div>
-
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card
-          title="Total gasto com corridas"
-          icon={<Wallet />}
-          value={totals.data ? formatKwanza(totals.data.spent) : '…'}
-        />
-        <Card
-          title="Corridas Concluídas"
-          icon={<ClipboardList />}
-          value={`${totals.data?.n ?? '…'}`}
-        />
-        <Card
-          title="Corridas Canceladas"
-          icon={<XCircle className="text-red-500" />}
-          value={`${canceledCount.data ?? '…'}`}
-        />
-      </div>
-
-      {/* Main content: responsive grid */}
-      <div className="w-full grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left/center: main tabs (span 2 on lg) */}
-        <div className="lg:col-span-2 flex flex-col gap-4">
-          <div className="w-full bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-lg p-4">
-            <Tabs defaultValue="rides">
-              <TabsList>
-                <TabsTrigger value="rides">Corridas</TabsTrigger>
-              </TabsList>
-
-              {/* Corridas */}
-              <TabsContent value="rides">
-                <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-md  dark:border-gray-700">
-                  <h4 className="text-sm font-semibold">Lista de Corridas</h4>
-                  <div className="mt-3 overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead className="text-xs text-gray-500 dark:text-gray-400">
-                        <tr>
-                          <th className="px-3 py-2">#</th>
-                          <th className="px-3 py-2">Passageiro</th>
-                          <th className="px-3 py-2">Origem</th>
-                          <th className="px-3 py-2">Destino</th>
-                          <th className="px-3 py-2">Valor</th>
-                          <th className="px-3 py-2">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {rides.items.length ? (
-                          rides.items.map((ride, idx) => (
-                          <tr
-                            key={ride.id}
-                            className="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800/50 cursor-pointer transition-colors"
-                            onClick={() => {
-                              setSelectedRide(ride)
-                              setIsDrawerOpen(true)
-                            }}
-                          >
-                            <td className="px-3 py-2 text-gray-700 dark:text-gray-200">
-                              {idx + 1}
-                            </td>
-                            <td className="px-3 py-2">{ride.user.name}</td>
-                            <td className="px-3 py-2">
-                              {ride.pickup.name ?? '-'}
-                            </td>
-                            <td className="px-3 py-2">
-                              {ride.dropoff.name ?? '-'}
-                            </td>
-                            <td className="px-3 py-2">
-                              {formatMoney(rideChargeOnScreen(ride).total)}
-                            </td>
-                            <td className="px-3 py-2">
-                              {getRideStatusLabel(ride.status)}
-                            </td>
-                          </tr>
-                          ))
-                        ) : (
-                          <tr>
-                            <td colSpan={6} className="text-center py-6">
-                              Nenhuma corrida encontrada.
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                  <ListFooter
-                    count={ridesCount.data}
-                    searching={false}
-                    hasMore={!!rides.hasNextPage}
-                    loadingMore={rides.isFetchingNextPage}
-                    onLoadMore={() => rides.fetchNextPage()}
-                  />
-                </div>
-              </TabsContent>
-            </Tabs>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
+          <Panel title="Corridas">
+            <DataTable
+              columns={columns}
+              caption="Corridas do passageiro"
+              state={{
+                isLoading: rides.isLoading,
+                isError: !!rides.error,
+                onRetry: () => void rides.refetch(),
+                isEmpty: rides.items.length === 0,
+              }}
+              empty={{ title: "Este passageiro ainda não tem corridas." }}
+            >
+              {rides.items.map((ride) => (
+                <tr
+                  key={ride.id}
+                  tabIndex={0}
+                  className="cursor-pointer transition-colors"
+                  onClick={() => openRide(ride)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") openRide(ride);
+                  }}
+                >
+                  <td className="px-3 py-3">{ride.pickup.name ?? "—"}</td>
+                  <td className="px-3 py-3">{ride.dropoff.name ?? "—"}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">
+                    {formatKwanza(rideChargeOnScreen(ride).total)}
+                  </td>
+                  <td className="px-3 py-3">
+                    <StatusBadge domain="ride" value={ride.status} />
+                  </td>
+                </tr>
+              ))}
+            </DataTable>
+            <ListFooter
+              count={ridesCount.data}
+              searching={false}
+              hasMore={!!rides.hasNextPage}
+              loadingMore={rides.isFetchingNextPage}
+              onLoadMore={() => rides.fetchNextPage()}
+            />
+          </Panel>
+        </>
+      )}
+    </DetailPage>
+  );
 }

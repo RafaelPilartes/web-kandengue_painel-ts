@@ -8,14 +8,20 @@ import { Spinner } from 'phosphor-react'
 import { RefreshCw } from 'lucide-react'
 import { showToast } from '@/utils/toasts'
 import { useAccess } from '@/hooks/useAccess'
+import { useConfirm } from '@/hooks/useConfirm'
+import { formatKwanza } from '@/utils/number'
 
 interface DriverProgressTrackerProps {
   driver_id: string
+  /** Shown in the payment confirmation. */
+  driverName?: string
 }
 
 export const DriverProgressTracker: React.FC<DriverProgressTrackerProps> = ({
-  driver_id
+  driver_id,
+  driverName
 }) => {
+  const confirm = useConfirm()
   const { activeMissions, isLoadingActiveMissions } = useActiveMissions()
   const { useDriverProgress, recalculateProgress, payMissionProgress } =
     useMissionsActions()
@@ -43,7 +49,7 @@ export const DriverProgressTracker: React.FC<DriverProgressTrackerProps> = ({
       } else {
         showToast(
           'success',
-          `Progresso recalculado: ${result.changed} de ${result.missions} missão(ões) actualizada(s).`
+          `Progresso recalculado: ${result.changed} de ${result.missions} missões actualizadas.`
         )
       }
 
@@ -67,8 +73,20 @@ export const DriverProgressTracker: React.FC<DriverProgressTrackerProps> = ({
   const handlePay = async (
     driver_id: string,
     mission_id: string,
-    type_paid: 'cash' | 'wallet'
+    type_paid: 'cash' | 'wallet',
+    reward: number
   ) => {
+    // Money, one click, no way back: the amount and the driver are asked first.
+    const confirmed = await confirm({
+      title: `Pagar ${formatKwanza(reward)} a ${driverName ?? 'este motorista'}?`,
+      description:
+        type_paid === 'cash'
+          ? 'O bónus da missão fica registado como pago em dinheiro.'
+          : 'O bónus da missão é creditado na carteira do motorista.',
+      confirmLabel: 'Pagar bónus'
+    })
+    if (!confirmed) return
+
     try {
       const result = await payMissionProgress.mutateAsync({
         driver_id,
@@ -76,7 +94,7 @@ export const DriverProgressTracker: React.FC<DriverProgressTrackerProps> = ({
         type_paid
       })
       if (result.paid) {
-        showToast('success', 'Pagamento registrado com sucesso!')
+        showToast('success', 'Pagamento registado.')
       } else {
         showToast('info', 'Esta missão já tinha sido paga.')
       }
@@ -97,7 +115,7 @@ export const DriverProgressTracker: React.FC<DriverProgressTrackerProps> = ({
     <div className="flex flex-col gap-6">
       <div className="flex justify-between items-center">
         <h4 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
-          Progresso das Missões Ativas
+          Progresso das missões activas
         </h4>
         {can('manage_missions') && (
         <button
@@ -109,7 +127,7 @@ export const DriverProgressTracker: React.FC<DriverProgressTrackerProps> = ({
             size={14}
             className={recalculateProgress.isPending ? 'animate-spin' : ''}
           />
-          Recalcular Progresso
+          Recalcular progresso
         </button>
         )}
       </div>
@@ -117,7 +135,7 @@ export const DriverProgressTracker: React.FC<DriverProgressTrackerProps> = ({
       {activeMissions.length === 0 ? (
         <div className="bg-gray-50 dark:bg-gray-800/50 rounded-xl p-8 text-center border-2 border-dashed border-gray-200 dark:border-gray-700">
           <p className="text-gray-500 dark:text-gray-400">
-            Nenhuma missão ativa no momento.
+            Nenhuma missão activa neste momento.
           </p>
         </div>
       ) : (
@@ -139,7 +157,7 @@ export const DriverProgressTracker: React.FC<DriverProgressTrackerProps> = ({
                 typePaid={progress?.type_paid}
                 onPay={
                   can('manage_wallet')
-                    ? type => handlePay(driver_id, mission.id!, type)
+                    ? type => handlePay(driver_id, mission.id!, type, mission.reward)
                     : undefined
                 }
               />

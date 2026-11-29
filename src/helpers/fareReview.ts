@@ -251,7 +251,8 @@ const REVIEW_FLAG_LABELS: Record<string, string> = {
   driver_ended_early: 'Terminada antes do destino',
   force_completed: 'Fecho forçado por um admin',
   completed_location_mismatch: 'Posição final em desacordo com o percurso',
-  fare_estimated_fallback: 'Cobrada pela distância estimada'
+  fare_estimated_fallback: 'Cobrada pela distância estimada',
+  arrival_far_from_pickup: 'Chegada longe do local de recolha'
 }
 
 /** A etiqueta da marca, ou o próprio nome dela se for nova. */
@@ -286,7 +287,9 @@ const REVIEW_FLAG_EXPLANATIONS: Record<string, string> = {
   completed_location_mismatch:
     'A posição final da corrida afastou-se do último ponto do percurso gravado: ou o percurso parou de gravar a meio, ou a corrida não acabou onde diz. As duas coisas mudam a distância cobrada.',
   fare_estimated_fallback:
-    'O percurso gravado não dava para medir (poucos pontos, um salto de GPS, o início longe da recolha), por isso cobrou-se a distância **estimada** da cotação. A tarifa está certa pelas regras e **não foi medida** — o motivo exacto está em `fare.distance.reason`.'
+    'O percurso gravado não dava para medir (poucos pontos, um salto de GPS, o início longe da recolha), por isso cobrou-se a distância **estimada** da cotação. A tarifa está certa pelas regras e **não foi medida** — o motivo exacto está na linha da distância, no resumo da tarifa.',
+  arrival_far_from_pickup:
+    'O motorista marcou a chegada longe do local de recolha pedido. Pode ser um passageiro que mudou o ponto de encontro, ou uma chegada marcada sem estar lá. Vale ver o mapa e, se for preciso, falar com os dois antes de aceitar a tarifa.'
 }
 
 /** The flag's explanation, or `null` when none has been written yet. */

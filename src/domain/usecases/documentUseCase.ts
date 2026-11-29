@@ -5,7 +5,8 @@ import { isFromDeletedAccount } from '@/core/entities/Document'
 import type { ListResponseType } from '@/interfaces/IApiResponse'
 import type {
   AggregateQuery,
-  FieldPath
+  FieldPath,
+  QueryOptions
 } from '@/core/interfaces/IBaseRepository'
 import type { DocumentDecisionResult } from '@/core/interfaces/IAdminDriverRepository'
 
@@ -38,6 +39,16 @@ export class DocumentUseCase extends BaseUseCase {
 
   private get repository() {
     return ApiRepository.documents
+  }
+
+  /** One cursor page (accounts deleted are hidden, so a page can come short). */
+  executeGetPage(
+    options: QueryOptions<DocumentEntity>
+  ): Promise<ListResponseType<DocumentEntity[]>> {
+    return this.run('getPage', async () => {
+      const { data, pagination } = await this.repository.getAll(options)
+      return { data: withoutDeletedAccounts(data), pagination }
+    })
   }
 
   /** Server count; unlike the page reads it does not hide deleted accounts. */

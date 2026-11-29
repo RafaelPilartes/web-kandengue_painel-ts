@@ -1,326 +1,285 @@
-import { AppModal } from '@/components/modal/AppModal'
-import { Button } from '@/components/ui/button'
-import { TextAreaField } from '@/components/ui/field'
-import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Check, X, DollarSign } from 'lucide-react'
-import { Spinner } from 'phosphor-react'
-import { Breadcrumbs } from '@/components/Breadcrumbs'
+import { useParams } from 'react-router-dom'
+import { DollarSign } from 'lucide-react'
 import { routsNameMain } from '@/constants/routsName'
-import { useWithdrawalDetailViewModel, useWithdrawalsActions } from '@/viewModels/WithdrawalViewModel'
-import { formatMoney } from '@/utils/number'
+import {
+  useWithdrawalDetailViewModel,
+  useWithdrawalsActions
+} from '@/viewModels/WithdrawalViewModel'
+import { formatKwanza } from '@/utils/number'
+import { formatDateTimePtAo } from '@/utils/formatDateTime'
 import { showToast } from '@/utils/toasts'
+import { useConfirm } from '@/hooks/useConfirm'
+import { CopyIdButton } from '@/components/CopyIdButton'
+import { PersonName } from '@/components/ui/entity-name'
+import { DetailPage } from '@/components/ui/detail-page'
+import { Section } from '@/components/ui/panel'
+import { Button } from '@/components/ui/button'
+import { StatusBadge } from '@/components/ui/status-badge'
+import { DataTable, type DataTableColumn } from '@/components/list/DataTable'
+import { ReviewDecisionBar } from '@/components/review/ReviewDecisionBar'
+import { WITHDRAWAL_REJECTION_PRESETS } from '@/constants/reviewReasons'
+
+const earningColumns: DataTableColumn[] = [
+  { key: 'ride', header: 'Corrida', width: 'min-w-[6rem]' },
+  { key: 'promotion', header: 'Promoção', width: 'min-w-[6rem]' },
+  { key: 'type', header: 'Tipo de recompensa', width: 'min-w-[8rem]' },
+  { key: 'amount', header: 'Valor', width: 'min-w-[7rem]' },
+  { key: 'status', header: 'Estado', width: 'min-w-[8rem]' },
+  { key: 'created', header: 'Criado em', width: 'min-w-[10rem]' }
+]
+
+function failureMessage(action: string, err: unknown) {
+  const reason = err instanceof Error && err.message ? `: ${err.message}` : ''
+  return `Não foi possível ${action} o saque${reason}. Tente outra vez.`
+}
 
 export function WithdrawalDetailsPage() {
   const { withdrawalId } = useParams<{ withdrawalId: string }>()
-  const navigate = useNavigate()
+  const confirm = useConfirm()
 
-  const { withdrawal, earnings, isLoading } =
+  const { withdrawal, earnings, isLoading, error, refetch } =
     useWithdrawalDetailViewModel(withdrawalId)
   const { approve, reject, markAsPaid } = useWithdrawalsActions()
-
-  const [rejectModalOpen, setRejectModalOpen] = useState(false)
-  const [rejectReason, setRejectReason] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-
-  const items = [
-    { label: 'Painel', to: routsNameMain.home },
-    {
-      label: 'Saques de referência',
-      to: routsNameMain.referral.withdrawals.index
-    },
-    { label: withdrawalId ?? '' }
-  ]
-
-  if (isLoading) {
-    return (
-      <div className="flex justify-center py-20">
-        <Spinner size={48} className="animate-spin text-primary-500" />
-      </div>
-    )
-  }
-
-  if (!withdrawal) {
-    return (
-      <div className="py-20 text-center text-gray-500">
-        Saque não encontrado.
-      </div>
-    )
-  }
+  const submitting =
+    approve.isPending || reject.isPending || markAsPaid.isPending
 
   const handleApprove = async () => {
-    setSubmitting(true)
+    if (!withdrawal) return
+    const amount = formatKwanza(withdrawal.total_amount)
+
     try {
       const result = await approve.mutateAsync(withdrawal.id)
-
       if (result.changed) {
-        showToast('success', 'Saque aprovado')
+        showToast('success', `Saque de ${amount} aprovado.`)
       } else {
-        // A API é idempotente: repetir não muda nada — outro admin já
-        // aprovou este saque entretanto.
-        showToast('info', 'Este saque já tinha sido aprovado')
+        // The API is idempotent: repeating changes nothing, another admin
+        // already approved this withdrawal in the meantime.
+        showToast('info', 'Este saque já tinha sido aprovado.')
       }
-    } catch (err: any) {
-      showToast('error', err.message)
-    } finally {
-      setSubmitting(false)
+    } catch (err) {
+      showToast('error', failureMessage('aprovar', err))
     }
   }
 
-  const handleConfirmReject = async () => {
-    if (!rejectReason.trim()) {
-      showToast('error', 'Informa o motivo da rejeição')
-      return
-    }
-    setSubmitting(true)
-    try {
-      const result = await reject.mutateAsync({
-        id: withdrawal.id,
-        reason: rejectReason.trim()
-      })
+  const handleReject = async (reason: string) => {
+    if (!withdrawal) return
 
-      if (result.changed) {
+    try {
+      const outcome = await reject.mutateAsync({
+        id: withdrawal.id,
+        reason
+      })
+      if (outcome.changed) {
         showToast(
           'success',
-          `Saque rejeitado e ${result.revertedEarnings} earnings revertidos`
+          `Saque rejeitado. ${outcome.revertedEarnings} ganhos voltaram a pendente.`
         )
       } else {
-        // A API é idempotente: repetir não muda nada — outro admin já
-        // rejeitou este saque entretanto.
-        showToast('info', 'Este saque já tinha sido rejeitado')
+        // The API is idempotent: another admin already rejected it.
+        showToast('info', 'Este saque já tinha sido rejeitado.')
       }
-      setRejectModalOpen(false)
-      setRejectReason('')
-    } catch (err: any) {
-      showToast('error', err.message)
-    } finally {
-      setSubmitting(false)
+    } catch (err) {
+      showToast('error', failureMessage('rejeitar', err))
     }
   }
 
   const handleMarkAsPaid = async () => {
-    if (!window.confirm('Confirma que o pagamento foi efetuado ao utilizador?'))
-      return
-    setSubmitting(true)
-    try {
-      const result = await markAsPaid.mutateAsync(withdrawal.id)
+    if (!withdrawal) return
+    const amount = formatKwanza(withdrawal.total_amount)
+    const confirmed = await confirm({
+      title: `Marcar o saque de ${amount} como pago?`,
+      description:
+        'Confirme que o pagamento já foi efectuado ao titular da conta.',
+      confirmLabel: 'Marcar como pago'
+    })
+    if (!confirmed) return
 
-      if (result.changed) {
+    try {
+      const outcome = await markAsPaid.mutateAsync(withdrawal.id)
+      if (outcome.changed) {
         showToast(
           'success',
-          `Saque marcado como pago (${result.paidEarnings} earnings)`
+          `Saque marcado como pago. ${outcome.paidEarnings} ganhos pagos.`
         )
       } else {
-        // A API é idempotente: repetir não muda nada — outro admin já
-        // marcou este saque como pago entretanto.
-        showToast('info', 'Este saque já tinha sido marcado como pago')
+        // The API is idempotent: another admin already marked it as paid.
+        showToast('info', 'Este saque já tinha sido marcado como pago.')
       }
-    } catch (err: any) {
-      showToast('error', err.message)
-    } finally {
-      setSubmitting(false)
+    } catch (err) {
+      showToast('error', failureMessage('marcar como pago', err))
     }
   }
 
-  const canApprove = withdrawal.status === 'pending'
-  const canReject = ['pending', 'approved'].includes(withdrawal.status)
-  // A API só paga um saque `approved` — pagar directo de `pending` saltaria
-  // o passo de aprovação e a segregação de funções que ele dá.
-  const canPay = withdrawal.status === 'approved'
+  const canApprove = withdrawal?.status === 'pending'
+  const canReject =
+    !!withdrawal && ['pending', 'approved'].includes(withdrawal.status)
+  // The API only pays an `approved` withdrawal: paying straight from `pending`
+  // would skip the approval step and the segregation of duties it gives.
+  const canPay = withdrawal?.status === 'approved'
 
   return (
-    <div className="w-full flex flex-col gap-6">
-      <Breadcrumbs items={items} />
+    <DetailPage
+      title="Saque de referência"
+      backTo={routsNameMain.referral.withdrawals.index}
+      backLabel="Saques de referência"
+      breadcrumbs={[
+        { label: 'Referência' },
+        { label: 'Saques', to: routsNameMain.referral.withdrawals.index },
+        { label: 'Detalhe do saque' }
+      ]}
+      status={
+        withdrawal && <StatusBadge domain="withdrawal" value={withdrawal.status} />
+      }
+      meta={withdrawal && `Pedido em ${formatDateTimePtAo(withdrawal.created_at)}`}
+      loading={isLoading}
+      loadingLabel="A carregar o saque…"
+      error={error ? { onRetry: () => void refetch() } : undefined}
+      notFound={!isLoading && !withdrawal}
+      notFoundTitle="Saque não encontrado"
+    >
+      {withdrawal && (
+        <>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <Section title="Resumo">
+              <p className="text-3xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                {formatKwanza(withdrawal.total_amount)}
+              </p>
+              <dl className="flex flex-col gap-1 text-sm text-gray-600 dark:text-gray-300">
+                <div>
+                  Pedido em {formatDateTimePtAo(withdrawal.created_at)}
+                </div>
+                {withdrawal.reviewed_at && (
+                  <div>Revisto em {formatDateTimePtAo(withdrawal.reviewed_at)}</div>
+                )}
+                {withdrawal.paid_at && (
+                  <div>Pago em {formatDateTimePtAo(withdrawal.paid_at)}</div>
+                )}
+              </dl>
+              {withdrawal.admin_notes && (
+                <div className="rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/30 dark:text-red-200">
+                  <p className="font-semibold">Motivo da rejeição</p>
+                  <p>{withdrawal.admin_notes}</p>
+                </div>
+              )}
+            </Section>
 
-      <div className="flex items-center gap-3">
-        <button
-          onClick={() => navigate(-1)}
-          className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
-        >
-          <ArrowLeft size={20} />
-        </button>
-        <h2 className="text-2xl font-bold text-gray-800 dark:text-white">
-          Detalhe do saque
-        </h2>
-      </div>
+            <Section title="Dados bancários">
+              <dl className="flex flex-col gap-3 text-sm">
+                <Item label="Banco">{withdrawal.payment_details.bank_name}</Item>
+                <Item label="Número da conta">
+                  <span className="font-mono">
+                    {withdrawal.payment_details.account_number}
+                  </span>
+                </Item>
+                <Item label="Titular">
+                  {withdrawal.payment_details.account_holder}
+                </Item>
+                <Item label="Utilizador">
+                  <PersonName collections={['users', 'drivers']} id={withdrawal.user_id} showId />
+                </Item>
+              </dl>
+            </Section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Resumo */}
-        <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl border border-gray-100 dark:border-gray-700">
-          <h3 className="text-sm uppercase font-semibold text-gray-500 mb-4">
-            Resumo
-          </h3>
-          <p className="text-3xl font-bold text-green-600">
-            {formatMoney(withdrawal.total_amount)}
-          </p>
-          <p className="text-xs text-gray-500 mt-1">
-            Status: <span className="font-semibold">{withdrawal.status}</span>
-          </p>
-          <p className="text-xs text-gray-500">
-            Criado em: {withdrawal.created_at.toLocaleString('pt-PT')}
-          </p>
-          {withdrawal.reviewed_at && (
-            <p className="text-xs text-gray-500">
-              Revisto em: {withdrawal.reviewed_at.toLocaleString('pt-PT')}
-            </p>
-          )}
-          {withdrawal.paid_at && (
-            <p className="text-xs text-gray-500">
-              Pago em: {withdrawal.paid_at.toLocaleString('pt-PT')}
-            </p>
-          )}
-          {withdrawal.admin_notes && (
-            <div className="mt-4 p-3 bg-red-50 rounded-lg text-sm text-red-700">
-              <p className="font-semibold">Motivo da rejeição:</p>
-              <p>{withdrawal.admin_notes}</p>
-            </div>
-          )}
-        </div>
-
-        {/* Dados bancários */}
-        <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl border border-gray-100 dark:border-gray-700">
-          <h3 className="text-sm uppercase font-semibold text-gray-500 mb-4">
-            Dados bancários
-          </h3>
-          <dl className="space-y-3 text-sm">
-            <div>
-              <dt className="text-gray-500">Banco</dt>
-              <dd className="font-semibold text-gray-800 dark:text-white">
-                {withdrawal.payment_details.bank_name}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-gray-500">Número de conta</dt>
-              <dd className="font-mono text-gray-800 dark:text-white">
-                {withdrawal.payment_details.account_number}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-gray-500">Titular</dt>
-              <dd className="font-semibold text-gray-800 dark:text-white">
-                {withdrawal.payment_details.account_holder}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-gray-500">User ID</dt>
-              <dd className="font-mono text-xs text-gray-800 dark:text-white break-all">
-                {withdrawal.user_id}
-              </dd>
-            </div>
-          </dl>
-        </div>
-
-        {/* Ações */}
-        <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl border border-gray-100 dark:border-gray-700">
-          <h3 className="text-sm uppercase font-semibold text-gray-500 mb-4">
-            Ações
-          </h3>
-          {withdrawal.status === 'pending' && (
-            <p className="text-sm text-gray-500 mb-4">
-              Aprova o saque antes de o marcar como pago.
-            </p>
-          )}
-          <div className="flex flex-col gap-2">
-            <button
-              disabled={!canApprove || submitting}
-              onClick={handleApprove}
-              className="flex items-center justify-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg disabled:opacity-40"
+            <Section
+              title="Decisão"
+              description={
+                withdrawal.status === 'pending'
+                  ? 'Aprove o saque antes de o marcar como pago.'
+                  : undefined
+              }
             >
-              <Check size={16} /> Aprovar
-            </button>
-            <button
-              disabled={!canPay || submitting}
-              onClick={handleMarkAsPaid}
-              className="flex items-center justify-center gap-2 bg-green-600 text-white px-4 py-2.5 rounded-lg disabled:opacity-40"
-            >
-              <DollarSign size={16} /> Marcar como pago
-            </button>
-            <button
-              disabled={!canReject || submitting}
-              onClick={() => setRejectModalOpen(true)}
-              className="flex items-center justify-center gap-2 bg-red-600 text-white px-4 py-2.5 rounded-lg disabled:opacity-40"
-            >
-              <X size={16} /> Rejeitar
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Earnings ligados */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700">
-        <h3 className="px-6 py-4 text-lg font-semibold text-gray-800 dark:text-white border-b border-gray-100 dark:border-gray-700">
-          Ganhos incluídos ({earnings.length})
-        </h3>
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-sm">
-            <thead className="bg-gray-50 dark:bg-gray-700/50">
-              <tr className="text-left text-gray-600 dark:text-gray-300">
-                <th className="px-4 py-3">Promoção</th>
-                <th className="px-4 py-3">Ride</th>
-                <th className="px-4 py-3">Tipo</th>
-                <th className="px-4 py-3">Valor</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Criado</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-              {earnings.map(e => (
-                <tr
-                  key={e.id}
-                  className="text-gray-800 dark:text-gray-200"
+              <div className="flex flex-wrap items-center gap-2">
+                {(canApprove || canReject) && (
+                  <ReviewDecisionBar
+                    decision={{
+                      approveLabel: 'Aprovar saque',
+                      rejectLabel: 'Rejeitar saque',
+                      approveConfirm: {
+                        title: `Aprovar o saque de ${formatKwanza(withdrawal.total_amount)} para ${withdrawal.payment_details.account_holder}?`,
+                        description:
+                          'Depois de aprovado, o saque fica pronto para ser pago ao titular da conta.'
+                      },
+                      approveDisabled: !canApprove,
+                      rejectConfirm: {
+                        title: `Rejeitar o saque de ${formatKwanza(withdrawal.total_amount)}?`,
+                        description: 'Os ganhos incluídos voltam a “pendente”.'
+                      },
+                      reasonHint:
+                        'Fica no registo do painel; o utilizador não o vê na app.',
+                      presets: WITHDRAWAL_REJECTION_PRESETS,
+                      onApprove: handleApprove,
+                      onReject: handleReject,
+                      isPending: submitting
+                    }}
+                  />
+                )}
+                <Button
+                  variant="secondary"
+                  icon={<DollarSign size={16} aria-hidden="true" />}
+                  disabled={!canPay || submitting}
+                  onClick={() => void handleMarkAsPaid()}
                 >
-                  <td className="px-4 py-3 font-mono text-xs">
-                    {e.promotion_id}
+                  Marcar como pago
+                </Button>
+              </div>
+            </Section>
+          </div>
+
+          <Section>
+            <h2 className="text-lg font-semibold text-dark dark:text-light">
+              Ganhos incluídos ({earnings.length})
+            </h2>
+            <DataTable
+              columns={earningColumns}
+              caption="Ganhos incluídos neste saque"
+              state={{
+                isLoading: false,
+                isError: false,
+                isEmpty: earnings.length === 0
+              }}
+              empty={{ title: 'Este saque não tem ganhos associados' }}
+            >
+              {earnings.map(e => (
+                <tr key={e.id} className="transition-colors">
+                  <td className="px-3 py-3">
+                    <CopyIdButton value={e.ride_id} label="ID da corrida" />
                   </td>
-                  <td className="px-4 py-3 font-mono text-xs">
-                    {e.ride_id.slice(0, 12)}…
+                  <td className="px-3 py-3">
+                    <CopyIdButton value={e.promotion_id} label="ID da promoção" />
                   </td>
-                  <td className="px-4 py-3">{e.reward_type}</td>
-                  <td className="px-4 py-3 font-semibold">
-                    {formatMoney(e.reward_amount)}
+                  <td className="px-3 py-3">
+                    <StatusBadge domain="rewardType" value={e.reward_type} />
                   </td>
-                  <td className="px-4 py-3 text-xs">{e.status}</td>
-                  <td className="px-4 py-3 text-xs">
-                    {e.created_at.toLocaleString('pt-PT')}
+                  <td className="px-3 py-3 whitespace-nowrap font-semibold">
+                    {formatKwanza(e.reward_amount)}
+                  </td>
+                  <td className="px-3 py-3">
+                    <StatusBadge domain="referralEarning" value={e.status} />
+                  </td>
+                  <td className="px-3 py-3 whitespace-nowrap text-xs">
+                    {formatDateTimePtAo(e.created_at)}
                   </td>
                 </tr>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+            </DataTable>
+          </Section>
+        </>
+      )}
+    </DetailPage>
+  )
+}
 
-      <AppModal
-        isOpen={rejectModalOpen}
-        onClose={() => setRejectModalOpen(false)}
-        variant="center"
-        size="sm"
-        title="Rejeitar saque"
-        description='Os ganhos voltam a "pendente".'
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setRejectModalOpen(false)}>
-              Cancelar
-            </Button>
-            <Button
-              onClick={handleConfirmReject}
-              loading={submitting}
-              disabled={!rejectReason.trim()}
-            >
-              Confirmar rejeição
-            </Button>
-          </>
-        }
-      >
-        <TextAreaField
-          label="Motivo da rejeição"
-          value={rejectReason}
-          onChange={e => setRejectReason(e.target.value)}
-          rows={4}
-          autoFocus
-          placeholder="Ex.: dados bancários inválidos…"
-        />
-      </AppModal>
+function Item({
+  label,
+  children
+}: {
+  label: string
+  children: React.ReactNode
+}) {
+  return (
+    <div>
+      <dt className="text-gray-500 dark:text-gray-400">{label}</dt>
+      <dd className="font-semibold text-dark dark:text-light">{children || '—'}</dd>
     </div>
   )
 }

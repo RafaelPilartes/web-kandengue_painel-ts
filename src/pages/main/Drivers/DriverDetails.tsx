@@ -1,31 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import { rideChargeOnScreen } from '@/helpers/fareReview'
-import swal from 'sweetalert'
-import {
-  useParams
-  // useNavigate
-} from 'react-router-dom'
-import { Spinner, Star } from 'phosphor-react'
+import { useNavigate, useParams } from 'react-router-dom'
 
 // Components do teu projeto (ajusta imports conforme necessário)
 import { Avatar } from '@/components/ui/avatar'
-import { AppModal } from '@/components/modal/AppModal'
 import { Button } from '@/components/ui/button'
-import { TextAreaField, TextField } from '@/components/ui/field'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { DetailTabs } from '@/components/ui/tabs'
+import { DataRow, DataTable } from '@/components/list/DataTable'
+import { EmptyState } from '@/components/ui/empty-state'
+import { DetailPage } from '@/components/ui/detail-page'
+import { StatCard } from '@/components/ui/stat-card'
+import { StatusBadge } from '@/components/ui/status-badge'
+import { Section } from '@/components/ui/panel'
+import { CopyField } from '@/components/CopyField'
+import { useConfirm } from '@/hooks/useConfirm'
+import { routsNameMain } from '@/constants/routsName'
 import {
   Car,
-  Check,
   CircleFadingArrowUp,
   ClipboardList,
-  Download,
   FileText,
   Hash,
-  Mail,
-  Phone,
+  Pencil,
   Wallet,
-  Wallet2,
-  XIcon
+  Wallet2
 } from 'lucide-react'
 import {
   useDriverHeaderCounts,
@@ -50,8 +48,7 @@ import {
 } from '@/core/interfaces/IAdminDriverRepository'
 import {
   type DocumentWithValidity,
-  endOfDayInLuanda,
-  isExpired,
+  idCardSiblings,
   validityLabel
 } from '@/helpers/documentValidity'
 import { RIDE_TYPE_LABELS } from '@rafaelpilartes/kandengue-shared/constants'
@@ -65,8 +62,7 @@ import {
 } from '@/viewModels/RideViewModel'
 import { ListFooter } from '@/components/ListFooter'
 import { formatDateTimeFromFirestore } from '@/utils/date'
-import { formatMoney, formatKwanza } from '@/utils/number'
-import { Card } from '@/components/ui/card'
+import { formatKwanza } from '@/utils/number'
 import {
   useTransactionsCount,
   useTransactionsList
@@ -76,26 +72,28 @@ import {
   useWalletTopupRequestsList
 } from '@/viewModels/WalletTopupRequestViewModel'
 import { showToast, showToastLoading, updateToast } from '@/utils/toasts'
+import { useAccess } from '@/hooks/useAccess'
 import {
-  getDocumentStatusLabel,
   getDocumentTypeLabel,
-  getRideStatusLabel,
   getUserStatusLabel,
-  getVehicleStatusLabel,
-  getWalletTopupMethodTypeLabel,
-  getWalletTopupStatusLabel
+  getVehicleTypeLabel,
+  getWalletTopupMethodTypeLabel
 } from '@/utils/gettersLabels'
-import { ActionsMenu } from '@/components/ActionsMenu'
-import { IoColorPaletteSharp } from 'react-icons/io5'
-import { BadgeSimple } from '@/components/badge/BadgeSimple'
+import { ReviewCard, ReviewGrid } from '@/components/review/ReviewCard'
+import { DocumentReviewDrawer } from '@/components/review/DocumentReviewDrawer'
+import { VehicleReviewDrawer } from '@/pages/main/Vehicles/VehicleReviewDrawer'
+import { ModalEditDriver } from './components/ModalEditDriver'
+import { TopupReviewDrawer } from '@/pages/main/Finances/components/TopupReviewDrawer'
+import type { WalletTopupRequestInterface } from '@/interfaces/IWalletTopupRequest'
 import { mapFirebaseError } from '@/helpers/mapFirebaseError'
 import type { UserInterface } from '@/interfaces/IUser'
 import type { DocumentEntity } from '@/core/entities/Document'
+import type { DriverEntity } from '@/core/entities/Driver'
+import type { VehicleEntity } from '@/core/entities/Vehicle'
 import { useFileUploadViewModel } from '@/viewModels/FileUploadViewModel'
 import { userStatusOptions } from '@/data/selectOption'
 import { SelectCustom } from '@/components/selects/SelectCustom'
 import { DriverProgressTracker } from '@/components/drivers/DriverProgressTracker'
-import { useAccess } from '@/hooks/useAccess'
 import { WalletStatement } from '@/components/wallet/WalletStatement'
 
 /**
@@ -107,10 +105,15 @@ import { WalletStatement } from '@/components/wallet/WalletStatement'
 const DRIVER_FULL_READ_LIMIT = 50
 
 export function DriverViewPage() {
+  const { can } = useAccess()
   const { driverId } = useParams<{ driverId: string }>()
-  // const navigate = useNavigate()
+  const navigate = useNavigate()
 
   const [isLoading, setIsLoading] = useState(true)
+  // The read failed (different from "no such driver"); `reloadKey` retries it.
+  const [loadError, setLoadError] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
+  const confirm = useConfirm()
 
   const {
     fetchDriverById,
@@ -121,7 +124,6 @@ export function DriverViewPage() {
   } = useDriversActions()
   const { fetchOneWalletByField } = useWalletsActions()
   const { fetchAllVehiclesByField, reviewVehicle } = useVehiclesActions()
-  const { can } = useAccess()
   const {
     fetchAllDocumentsByField,
     createDocument,
@@ -202,17 +204,16 @@ export function DriverViewPage() {
   const [givenConfirmations, setGivenConfirmations] = useState<string[]>([])
 
   /*
-   * The document decision in progress. The sheet asks for what the button does
-   * not carry: a reason (mandatory on a rejection) or a date (optional on an
-   * approval).
+   * The document, vehicle and top-up whose detail drawer is open. The document
+   * drawer asks for what the button does not carry: a reason (mandatory on a
+   * rejection) or a date (optional on an approval).
    */
-  const [documentDecision, setDocumentDecision] = useState<{
-    document: DocumentInterface
-    decision: 'approved' | 'rejected'
-  } | null>(null)
-  const [rejectionReason, setRejectionReason] = useState('')
-  const [chosenExpiry, setChosenExpiry] = useState('')
+  const [openDocumentId, setOpenDocumentId] = useState<string | null>(null)
+  const [openVehicleId, setOpenVehicleId] = useState<string | null>(null)
+  const [openTopup, setOpenTopup] = useState<WalletTopupRequestInterface | null>(null)
+  const [isEditing, setEditing] = useState(false)
   const [isDecidingDocument, setDecidingDocument] = useState(false)
+  const [isReviewingVehicle, setReviewingVehicle] = useState(false)
   const [isSubmittingInsurance, setSubmittingInsurance] = useState(false)
   const insuranceInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -313,16 +314,23 @@ export function DriverViewPage() {
     }
 
     if (vehicle.status == 'under_analysis' || vehicle.status == 'rejected') {
-      showToast('error', `Não é possível predefinir esse veiculo`)
+      showToast('error', 'Não é possível predefinir este veículo.')
       return
     }
 
     const isSelected = rowDataDriver.vehicle?.id === vehicle.id
 
     if (isSelected) {
-      showToast('info', `Este veiculo já foi predefinido`)
+      showToast('info', 'Este veículo já é o predefinido.')
       return
     }
+
+    const confirmed = await confirm({
+      title: `Predefinir a viatura ${vehicle.plate}?`,
+      description: `A viatura ${vehicle.brand} ${vehicle.model} passa a ser a principal de ${rowDataDriver.name}.`,
+      confirmLabel: 'Predefinir viatura'
+    })
+    if (!confirmed) return
 
     try {
       const dataToUpdate: Partial<DriverInterface> = {
@@ -336,7 +344,7 @@ export function DriverViewPage() {
         driver: dataToUpdate
       })
 
-      showToast('success', `Veiculo ${vehicle.brand}, definido com principal`)
+      showToast('success', `Veículo ${vehicle.brand} definido como principal.`)
 
       setRowDataDriver({
         ...rowDataDriver,
@@ -357,45 +365,16 @@ export function DriverViewPage() {
    * motivo; as regras passaram a negar `status` ao cliente, admin incluído,
    * e quem decide é `POST /api/v1/admin/vehicles/:id/review`.
    *
-   * A recusa pede o motivo aqui mesmo — é o que o motorista vai ler na app.
+   * A recusa pede o motivo no rodapé da gaveta da viatura (`ReviewDecisionBar`)
+   * — é o que o motorista vai ler na app.
    */
   const handleValidateVehicle = async (
     vehicle: VehicleInterface,
-    type: 'validated' | 'rejected'
+    type: 'validated' | 'rejected',
+    reason?: string
   ) => {
-    let reason: string | undefined
-
-    if (type === 'rejected') {
-      const willReject = await swal({
-        title: `Recusar a viatura ${vehicle.plate}?`,
-        text: 'O motivo fica visível ao motorista na app.',
-        content: {
-          element: 'textarea',
-          attributes: {
-            placeholder: 'Motivo da recusa — o que o motorista tem de corrigir',
-            rows: 4,
-            id: 'driver-vehicle-rejection-reason'
-          }
-        },
-        buttons: ['Cancelar', 'Recusar'],
-        icon: 'warning',
-        dangerMode: true
-      })
-
-      if (!willReject) return
-
-      const textarea = document.getElementById(
-        'driver-vehicle-rejection-reason'
-      ) as HTMLTextAreaElement | null
-      reason = textarea?.value.trim()
-
-      if (!reason) {
-        showToast('error', 'É obrigatório indicar o motivo da recusa')
-        return
-      }
-    }
-
     try {
+      setReviewingVehicle(true)
       const result = await reviewVehicle.mutateAsync({
         id: vehicle.id as string,
         decision: type,
@@ -409,6 +388,8 @@ export function DriverViewPage() {
       if (resultVehicle?.data) {
         setRowsDataVehicles(resultVehicle?.data)
       }
+
+      setOpenVehicleId(null)
 
       if (!result.changed) {
         showToast('info', `Esta viatura já estava ${result.status === 'validated' ? 'validada' : 'recusada'}`)
@@ -426,31 +407,11 @@ export function DriverViewPage() {
         'error',
         err instanceof Error ? err.message : mapFirebaseError(err)
       )
+    } finally {
+      setReviewingVehicle(false)
     }
   }
 
-  const handleDownloadDocument = async (doc: DocumentInterface) => {
-    try {
-      const url = doc.url
-      const filename = `${getDocumentTypeLabel(doc.type)}-${
-        rowDataDriver?.name
-      }.jpg`
-
-      // Método mais confiável para Firebase Storage
-      const a = document.createElement('a')
-      a.href = url
-      a.download = filename
-      a.target = '_blank' // Importante para URLs externas
-      a.rel = 'noopener noreferrer'
-
-      document.body.appendChild(a)
-      a.click()
-      document.body.removeChild(a)
-    } catch (error) {
-      showToast('error', 'Erro ao abrir o documento.')
-      console.error('Erro ao abrir o documento:', error)
-    }
-  }
   /**
    * Deciding a document — **through the API** (3.7), with two changes of
    * substance.
@@ -464,44 +425,13 @@ export function DriverViewPage() {
    * chosen, Luanda time: the lib compares instants, and midnight on the 31st
    * expired the policy on the 31st itself.
    */
-  const handleDecideDocument = async () => {
-    if (!documentDecision) return
-    const { document, decision } = documentDecision
-
-    if (decision === 'rejected' && rejectionReason.trim().length < 5) {
-      showToast('error', 'Escreve o motivo: é o que o motorista vê.')
-      return
-    }
-
-    const expiresAt =
-      decision === 'approved' && chosenExpiry
-        ? endOfDayInLuanda(chosenExpiry)
-        : null
-    if (decision === 'approved' && chosenExpiry && !expiresAt) {
-      showToast('error', 'Essa data não existe no calendário.')
-      return
-    }
-
-    /*
-     * ⚠️ **A renewal with no date renews nothing.** Found by the independent
-     * review of phase 4: on an already-approved document the API takes its
-     * early exit (`mesmaValidade`) and returns **200 `changed: false`**,
-     * writing nothing and auditing nothing — and the panel said "approved".
-     * The admin walked away convinced the renewal had happened, and the driver
-     * stayed blocked.
-     */
-    const isRenewal =
-      decision === 'approved' && documentDecision.document.status === 'approved'
-    if (isRenewal && !expiresAt) {
-      showToast(
-        'error',
-        'Escolhe a validade nova: sem data, a renovação não muda nada.'
-      )
-      return
-    }
-
+  const handleDecideDocument = async (
+    document: DocumentInterface,
+    decision: 'approved' | 'rejected',
+    { reason = '', expiresAt = null }: { reason?: string; expiresAt?: Date | null } = {}
+  ) => {
     const toastId = showToastLoading(
-      `${decision === 'approved' ? 'Aprovando' : 'Rejeitando'} documento`
+      `${decision === 'approved' ? 'A aprovar' : 'A recusar'} o documento`
     )
     try {
       setDecidingDocument(true)
@@ -513,7 +443,7 @@ export function DriverViewPage() {
             })
           : await rejectDocument.mutateAsync({
               id: document.id as string,
-              reason: rejectionReason.trim()
+              reason: reason.trim()
             })
 
       const resultDocument = await fetchAllDocumentsByField('user.id', driverId, DRIVER_FULL_READ_LIMIT)
@@ -521,7 +451,7 @@ export function DriverViewPage() {
         setRowsDataDocuments(resultDocument?.data)
       }
 
-      setDocumentDecision(null)
+      setOpenDocumentId(null)
       /*
        * The response's `changed` is what tells "approved" from "already was" —
        * and without it the panel said the first thing in both cases.
@@ -567,6 +497,30 @@ export function DriverViewPage() {
    */
   const handleStatusChange = async (valueSelected: string) => {
     if (!valueSelected || !rowDataDriver) return
+    if (valueSelected === rowDataDriver.status) return
+
+    // The select is controlled by `rowDataDriver.status`, so leaving before the
+    // request puts it back on the previous value.
+    const from = getUserStatusLabel(rowDataDriver.status)
+    const to = getUserStatusLabel(valueSelected as DriverInterface['status'])
+    const consequence: Record<string, string> = {
+      active:
+        'A partir de agora pode receber corridas. Se faltar algum requisito, o servidor recusa e diz o que falta.',
+      inactive: 'Deixa de receber corridas até ser reactivado.',
+      banned:
+        'Deixa de receber corridas e não pode voltar a activar a conta sozinho.',
+      pending: 'Deixa de receber corridas até a conta ser revista.'
+    }
+    const confirmed = await confirm({
+      title: `Mudar o estado da conta de ${rowDataDriver.name} de ${from} para ${to}?`,
+      description: consequence[valueSelected],
+      confirmLabel: 'Mudar estado',
+      tone:
+        rowDataDriver.status === 'active' || valueSelected === 'banned'
+          ? 'danger'
+          : 'primary'
+    })
+    if (!confirmed) return
 
     try {
       setUpdatingStatus(true)
@@ -583,9 +537,7 @@ export function DriverViewPage() {
 
       showToast(
         'success',
-        `Status do motorista atualizado para - ${getUserStatusLabel(
-          valueSelected as DriverInterface['status']
-        )}`
+        `Estado da conta actualizado para ${to}.`
       )
     } catch (error) {
       /*
@@ -613,9 +565,10 @@ export function DriverViewPage() {
   useEffect(() => {
     const fetchData = async () => {
       setIsLoading(true)
+      setLoadError(false)
 
       if (!driverId) {
-        alert('Não foi fornecido id do motorista')
+        setIsLoading(false)
         return
       }
 
@@ -655,13 +608,14 @@ export function DriverViewPage() {
         }
       } catch (error) {
         console.error('Erro ao buscar dados:', error)
+        setLoadError(true)
       } finally {
         setIsLoading(false)
       }
     }
 
     fetchData()
-  }, [driverId])
+  }, [driverId, reloadKey])
 
   useEffect(() => {
     if (rowsDataDocuments) {
@@ -696,63 +650,38 @@ export function DriverViewPage() {
     }
   }, [rowsDataDocuments])
 
+  const driversList = {
+    backTo: routsNameMain.users.drivers.index,
+    backLabel: 'Motoristas',
+    notFoundTitle: 'Motorista não encontrado'
+  }
+
   if (isLoading) {
     return (
-      <div className="w-full min-h-[60vh] flex flex-row items-center justify-center gap-4">
-        <span className="text-2xl text-gray-700 dark:text-gray-200">
-          Carregando dados do motorista
-        </span>
-        <Spinner size={36} className="animate-spin text-primary-500" />
-      </div>
+      <DetailPage title="Motorista" {...driversList} loading>
+        {null}
+      </DetailPage>
     )
   }
 
-  if (!rowDataDriver) {
+  if (loadError) {
     return (
-      <div className="p-8 text-center text-sm text-gray-600 dark:text-gray-300">
-        Motorista não encontrado.
-      </div>
+      <DetailPage
+        title="Motorista"
+        {...driversList}
+        error={{ onRetry: () => setReloadKey(key => key + 1) }}
+      >
+        {null}
+      </DetailPage>
     )
   }
 
-  const actionsVehicle = (vehicle: VehicleInterface) => {
-    // const isInvalid =
-    //   vehicle.status === 'under_analysis' || vehicle.status === 'rejected'
-    const isUnderAnalysis = vehicle.status === 'under_analysis'
-
-    const actions = []
-
-    // Adiciona a ação de "Predefinir" se o veículo não for selecionado e não for inválido
-    if (!isUnderAnalysis) {
-      actions.push({
-        icon: <CircleFadingArrowUp size={16} />,
-        label: 'Predefinir',
-        onClick: () => handleDefaultVehicle(vehicle)
-      })
-    }
-
-    // Adiciona as ações de "Aprovar" e "Rejeitar" se o veículo estiver "under_analysis"
-    // Reviewing a vehicle needs manage_vehicles; this page only needs manage_drivers.
-    if (isUnderAnalysis && can('manage_vehicles')) {
-      actions.push(
-        {
-          icon: <Check size={16} />,
-          label: 'Aprovar',
-          onClick: () => handleValidateVehicle(vehicle, 'validated'),
-          className:
-            'text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900'
-        },
-        {
-          icon: <XIcon size={16} />,
-          label: 'Rejeitar',
-          onClick: () => handleValidateVehicle(vehicle, 'rejected'),
-          className:
-            'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900'
-        }
-      )
-    }
-
-    return actions
+  if (!driverId || !rowDataDriver) {
+    return (
+      <DetailPage title="Motorista" {...driversList} notFound>
+        {null}
+      </DetailPage>
+    )
   }
 
   /**
@@ -816,148 +745,88 @@ export function DriverViewPage() {
     }
   }
 
-  const actionsDocument = (doc: DocumentInterface) => {
-    const actions = []
+  const openDocument = rowsDataDocuments?.find(doc => doc.id === openDocumentId)
+  const openVehicle = rowsDataVehicles?.find(vehicle => vehicle.id === openVehicleId)
+  // An ID card is two documents: the drawer shows both sides together.
+  const idSiblings = idCardSiblings(openDocument, rowsDataDocuments ?? [])
 
-    actions.push({
-      icon: <Download size={16} />,
-      label: 'Abrir',
-      onClick: () => handleDownloadDocument(doc)
-    })
-
-    const openSheet = (decision: 'approved' | 'rejected') => {
-      setRejectionReason('')
-      setChosenExpiry('')
-      setDocumentDecision({ document: doc, decision })
-    }
-
-    /*
-     * ⚠️ **Approving is no longer only for pending documents.** An approved
-     * document that **expired** looks approved in any listing, and the only
-     * way to renew it from here is to approve it again with a new expiry — it
-     * is what the API started accepting on 2026-10-14. Without this, an
-     * expired insurance policy could only be unblocked by a fresh submission,
-     * and for insurance there is no driver screen that makes one.
-     */
-    const canRenew =
-      doc.status === 'approved' && isExpired(doc as DocumentWithValidity)
-
-    if (doc.status === 'pending' || canRenew) {
-      actions.push({
-        icon: <Check size={16} />,
-        label: canRenew ? 'Renovar validade' : 'Aprovar',
-        onClick: () => openSheet('approved'),
-        className:
-          'text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900'
-      })
-    }
-
-    if (doc.status === 'pending') {
-      actions.push({
-        icon: <XIcon size={16} />,
-        label: 'Rejeitar',
-        onClick: () => openSheet('rejected'),
-        className:
-          'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900'
-      })
-    }
-
-    return actions
-  }
+  const memberSince = formatDateTimeFromFirestore(
+    rowDataDriver.created_at as any
+  ).date
+  const ratingLabel =
+    typeof rowDataDriver.rating === 'number'
+      ? `Avaliação ${rowDataDriver.rating.toLocaleString('pt-AO', {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1
+        })}`
+      : 'Sem avaliação'
 
   return (
-    <div className="w-full flex flex-col gap-6">
-
-      {/* Header */}
-      <div className="w-full flex items-center gap-4 border-b border-gray-400 dark:border-gray-600 pb-4 max-w-s-640:flex-col">
-        {/* Top */}
-        <div className="w-full flex items-center justify-between gap-6 max-w-s-520:flex-col max-w-s-520:gap-4">
-          {/* Avatar */}
-          <div className="">
-            <Avatar
-              src={rowDataDriver.photo}
-              fallback={rowDataDriver.name
-                .split(' ')
-                .map(n => n[0])
-                .slice(0, 2)
-                .join('')}
-              alt="Driver"
-              size="xl"
+    <DetailPage
+      title={rowDataDriver.name}
+      {...driversList}
+      breadcrumbs={[
+        { label: 'Utilizadores' },
+        { label: 'Motoristas', to: routsNameMain.users.drivers.index },
+        { label: rowDataDriver.name }
+      ]}
+      status={
+        <>
+          <StatusBadge domain="online" value={!!rowDataDriver.is_online} />
+          <StatusBadge domain="account" value={rowDataDriver.status} />
+        </>
+      }
+      meta={
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <Avatar
+            src={rowDataDriver.photo}
+            fallback={rowDataDriver.name
+              .split(' ')
+              .map(n => n[0])
+              .slice(0, 2)
+              .join('')}
+            alt={rowDataDriver.name}
+            size="sm"
+          />
+          <span>{rowDataDriver.phone || '—'}</span>
+          <span aria-hidden="true">·</span>
+          <span>{rowDataDriver.email || '—'}</span>
+          <span aria-hidden="true">·</span>
+          <span>{ratingLabel}</span>
+          <span aria-hidden="true">·</span>
+          <span>Membro desde {memberSince}</span>
+        </span>
+      }
+      actions={
+        <>
+          {rowDataDriver.id && (
+            <CopyField icon={<Hash size={14} />} value={rowDataDriver.id} />
+          )}
+          <Button
+            variant="secondary"
+            icon={<Pencil size={16} aria-hidden="true" />}
+            onClick={() => setEditing(true)}
+          >
+            Editar
+          </Button>
+          <div className="w-44">
+            <SelectCustom
+              htmlFor="status"
+              selectedValue={rowDataDriver?.status || 'pending'}
+              label="Estado da conta"
+              options={userStatusOptions}
+              onChange={handleStatusChange}
+              isLoading={isUpdatingStatus}
             />
           </div>
-
-          {/* Content */}
-          <div className="w-full flex flex-col max-w-s-520:items-center">
-            {/* Name */}
-            <div className="w-full flex flex-row items-center gap-4 mb-4 max-w-s-640:gap-2 max-w-s-640:flex-col max-w-s-640:items-start max-w-s-640:mb-4 max-w-s-520:items-center">
-              <h2 className="text-2xl font-bold text-gray-800 dark:text-white">
-                {rowDataDriver.name}
-              </h2>
-
-              <div className="flex flex-wrap gap-2 justify-center items-center">
-                <span
-                  className={`px-2 py-0.5 rounded-md ${
-                    rowDataDriver.is_online
-                      ? 'bg-green-50 text-green-700 dark:bg-green-900/40'
-                      : 'bg-red-50 text-red-700 dark:bg-red-900/40'
-                  }`}
-                >
-                  {rowDataDriver.is_online ? 'Online' : 'Offline'}
-                </span>
-
-                <div className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-yellow-50 dark:bg-yellow-900/30 text-yellow-800 text-sm">
-                  <Star size={14} />{' '}
-                  <span className="ml-1 font-medium">
-                    {rowDataDriver.rating?.toFixed(1) || 'N/A'}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Contact */}
-            <div className="w-full text-xs flex flex-row flex-wrap gap-2 max-w-s-520:justify-center text-gray-600 dark:text-gray-300">
-              <div className="flex flex-row justify-start items-center gap-1">
-                <Hash size={14} /> {rowDataDriver.id || 'N/A'}
-              </div>
-              <span className="hidden text-sm xs:inline">|</span>
-              <div className="flex flex-row justify-start items-center gap-1">
-                <Phone size={14} /> {rowDataDriver.phone}
-              </div>
-              <span className="hidden text-sm xs:inline">|</span>
-              <div className="flex flex-row justify-start items-center gap-1">
-                <Mail size={14} /> {rowDataDriver.email}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Member */}
-        <div
-          className={`w-44 flex flex-col justify-center items-center py-2 px-3 text-xs font-normal rounded-full bg-red-200 text-red-600`}
-        >
-          Membro desde:
-          <span className="font-semibold">
-            {formatDateTimeFromFirestore(rowDataDriver.created_at as any).date}
-          </span>
-        </div>
-      </div>
-
-      <div className="w-full max-w-32 flex flex-col gap-4">
-        <SelectCustom
-          htmlFor="status"
-          selectedValue={rowDataDriver?.status || 'pending'}
-          label="Estado da conta"
-          options={userStatusOptions}
-          onChange={handleStatusChange}
-          isLoading={isUpdatingStatus}
-        />
-      </div>
-
+        </>
+      }
+    >
       {/* Serviços aprovados — só o admin escreve; o dispatch filtra por aqui */}
-      <div className="w-full flex flex-col gap-2 bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-lg p-4">
-        <span className="text-sm font-semibold text-gray-800 dark:text-gray-100">
-          Serviços aprovados
-        </span>
+      <Section
+        title="Serviços aprovados"
+        description="O motorista só recebe corridas dos serviços aprovados. Quem verifica os requisitos é o servidor: este ecrã mostra o que ele respondeu."
+      >
         <div className="flex flex-wrap gap-2">
           {RIDE_TYPES.map(service => {
             const approved = (rowDataDriver?.services ?? []).includes(service)
@@ -978,11 +847,6 @@ export function DriverViewPage() {
             )
           })}
         </div>
-        <p className="text-xs text-gray-500 dark:text-gray-400">
-          O motorista só recebe corridas dos serviços aprovados. Quem verifica
-          os requisitos é o servidor — este ecrã mostra o que ele respondeu.
-        </p>
-
         {/*
           What is missing, as the API said it.
 
@@ -1006,7 +870,7 @@ export function DriverViewPage() {
                 }}
                 className="text-xs text-amber-800 underline dark:text-amber-300"
               >
-                fechar
+                Fechar
               </button>
             </div>
 
@@ -1058,8 +922,8 @@ export function DriverViewPage() {
             {missingNonManual.length > 0 ? (
               <p className="mt-3 text-xs text-amber-900 dark:text-amber-200">
                 Isto não se resolve daqui: o motorista tem de submeter o que
-                falta — ou carrega-o tu, no separador <strong>Documentos</strong>{' '}
-                — e depois aprova-se o documento.
+                falta, ou o documento pode ser carregado no separador{' '}
+                <strong>Documentos</strong>. Depois, aprova-se o documento.
               </p>
             ) : (
               <button
@@ -1078,632 +942,530 @@ export function DriverViewPage() {
             )}
           </div>
         )}
-      </div>
+      </Section>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card
-          title="Saldo Carteira"
-          icon={<Wallet />}
+      {/* Summary cards: as many per row as fit, so five never leave one orphan. */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-4">
+        <StatCard
+          label="Saldo da carteira"
+          icon={<Wallet size={20} />}
           value={
-            rowDataWallet
-              ? formatKwanza(rowDataWallet?.balance as number)
-              : 'Sem carteira criada'
+            rowDataWallet ? formatKwanza(rowDataWallet.balance as number) : '—'
           }
+          hint={rowDataWallet ? undefined : 'Sem carteira criada'}
         />
-        <Card
-          title="Corridas Concluídas"
-          icon={<ClipboardList />}
-          value={`${totals.data?.n ?? '…'}`}
+        <StatCard
+          label="Corridas concluídas"
+          icon={<ClipboardList size={20} />}
+          value={totals.data?.n ?? '—'}
+          query={{
+            isLoading: totals.isLoading,
+            isError: totals.isError,
+            onRetry: () => void totals.refetch()
+          }}
         />
-        <Card
-          title="Veículos"
-          icon={<Car />}
-          value={
-            headerCounts.vehicles.data === undefined
-              ? '—'
-              : `${headerCounts.vehicles.data} disponíveis`
-          }
+        <StatCard
+          label="Veículos"
+          icon={<Car size={20} />}
+          value={`${headerCounts.vehicles.data} ${
+            headerCounts.vehicles.data === 1 ? 'registado' : 'registados'
+          }`}
+          query={{
+            isLoading: headerCounts.vehicles.isLoading,
+            isError: headerCounts.vehicles.isError,
+            onRetry: () => void headerCounts.vehicles.refetch()
+          }}
         />
-        <Card
-          title="Documentos"
-          icon={<FileText />}
-          value={
-            headerCounts.pendingDocuments.data === undefined
-              ? '—'
-              : `${headerCounts.pendingDocuments.data} Pendentes`
-          }
+        <StatCard
+          label="Documentos"
+          icon={<FileText size={20} />}
+          value={`${headerCounts.pendingDocuments.data} ${
+            headerCounts.pendingDocuments.data === 1 ? 'pendente' : 'pendentes'
+          }`}
+          tone={headerCounts.pendingDocuments.data ? 'warning' : 'neutral'}
+          query={{
+            isLoading: headerCounts.pendingDocuments.isLoading,
+            isError: headerCounts.pendingDocuments.isError,
+            onRetry: () => void headerCounts.pendingDocuments.refetch()
+          }}
         />
-        <Card title="Ganhos" icon={<Wallet2 />} value={totals.data ? formatKwanza(totals.data.driver) : '…'} />
+        <StatCard
+          label="Ganhos"
+          icon={<Wallet2 size={20} />}
+          value={totals.data ? formatKwanza(totals.data.driver) : '—'}
+          query={{
+            isLoading: totals.isLoading,
+            isError: totals.isError,
+            onRetry: () => void totals.refetch()
+          }}
+        />
       </div>
 
       {/* Main content: responsive grid */}
-      <div className="w-full grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="w-full grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Left/center: main tabs (span 2 on lg) */}
         <div className="lg:col-span-2 flex flex-col gap-4">
-          <div className="w-full bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-lg p-4">
-            <Tabs defaultValue="wallet" onValueChange={setActiveTab}>
-              <TabsList>
-                <TabsTrigger value="wallet">Carteira</TabsTrigger>
-                <TabsTrigger value="topups">Carregamentos</TabsTrigger>
-                <TabsTrigger value="rides">Corridas</TabsTrigger>
-                <TabsTrigger value="vehicles">Veículos</TabsTrigger>
-                <TabsTrigger value="docs">Documentos</TabsTrigger>
-                <TabsTrigger value="missions">Missões</TabsTrigger>
-              </TabsList>
-
-              {/* Carteira */}
-              <TabsContent value="wallet">
-                <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-md dark:border-gray-700">
-                  <h4 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
-                    Movimentos na Carteira
-                  </h4>
-                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    Os débitos de comissão mostram as três parcelas — empresa,
-                    fundo de pensões e seguro —, que é o que explica o valor.
-                    O saldo corrido é reconstruído a partir do saldo actual.
-                  </p>
-                  <div className="mt-4">
-                    <WalletStatement
-                      transactions={transactions.items}
-                      balance={rowDataWallet?.balance}
-                    />
-                    <ListFooter
-                      count={transactionsCount.data}
-                      searching={false}
-                      hasMore={!!transactions.hasNextPage}
-                      loadingMore={transactions.isFetchingNextPage}
-                      onLoadMore={() => transactions.fetchNextPage()}
-                    />
-                  </div>
-                </div>
-              </TabsContent>
-
-              {/* Carregamentos da carteira */}
-              <TabsContent value="topups">
-                <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-md dark:border-gray-700">
-                  <h4 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
-                    Carregamentos da Carteira
-                  </h4>
-                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    Os dois fluxos na mesma lista: as transferências que o
-                    painel confirma e os carregamentos por Unitel Money, que
-                    fecham pelo callback da operadora.
-                  </p>
-                  <div className="mt-4 overflow-x-auto">
-                    <table className="w-full text-sm text-left">
-                      <thead className="text-xs text-gray-500 dark:text-gray-400">
-                        <tr>
-                          <th className="px-3 py-2">Data</th>
-                          <th className="px-3 py-2">Valor</th>
-                          <th className="px-3 py-2">Método</th>
-                          <th className="px-3 py-2">Estado</th>
-                          <th className="px-3 py-2">Comprovativo</th>
-                          <th className="px-3 py-2">Motivo</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {topups.items.length ? (
-                          topups.items.map(topup => {
-                            const createdAt = formatDateTimeFromFirestore(
-                              topup.created_at
-                            )
-                            return (
-                              <tr
-                                key={topup.id}
-                                className="border-b border-gray-100 dark:border-gray-700"
-                              >
-                                <td className="px-3 py-2 text-gray-700 dark:text-gray-200 whitespace-nowrap">
-                                  {createdAt.date}
-                                  <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
-                                    {createdAt.time}
-                                  </span>
-                                </td>
-                                <td className="px-3 py-2 font-semibold">
-                                  {formatMoney(topup.amount)}
-                                </td>
-                                <td className="px-3 py-2 text-sm">
-                                  {getWalletTopupMethodTypeLabel(topup.method)}
-                                </td>
-                                <td className="px-3 py-2 text-sm">
-                                  <BadgeSimple
-                                    label={getWalletTopupStatusLabel(
-                                      topup.status
-                                    )}
-                                    color={
-                                      topup.status === 'approved' ||
-                                      topup.status === 'success'
-                                        ? 'green'
-                                        : topup.status === 'pending' ||
-                                          topup.status === 'processing'
-                                        ? 'yellow'
-                                        : 'red'
-                                    }
-                                  />
-                                </td>
-                                <td className="px-3 py-2">
-                                  {topup.proof_url ? (
-                                    <a
-                                      href={topup.proof_url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="text-blue-500 hover:text-blue-400 text-xs"
-                                    >
-                                      Abrir
-                                    </a>
-                                  ) : (
-                                    <span className="text-xs text-gray-400">
-                                      —
-                                    </span>
-                                  )}
-                                </td>
-                                {/* Para um rejeitado é o motivo que o admin
-                                    escreveu; para um falhado, o que a Unitel
-                                    devolveu. */}
-                                <td className="px-3 py-2 text-xs text-gray-600 dark:text-gray-300">
-                                  {topup.rejected_reason ??
-                                    topup.failure_message ??
-                                    '—'}
-                                </td>
-                              </tr>
-                            )
-                          })
-                        ) : (
-                          <tr>
-                            <td
-                              colSpan={6}
-                              className="text-center py-6 text-sm text-gray-500 dark:text-gray-400"
-                            >
-                              Nenhum carregamento
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                  <ListFooter
-                    count={topupsCount.data}
-                    searching={false}
-                    hasMore={!!topups.hasNextPage}
-                    loadingMore={topups.isFetchingNextPage}
-                    onLoadMore={() => topups.fetchNextPage()}
-                  />
-                </div>
-              </TabsContent>
-
-              {/* Corridas */}
-              <TabsContent value="rides">
-                <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-md  dark:border-gray-700">
-                  <h4 className="text-sm font-semibold">Lista de Corridas</h4>
-                  <div className="mt-3 overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead className="text-xs text-gray-500 dark:text-gray-400">
-                        <tr>
-                          <th className="px-3 py-2">#</th>
-                          <th className="px-3 py-2">Passageiro</th>
-                          <th className="px-3 py-2">Origem</th>
-                          <th className="px-3 py-2">Destino</th>
-                          <th className="px-3 py-2">Valor</th>
-                          <th className="px-3 py-2">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {rides.items.length ? (
-                          rides.items.map((ride, idx) => (
-                          <tr
-                            key={ride.id}
-                            className="border-b border-gray-100 dark:border-gray-700"
-                          >
-                            <td className="px-3 py-2 text-gray-700 dark:text-gray-200">
-                              {idx + 1}
-                            </td>
-                            <td className="px-3 py-2">{ride.user.name}</td>
-                            <td className="px-3 py-2">
-                              {ride.pickup.name ?? '-'}
-                            </td>
-                            <td className="px-3 py-2">
-                              {ride.dropoff.name ?? '-'}
-                            </td>
-                            <td className="px-3 py-2">
-                              {formatMoney(rideChargeOnScreen(ride).total)}
-                            </td>
-                            <td className="px-3 py-2">
-                              {getRideStatusLabel(ride.status)}
-                            </td>
-                          </tr>
-                          ))
-                        ) : (
-                          <tr>
-                            <td colSpan={6} className="text-center py-6">
-                              Nenhuma corrida encontrada.
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                  <ListFooter
-                    count={ridesCount.data}
-                    searching={false}
-                    hasMore={!!rides.hasNextPage}
-                    loadingMore={rides.isFetchingNextPage}
-                    onLoadMore={() => rides.fetchNextPage()}
-                  />
-                </div>
-              </TabsContent>
-
-              {/* Veículos */}
-              <TabsContent value="vehicles">
-                <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-md  dark:border-gray-700">
-                  <h4 className="text-sm font-semibold">Veículos</h4>
-                  <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {rowsDataVehicles?.map(vehicle => (
-                      <div
-                        key={vehicle.id}
-                        className={`p-4 flex flex-col gap-2 rounded-md border ${
-                          rowDataDriver.vehicle?.id === vehicle.id
-                            ? 'border-primary-400 ring-2 ring-primary-200/30'
-                            : 'border-gray-100 dark:border-gray-700'
-                        } bg-white dark:bg-gray-800`}
-                      >
-                        {/* Image */}
-                        <div className="h-28 w-full bg-gray-100 dark:bg-gray-700 rounded-md overflow-hidden flex items-center justify-center">
-                          <img
-                            src={vehicle.image}
-                            alt={vehicle.type}
-                            className="object-cover w-full h-full"
-                          />
-                        </div>
-
-                        {/* Content */}
-                        <div className="flex flex-col items-center justify-between">
-                          {/* Brand & Actions */}
-                          <div className="w-full flex flex-row items-center justify-between">
-                            {/* Brand */}
-                            <div className="w-full flex flex-col items-start gap-0">
-                              <div className="font-medium text-gray-900 dark:text-gray-100">
-                                {vehicle.brand} - {vehicle.model}
-                              </div>
-                              <div className="text-xs text-gray-500 dark:text-gray-400">
-                                Placa: {vehicle.plate}
-                              </div>
-                            </div>
-
-                            {/* Actions */}
-                            <div className="flex flex-row justify-start items-center gap-4">
-                              <ActionsMenu actions={actionsVehicle(vehicle)} />
-                            </div>
-                          </div>
-
-                          {/* Info */}
-                          <div className="w-full flex flex-col items-start justify-start gap-4">
-                            {/* Color */}
-                            <div className="w-full flex flex-row items-center justify-start">
-                              <IoColorPaletteSharp
-                                size={16}
-                                className="text-xs text-gray-500 dark:text-gray-400 mr-1"
-                              />
-
-                              <span className="text-xs text-gray-500 dark:text-gray-400 mr-1">
-                                Cor:{' '}
-                              </span>
-                              <span className="text-xs text-gray-400 dark:text-white">
-                                {vehicle.color}
-                              </span>
-                            </div>
-
-                            {/* Status */}
-                            <div
-                              className={`w-auto flex flex-col justify-center items-center py-1 px-3 text-xs font-normal rounded-full ${
-                                vehicle.status === 'validated'
-                                  ? 'bg-green-100 text-green-700'
-                                  : vehicle.status === 'rejected'
-                                    ? 'bg-red-200 text-red-700'
-                                    : 'bg-orange-100 text-orange-700'
-                              }`}
-                            >
-                              <span className="text-xs font-medium">
-                                {getVehicleStatusLabel(vehicle.status)}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
+          <Section>
+            <DetailTabs
+              defaultValue="wallet"
+              onValueChange={setActiveTab}
+              tabs={[
+                {
+                  value: 'wallet',
+                  label: 'Carteira',
+                  count: transactionsCount.data,
+                  content: (
+                    <div className="flex flex-col gap-3">
+                      <div>
+                        <h3 className="text-base font-semibold text-dark dark:text-light">
+                          Movimentos da carteira
+                        </h3>
+                        <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
+                          Os débitos de comissão mostram as três parcelas
+                          (empresa, fundo de pensões e seguro), que é o que
+                          explica o valor. O saldo corrido é reconstruído a
+                          partir do saldo actual.
+                        </p>
                       </div>
-                    )) || (
-                      <div className="text-sm text-gray-500">
-                        Nenhum veículo cadastrado
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </TabsContent>
-
-              {/* Documentos */}
-              <TabsContent value="docs">
-                <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-md  dark:border-gray-700">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h4 className="text-sm font-semibold">
-                      Documentos submetidos
-                    </h4>
-
-                    {/*
-                      ⚠️ **The insurance is submitted from here, on the
-                      driver's behalf.** There is no screen in their app that
-                      does it (the app gets one in phase 6), and without the
-                      policy no driver can be approved for Moto Táxi. The
-                      policy arrives out of band — WhatsApp, paper — and is
-                      uploaded here.
-                    */}
-                    <div className="flex items-center gap-2">
-                      <input
-                        ref={insuranceInputRef}
-                        type="file"
-                        accept="image/*,application/pdf"
-                        className="hidden"
-                        onChange={e => {
-                          const file = e.target.files?.[0]
-                          if (file) void handleSubmitInsurance(file)
-                        }}
+                      <WalletStatement
+                        transactions={transactions.items}
+                        balance={rowDataWallet?.balance}
+                        isLoading={transactions.isLoading}
+                        isError={!!transactions.error}
+                        onRetry={() => void transactions.refetch()}
                       />
-                      <button
-                        type="button"
-                        disabled={isSubmittingInsurance}
-                        onClick={() => insuranceInputRef.current?.click()}
-                        className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
-                      >
-                        {isSubmittingInsurance
-                          ? 'A submeter…'
-                          : 'Submeter seguro pelo motorista'}
-                      </button>
+                      <ListFooter
+                        count={transactionsCount.data}
+                        searching={false}
+                        hasMore={!!transactions.hasNextPage}
+                        loadingMore={transactions.isFetchingNextPage}
+                        onLoadMore={() => transactions.fetchNextPage()}
+                      />
                     </div>
-                  </div>
-                  <div className="mt-4 overflow-x-auto">
-                    <table className="w-full text-sm text-left">
-                      <thead className="text-xs text-gray-500 dark:text-gray-400">
-                        <tr>
-                          <th className="px-3 py-2">Id</th>
-                          <th className="px-3 py-2">Tipo</th>
-                          <th className="px-3 py-2">Status</th>
-                          {/*
-                            A validade, que é o que distingue um documento
-                            aprovado de um aprovado **caducado** — e um
-                            caducado parece aprovado em qualquer listagem.
-                          */}
-                          <th className="px-3 py-2">Validade</th>
-                          <th className="px-3 py-2">Data</th>
-                          <th className="px-3 py-2"></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {rowsDataDocuments?.length ? (
-                          rowsDataDocuments.map(doc => (
-                            <tr
-                              key={doc.id}
-                              className="border-b border-gray-100 dark:border-gray-700"
+                  )
+                },
+                {
+                  value: 'topups',
+                  label: 'Carregamentos',
+                  count: topupsCount.data,
+                  content: (
+                    <div className="flex flex-col gap-3">
+                      <div>
+                        <h3 className="text-base font-semibold text-dark dark:text-light">
+                          Carregamentos da carteira
+                        </h3>
+                        <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
+                          Os dois fluxos na mesma lista: as transferências que
+                          o painel confirma e os carregamentos por Unitel
+                          Money, que fecham pelo retorno da operadora.
+                        </p>
+                      </div>
+                      <DataTable
+                        caption="Carregamentos da carteira"
+                        columns={[
+                          { key: 'date', header: 'Data', mobile: 'title' },
+                          { key: 'amount', header: 'Valor' },
+                          { key: 'status', header: 'Estado' },
+                          { key: 'method', header: 'Método' },
+                          { key: 'proof', header: 'Comprovativo', mobile: 'hide' }
+                        ]}
+                        state={{
+                          isLoading: topups.isLoading,
+                          isError: !!topups.error,
+                          onRetry: () => void topups.refetch(),
+                          isEmpty: !topups.items.length
+                        }}
+                        empty={{ title: 'Nenhum carregamento' }}
+                      >
+                        {topups.items.map(topup => {
+                          const createdAt = formatDateTimeFromFirestore(
+                            topup.created_at
+                          )
+                          return (
+                            <DataRow
+                              key={topup.id}
+                              onOpen={() => setOpenTopup(topup)}
+                              label={`Abrir o carregamento de ${formatKwanza(topup.amount)}`}
                             >
-                              <td className="px-3 py-2 text-sm">{doc.id}</td>
-                              <td className="px-3 py-2 text-sm">
-                                {getDocumentTypeLabel(doc.type)}
+                              <td className="px-3 py-3 whitespace-nowrap">
+                                {createdAt.date}
+                                <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
+                                  {createdAt.time}
+                                </span>
                               </td>
-                              <td className="px-3 py-2 text-sm text-gray-600 dark:text-gray-300">
-                                <BadgeSimple
-                                  color={
-                                    doc.status === 'approved'
-                                      ? 'green'
-                                      : doc.status === 'pending'
-                                        ? 'orange'
-                                        : 'red'
-                                  }
-                                  label={getDocumentStatusLabel(doc.status)}
+                              <td className="px-3 py-3 font-semibold whitespace-nowrap">
+                                {formatKwanza(topup.amount)}
+                              </td>
+                              <td className="px-3 py-3">
+                                <StatusBadge
+                                  domain="walletTopup"
+                                  value={topup.status}
                                 />
                               </td>
-                              <td className="px-3 py-2 text-sm">
-                                {(() => {
-                                  const label = validityLabel(
-                                    doc as DocumentWithValidity
-                                  )
-                                  return (
-                                    <span
-                                      className={
-                                        label.expired
-                                          ? 'text-red-600 dark:text-red-400 font-medium'
-                                          : 'text-gray-600 dark:text-gray-300'
-                                      }
-                                    >
-                                      {label.text}
-                                    </span>
-                                  )
-                                })()}
+                              <td className="px-3 py-3">
+                                {getWalletTopupMethodTypeLabel(topup.method)}
                               </td>
-                              <td className="px-3 py-2 text-gray-700 dark:text-gray-200">
+                              <td className="px-3 py-3">
+                                {topup.proof_url ? (
+                                  <a
+                                    href={topup.proof_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-xs font-medium text-primary-300 hover:underline dark:text-primary-100"
+                                  >
+                                    Abrir
+                                  </a>
+                                ) : (
+                                  <span className="text-xs text-gray-400">
+                                    —
+                                  </span>
+                                )}
+                              </td>
+                            </DataRow>
+                          )
+                        })}
+                      </DataTable>
+                      <ListFooter
+                        count={topupsCount.data}
+                        searching={false}
+                        hasMore={!!topups.hasNextPage}
+                        loadingMore={topups.isFetchingNextPage}
+                        onLoadMore={() => topups.fetchNextPage()}
+                      />
+                    </div>
+                  )
+                },
+                {
+                  value: 'rides',
+                  label: 'Corridas',
+                  count: ridesCount.data,
+                  content: (
+                    <div className="flex flex-col gap-3">
+                      <h3 className="text-base font-semibold text-dark dark:text-light">
+                        Corridas do motorista
+                      </h3>
+                      <DataTable
+                        caption="Corridas do motorista"
+                        columns={[
+                          { key: 'passenger', header: 'Passageiro', mobile: 'title' },
+                          { key: 'pickup', header: 'Origem', mobile: 'hide' },
+                          { key: 'dropoff', header: 'Destino', mobile: 'hide' },
+                          { key: 'amount', header: 'Valor' },
+                          { key: 'status', header: 'Estado' }
+                        ]}
+                        state={{
+                          isLoading: rides.isLoading,
+                          isError: !!rides.error,
+                          onRetry: () => void rides.refetch(),
+                          isEmpty: !rides.items.length
+                        }}
+                        empty={{ title: 'Nenhuma corrida encontrada' }}
+                      >
+                        {rides.items.map(ride => (
+                          <DataRow
+                            key={ride.id}
+                            onOpen={() =>
+                              navigate(`${routsNameMain.rides.viewStr}${ride.id}`)
+                            }
+                            label={`Abrir a corrida de ${ride.user.name}`}
+                          >
+                            <td className="px-3 py-3">{ride.user.name}</td>
+                            <td className="px-3 py-3">
+                              {ride.pickup.name ?? '—'}
+                            </td>
+                            <td className="px-3 py-3">
+                              {ride.dropoff.name ?? '—'}
+                            </td>
+                            <td className="px-3 py-3 font-semibold whitespace-nowrap">
+                              {formatKwanza(rideChargeOnScreen(ride).total)}
+                            </td>
+                            <td className="px-3 py-3">
+                              <StatusBadge domain="ride" value={ride.status} />
+                            </td>
+                          </DataRow>
+                        ))}
+                      </DataTable>
+                      <ListFooter
+                        count={ridesCount.data}
+                        searching={false}
+                        hasMore={!!rides.hasNextPage}
+                        loadingMore={rides.isFetchingNextPage}
+                        onLoadMore={() => rides.fetchNextPage()}
+                      />
+                    </div>
+                  )
+                },
+                {
+                  value: 'vehicles',
+                  label: 'Veículos',
+                  count: headerCounts.vehicles.data,
+                  content: (
+                    <div className="flex flex-col gap-3">
+                      <h3 className="text-base font-semibold text-dark dark:text-light">
+                        Veículos
+                      </h3>
+                      {rowsDataVehicles?.length ? (
+                        <ReviewGrid>
+                          {rowsDataVehicles.map(vehicle => {
+                            const submitted = vehicle.created_at
+                              ? formatDateTimeFromFirestore(vehicle.created_at as never)
+                              : null
+                            const vehicleDocs = (rowsDataDocuments ?? []).filter(
+                              doc => doc.vehicle_id === vehicle.id
+                            )
+                            return (
+                              <div key={vehicle.id} className="flex flex-col gap-1.5">
+                              <ReviewCard
+                                thumbnail={vehicle.image}
+                                icon={<Car size={24} aria-hidden="true" />}
+                                title={vehicle.plate}
+                                subtitle={`${getVehicleTypeLabel(vehicle.type)} · ${vehicle.brand} ${vehicle.model} · ${vehicle.color}`}
+                                meta={[
+                                  rowDataDriver.vehicle?.id === vehicle.id
+                                    ? 'Viatura principal'
+                                    : '',
+                                  vehicleDocs.length
+                                    ? `${vehicleDocs.length} ${vehicleDocs.length === 1 ? 'documento' : 'documentos'}`
+                                    : ''
+                                ].filter(Boolean)}
+                                status={
+                                  <StatusBadge domain="vehicle" value={vehicle.status} />
+                                }
+                                date={
+                                  submitted ? `Submetida a ${submitted.date}` : 'Sem data'
+                                }
+                                label={`Abrir a viatura ${vehicle.plate}`}
+                                onOpen={() => setOpenVehicleId(vehicle.id)}
+                              />
+                              {vehicle.status !== 'under_analysis' &&
+                                rowDataDriver.vehicle?.id !== vehicle.id && (
+                                  <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    className="self-start"
+                                    icon={<CircleFadingArrowUp size={14} aria-hidden="true" />}
+                                    onClick={() => void handleDefaultVehicle(vehicle)}
+                                  >
+                                    Predefinir
+                                  </Button>
+                                )}
+                              </div>
+                            )
+                          })}
+                        </ReviewGrid>
+                      ) : (
+                        <EmptyState
+                          compact
+                          title="Nenhum veículo registado"
+                          description="O motorista ainda não registou nenhum veículo."
+                        />
+                      )}
+                    </div>
+                  )
+                },
+                {
+                  value: 'docs',
+                  label: 'Documentos',
+                  content: (
+                    <div className="flex flex-col gap-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-base font-semibold text-dark dark:text-light">
+                          Documentos submetidos
+                        </h3>
+
+                        {/*
+                          ⚠️ **The insurance is submitted from here, on the
+                          driver's behalf.** There is no screen in their app
+                          that does it (the app gets one in phase 6), and
+                          without the policy no driver can be approved for Moto
+                          Táxi. The policy arrives out of band — WhatsApp,
+                          paper — and is uploaded here.
+                        */}
+                        <div className="flex items-center gap-2">
+                          <input
+                            ref={insuranceInputRef}
+                            type="file"
+                            accept="image/*,application/pdf"
+                            className="hidden"
+                            onChange={e => {
+                              const file = e.target.files?.[0]
+                              if (file) void handleSubmitInsurance(file)
+                            }}
+                          />
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={isSubmittingInsurance}
+                            onClick={() => insuranceInputRef.current?.click()}
+                          >
+                            {isSubmittingInsurance
+                              ? 'A submeter…'
+                              : 'Submeter seguro pelo motorista'}
+                          </Button>
+                        </div>
+                      </div>
+                      <DataTable
+                        caption="Documentos submetidos"
+                        columns={[
+                          { key: 'type', header: 'Tipo', mobile: 'title' },
+                          { key: 'status', header: 'Estado' },
+                          // The expiry is what tells an approved document
+                          // from an approved EXPIRED one, which looks approved
+                          // in any listing.
+                          { key: 'validity', header: 'Validade' },
+                          { key: 'date', header: 'Submetido em' }
+                        ]}
+                        state={{
+                          isLoading: false,
+                          isError: false,
+                          isEmpty: !rowsDataDocuments?.length
+                        }}
+                        empty={{ title: 'Nenhum documento' }}
+                      >
+                        {rowsDataDocuments?.map(doc => {
+                          const label = validityLabel(
+                            doc as DocumentWithValidity
+                          )
+                          return (
+                            <DataRow
+                              key={doc.id}
+                              onOpen={() => setOpenDocumentId(doc.id)}
+                              label={`Abrir ${getDocumentTypeLabel(doc.type)}`}
+                            >
+                              <td
+                                className="px-3 py-3"
+                                title={`Código: ${doc.id}`}
+                              >
+                                {getDocumentTypeLabel(doc.type)}
+                              </td>
+                              <td className="px-3 py-3">
+                                <StatusBadge
+                                  domain="document"
+                                  value={doc.status}
+                                />
+                              </td>
+                              <td className="px-3 py-3">
+                                <span
+                                  className={
+                                    label.expired
+                                      ? 'text-red-600 dark:text-red-400 font-medium'
+                                      : undefined
+                                  }
+                                >
+                                  {label.text}
+                                </span>
+                              </td>
+                              <td className="px-3 py-3">
                                 {
                                   formatDateTimeFromFirestore(
                                     doc.created_at as any
                                   ).date
                                 }
                               </td>
-                              <td className="px-3 py-2 text-gray-700 dark:text-gray-200">
-                                {/* Actions */}
-                                <div className="flex flex-row justify-start items-center gap-4">
-                                  <ActionsMenu actions={actionsDocument(doc)} />
-                                </div>
-                              </td>
-                            </tr>
-                          ))
-                        ) : (
-                          <tr>
-                            <td
-                              colSpan={5}
-                              className="text-center py-6 text-sm text-gray-500 dark:text-gray-400"
-                            >
-                              Nenhum documento
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </TabsContent>
-
-              {/* Missões */}
-              <TabsContent value="missions">
-                <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-md dark:border-gray-700">
-                  <DriverProgressTracker driver_id={driverId!} />
-                </div>
-              </TabsContent>
-            </Tabs>
-          </div>
+                            </DataRow>
+                          )
+                        })}
+                      </DataTable>
+                    </div>
+                  )
+                },
+                {
+                  value: 'missions',
+                  label: 'Missões',
+                  content: <DriverProgressTracker
+                      driver_id={driverId!}
+                      driverName={rowDataDriver.name}
+                    />
+                }
+              ]}
+            />
+          </Section>
         </div>
 
-        {/* Right column: perfil rápido e ações */}
+        {/* Right column: quick profile */}
         <aside className="flex flex-col gap-4">
-          {/* Resume */}
-          {/* <div className="w-full bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-lg p-4">
-            <div className="text-sm font-medium text-gray-800 dark:text-gray-100">
-              Resumo Rápido
-            </div>
-            <div className="mt-3 flex flex-col gap-2 text-sm text-gray-600 dark:text-gray-300">
-              <div>
-                <strong>Último acesso:</strong>{' '}
-              </div>
-              <div>
-                <strong>Nº de corridas:</strong>{' '}
-                {'driverMock.stats?.ridesCompleted ?? 0'}
-              </div>
-              <div>
-                <strong>Último pagamento:</strong>{' '}
-                {
-                  "driverMock.lastPayout ? formatCurrency(driverMock.lastPayout) : '-'"
-                }
-              </div>
-            </div>
-            <div className="mt-4 flex gap-2">
-              <Button
-                // size="sm"
-                onClick={() => alert('Enviar notificação')}
-              >
-                Notificar
-              </Button>
-              <Button
-                // size="sm"
-                onClick={() => alert('Bloquear motorista')}
-              >
-                Bloquear
-              </Button>
-            </div>
-          </div> */}
-
-          {/* Documents */}
-          <div className="w-full bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-lg p-4">
-            <div className="text-sm font-medium text-gray-800 dark:text-gray-100">
-              Documentos principais
-            </div>
-            <div className="mt-3 space-y-2 text-sm">
-              <div className="flex flex-row items-center justify-start gap-2">
-                Carta de condução:{' '}
-                {docDriverLicense ? (
-                  <span className="text-green-600 dark:text-green-400">
-                    ✓ Validado
-                  </span>
-                ) : (
-                  <span className="text-orange-600 dark:text-orange-400">
-                    ⏳ Pendente
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-row items-center justify-start gap-2">
-                BI Frente:{' '}
-                {docIdFront ? (
-                  <span className="text-green-600 dark:text-green-400">
-                    ✓ Validado
-                  </span>
-                ) : (
-                  <span className="text-orange-600 dark:text-orange-400">
-                    ⏳ Pendente
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-row items-center justify-start gap-2">
-                BI verso:{' '}
-                {docIdBack ? (
-                  <span className="text-green-600 dark:text-green-400">
-                    ✓ Validado
-                  </span>
-                ) : (
-                  <span className="text-orange-600 dark:text-orange-400">
-                    ⏳ Pendente
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
+          <Section title="Documentos principais">
+            <ul className="flex flex-col gap-3 text-sm text-gray-700 dark:text-gray-200">
+              {(
+                [
+                  ['Carta de condução', docDriverLicense],
+                  ['BI (frente)', docIdFront],
+                  ['BI (verso)', docIdBack]
+                ] as const
+              ).map(([label, doc]) => (
+                <li
+                  key={label}
+                  className="flex flex-row items-center justify-between gap-2"
+                >
+                  {label}
+                  <StatusBadge
+                    domain="document"
+                    value={doc ? 'approved' : 'pending'}
+                  />
+                </li>
+              ))}
+            </ul>
+          </Section>
         </aside>
       </div>
 
-      {/*
-        The document decision sheet.
-
-        ⚠️ **It exists because the button is not enough.** A rejection with no
-        reason left the driver guessing — which is what the panel did, and
-        `feedback` was never written. And an approval with no expiry leaves an
-        insurance policy **valid forever**, the opposite of what `expires_at`
-        exists to do.
-      */}
-      {documentDecision && (
-        <AppModal
-          isOpen
-          onClose={() => setDocumentDecision(null)}
-          variant="center"
-          size="sm"
-          title={`${documentDecision.decision === 'approved' ? 'Aprovar' : 'Recusar'} ${getDocumentTypeLabel(documentDecision.document.type)}`}
-          footer={
-            <>
-              <Button
-                variant="secondary"
-                onClick={() => setDocumentDecision(null)}
-              >
-                Cancelar
-              </Button>
-              <Button
-                variant={
-                  documentDecision.decision === 'approved' ? 'primary' : 'danger'
-                }
-                loading={isDecidingDocument}
-                disabled={
-                  documentDecision.decision === 'rejected' &&
-                  rejectionReason.trim().length < 5
-                }
-                onClick={handleDecideDocument}
-              >
-                {documentDecision.decision === 'approved'
-                  ? 'Aprovar'
-                  : 'Recusar'}
-              </Button>
-            </>
-          }
-        >
-          {documentDecision.decision === 'approved' ? (
-            <TextField
-              label="Validade (opcional)"
-              type="date"
-              value={chosenExpiry}
-              onChange={e => setChosenExpiry(e.target.value)}
-              hint="Guarda-se o fim desse dia, na hora de Luanda: a apólice cobre o dia inteiro. Deixe vazio se o documento não caduca."
-            />
-          ) : (
-            <TextAreaField
-              label="Motivo (obrigatório)"
-              value={rejectionReason}
-              onChange={e => setRejectionReason(e.target.value)}
-              rows={3}
-              autoFocus
-              placeholder="O que é que o motorista tem de corrigir?"
-              hint="É isto que o motorista vê, no documento. Sem motivo, volta a submeter o mesmo."
-            />
-          )}
-        </AppModal>
+      {isEditing && (
+        <ModalEditDriver
+          modalEditRowIsOpen
+          baseInfo={rowDataDriver}
+          setModalEditRowIsOpen={open => {
+            setEditing(open)
+            // The edit modal writes through the list's mutation: re-read the
+            // driver so this page shows what was saved.
+            if (!open) {
+              void fetchDriverById(driverId).then(fresh => {
+                if (fresh) setRowDataDriver(fresh)
+              })
+            }
+          }}
+        />
       )}
-    </div>
+
+      {openTopup && (
+        <TopupReviewDrawer
+          readOnly
+          item={openTopup}
+          driver={rowDataDriver}
+          driverName={rowDataDriver.name}
+          onClose={() => setOpenTopup(null)}
+        />
+      )}
+
+      {openVehicle && (
+        <VehicleReviewDrawer
+          vehicle={openVehicle as unknown as VehicleEntity}
+          driver={rowDataDriver as unknown as DriverEntity}
+          documents={
+            (rowsDataDocuments ?? []).filter(
+              doc => doc.vehicle_id === openVehicle.id
+            ) as unknown as DocumentEntity[]
+          }
+          canDecide={can('manage_vehicles')}
+          isPending={isReviewingVehicle}
+          onClose={() => setOpenVehicleId(null)}
+          onApprove={() => handleValidateVehicle(openVehicle, 'validated')}
+          onReject={reason => handleValidateVehicle(openVehicle, 'rejected', reason)}
+        />
+      )}
+
+      {openDocument && (
+        <DocumentReviewDrawer
+          key={openDocument.id}
+          document={openDocument}
+          siblings={idSiblings}
+          ownerName={rowDataDriver.name}
+          canDecide={can('manage_drivers')}
+          isPending={isDecidingDocument}
+          onClose={() => setOpenDocumentId(null)}
+          onApprove={expiresAt => handleDecideDocument(openDocument, 'approved', { expiresAt })}
+          onReject={reason => handleDecideDocument(openDocument, 'rejected', { reason })}
+        />
+      )}
+    </DetailPage>
   )
 }

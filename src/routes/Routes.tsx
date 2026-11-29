@@ -37,10 +37,12 @@ import { PromotionDetailsPage } from '@/pages/main/Promotions/PromotionDetails'
 import { WithdrawalsPage } from '@/pages/main/Referral/Withdrawals'
 import { WithdrawalDetailsPage } from '@/pages/main/Referral/WithdrawalDetails'
 import { PricingProfilesPage } from '@/pages/main/Pricing'
+import { ConfirmProvider } from '@/hooks/useConfirm'
 import { PricingProfileFormPage } from '@/pages/main/Pricing/ProfileForm'
 import { PricingRulesPage } from '@/pages/main/Pricing/RulesPage'
 import { PricingRuleFormPage } from '@/pages/main/Pricing/RuleForm'
 import { VehiclesPage } from '@/pages/main/Vehicles'
+import { DocumentsPage } from '@/pages/main/Documents'
 import { FareReviewPage } from '@/pages/main/Rides/FareReview'
 import { WeatherPage } from '@/pages/main/Pricing/Weather'
 import { BalancesPage } from '@/pages/main/Finances/Balances'
@@ -58,6 +60,8 @@ import { WorkReportsPage } from '@/pages/main/Work/Reports'
 export function Router() {
   return (
     <BrowserRouter>
+      {/* Inside the router so a confirm's children can use <Link>/useNavigate. */}
+      <ConfirmProvider>
       <Routes>
         <Route path="/" element={<RootLayout />}>
           {/* Home */}
@@ -231,6 +235,17 @@ export function Router() {
               </React.Suspense>
             }
           />
+          {/* Documentos — fila de validação */}
+          <Route
+            path={routsNameMain.documents.index}
+            element={
+              <React.Suspense fallback={<Loading />}>
+                <Private>
+                  <DocumentsPage />
+                </Private>
+              </React.Suspense>
+            }
+          />
           {/* Passenger */}
           <Route
             path={routsNameMain.users.passengers.index}
@@ -278,6 +293,17 @@ export function Router() {
           {/* Rides */}
           <Route
             path={routsNameMain.rides.index}
+            element={
+              <React.Suspense fallback={<Loading />}>
+                <Private>
+                  <RidesPage />
+                </Private>
+              </React.Suspense>
+            }
+          />
+          {/* Same page as the list: the id in the URL opens the ride's drawer. */}
+          <Route
+            path={routsNameMain.rides.view}
             element={
               <React.Suspense fallback={<Loading />}>
                 <Private>
@@ -508,6 +534,7 @@ export function Router() {
           }
         />
       </Routes>
+      </ConfirmProvider>
     </BrowserRouter>
   )
 }

@@ -1,6 +1,4 @@
 import { useState } from 'react'
-import { Spinner } from 'phosphor-react'
-import swal from 'sweetalert'
 import { CloudRain, RotateCcw, Sun } from 'lucide-react'
 import {
   WEATHER_AUTO_MAX_AGE_MINUTES,
@@ -11,8 +9,14 @@ import {
 } from '@rafaelpilartes/kandengue-shared/constants'
 import type { WeatherCondition } from '@rafaelpilartes/kandengue-shared/types'
 
-import { Breadcrumbs } from '@/components/Breadcrumbs'
-import { BadgeSimple } from '@/components/badge/BadgeSimple'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { FormField } from '@/components/ui/field'
+import { PageHeader } from '@/components/ui/page-header'
+import { Panel } from '@/components/ui/panel'
+import { Segmented } from '@/components/ui/segmented'
+import { useConfirm } from '@/hooks/useConfirm'
+import { showToast } from '@/utils/toasts'
 import { useWeatherViewModel } from '@/viewModels/WeatherViewModel'
 import { formatDateTimeFromFirestore } from '@/utils/date'
 
@@ -50,124 +54,105 @@ export function WeatherPage() {
     setOverride,
     clearOverride
   } = useWeatherViewModel()
+  const confirm = useConfirm()
 
-  const [condicao, setCondicao] = useState<WeatherCondition>('rain_light')
-  const [minutos, setMinutos] = useState<number>(
+  const [condition, setCondition] = useState<WeatherCondition>('rain_light')
+  const [minutes, setMinutes] = useState<number>(
     WEATHER_MANUAL_OVERRIDE_DEFAULT_MINUTES
   )
-  const [motivo, setMotivo] = useState('')
-
-  const itemsBreadcrumbs = [
-    { label: 'Início', to: '/' },
-    { label: 'Chuva manual' }
-  ]
+  const [reason, setReason] = useState('')
 
   const state = weather?.state ?? null
   const resolved = weather?.resolved ?? null
   const override = state?.manual_override ?? null
   const auto = state?.auto ?? null
 
-  const restam = override ? minutosAte(override.expires_at) : null
-  const activa = restam !== null
+  const remaining = override ? minutosAte(override.expires_at) : null
+  const active = remaining !== null
 
-  const idadeAuto = auto
+  const autoAge = auto
     ? Math.floor((Date.now() - auto.observed_at.getTime()) / 60_000)
     : null
-  const autoVelha =
-    idadeAuto !== null && idadeAuto > WEATHER_AUTO_MAX_AGE_MINUTES
+  const autoStale = autoAge !== null && autoAge > WEATHER_AUTO_MAX_AGE_MINUTES
 
-  async function handleActivar() {
-    const confirma = await swal({
-      title: `Activar ${WEATHER_CONDITION_LABELS[condicao].toLowerCase()}?`,
-      text:
-        `Durante ${duracao(minutos)}. Enquanto estiver activa, as regras de ` +
+  async function handleActivate() {
+    const confirmed = await confirm({
+      title: `Activar ${WEATHER_CONDITION_LABELS[condition].toLowerCase()}?`,
+      description:
+        `Durante ${duracao(minutes)}. Enquanto estiver activa, as regras de ` +
         'acréscimo por chuva aplicam-se a todas as cotações novas.' +
-        (activa ? '\n\nIsto substitui a chuva manual que já está activa.' : ''),
-      buttons: ['Cancelar', 'Activar'],
-      icon: 'warning'
+        (active ? ' Isto substitui a chuva manual que já está activa.' : ''),
+      confirmLabel: 'Activar chuva manual'
     })
-    if (!confirma) return
+    if (!confirmed) return
 
     try {
       await setOverride.mutateAsync({
-        condition: condicao,
-        duration_minutes: minutos,
-        reason: motivo || undefined
+        condition,
+        duration_minutes: minutes,
+        reason: reason || undefined
       })
-      setMotivo('')
-      swal('Chuva manual activada', { icon: 'success' })
+      setReason('')
+      showToast('success', 'Chuva manual activada.')
     } catch (error) {
-      swal('Erro ao activar', {
-        text:
-          error instanceof Error
-            ? error.message
-            : 'Houve algum erro ao activar a chuva manual...',
-        icon: 'error'
-      })
+      showToast(
+        'error',
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível activar a chuva manual.'
+      )
     }
   }
 
-  async function handleLimpar() {
-    const confirma = await swal({
+  async function handleClear() {
+    const confirmed = await confirm({
       title: 'Voltar ao automático?',
-      text: 'As cotações novas passam a usar a leitura automática.',
-      buttons: ['Cancelar', 'Voltar ao automático'],
-      icon: 'warning'
+      description: 'As cotações novas passam a usar a leitura automática.',
+      confirmLabel: 'Voltar ao automático'
     })
-    if (!confirma) return
+    if (!confirmed) return
 
     try {
       await clearOverride.mutateAsync()
-      swal('De volta ao automático', { icon: 'success' })
+      showToast('success', 'De volta ao automático.')
     } catch (error) {
-      swal('Erro ao limpar', {
-        text:
-          error instanceof Error
-            ? error.message
-            : 'Houve algum erro ao limpar a chuva manual...',
-        icon: 'error'
-      })
+      showToast(
+        'error',
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível voltar ao automático.'
+      )
     }
   }
 
   return (
-    <div className="w-full h-full flex flex-col gap-6">
-      <div className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-4">
-        <div className="flex flex-row justify-between items-center">
-          <h1 className="text-2xl font-bold text-dark dark:text-light">
-            Chuva manual
-          </h1>
-          <Breadcrumbs items={itemsBreadcrumbs} />
-        </div>
-        <p className="text-sm text-gray-600 dark:text-gray-300">
-          O clima entra no preço pelas regras de acréscimo. Quando a leitura
-          automática não acompanha o que se vê na rua, activa-se à mão — sempre
-          com um fim.
-        </p>
-      </div>
+    <div className="flex h-full w-full flex-col gap-6">
+      <PageHeader
+        title="Chuva manual"
+        description="O clima entra no preço pelas regras de acréscimo. Quando a leitura automática não acompanha o que se vê na rua, activa-se à mão — sempre com um fim. Vale só para Luanda."
+        breadcrumbs={[{ label: 'Preços' }, { label: 'Chuva manual' }]}
+      />
 
       {isLoadingWeather ? (
-        <div className="w-full py-16 flex justify-center">
-          <Spinner size={28} className="text-primary-200 animate-spin" />
+        <div className="flex flex-col gap-6" aria-busy="true">
+          <div className="h-48 animate-pulse rounded-md bg-gray-200 dark:bg-gray-700" />
         </div>
       ) : (
-        <>
+        <div className="grid w-full items-start gap-6 lg:grid-cols-2">
           {/* O que está a contar AGORA. É a pergunta do ecrã. */}
-          <div className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-4">
+          <Panel>
             <div className="flex flex-row flex-wrap items-center justify-between gap-4">
               <div className="flex flex-col gap-1">
                 <span className="text-xs text-gray-500 dark:text-gray-400">
-                  A contar agora, na região {state?.id ?? 'AO-LUA'}
+                  A contar agora em Luanda
                 </span>
-                <span className="text-2xl font-bold text-dark dark:text-light flex items-center gap-2">
+                <span className="flex items-center gap-2 text-2xl font-bold text-dark dark:text-light">
                   {resolved?.condition === 'clear' ? (
-                    <Sun size={24} className="text-amber-500" />
+                    <Sun size={24} className="text-amber-500" aria-hidden="true" />
                   ) : (
-                    <CloudRain size={24} className="text-blue-500" />
+                    <CloudRain size={24} className="text-sky-500" aria-hidden="true" />
                   )}
-                  {resolved
-                    ? WEATHER_CONDITION_LABELS[resolved.condition]
-                    : '—'}
+                  {resolved ? WEATHER_CONDITION_LABELS[resolved.condition] : '—'}
                 </span>
                 {resolved && (
                   <span className="text-xs text-gray-500 dark:text-gray-400">
@@ -177,23 +162,20 @@ export function WeatherPage() {
               </div>
 
               <div className="flex flex-row items-center gap-3">
-                {activa ? (
-                  <BadgeSimple label="Manual" color="blue" />
-                ) : (
-                  <BadgeSimple label="Automático" color="green" />
-                )}
-                <button
-                  type="button"
+                <Badge tone={active ? 'info' : 'success'}>
+                  {active ? 'Manual' : 'Automático'}
+                </Badge>
+                <Button
+                  variant="secondary"
+                  icon={<RotateCcw size={16} aria-hidden="true" />}
                   onClick={() => refetchWeather()}
-                  title="Reler agora"
-                  className="p-2 rounded-md border border-gray-200 dark:border-gray-700 text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800"
                 >
-                  <RotateCcw size={16} />
-                </button>
+                  Reler agora
+                </Button>
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2 pt-2 border-t border-gray-200 dark:border-gray-700">
+            <div className="grid gap-4 border-t border-gray-200 pt-4 dark:border-gray-700 sm:grid-cols-2">
               {/* Última leitura automática */}
               <div className="flex flex-col gap-1">
                 <span className="text-xs text-gray-500 dark:text-gray-400">
@@ -207,22 +189,21 @@ export function WeatherPage() {
                     </span>
                     <span className="text-xs text-gray-500 dark:text-gray-400">
                       {formatDateTimeFromFirestore(auto.observed_at).date} às{' '}
-                      {formatDateTimeFromFirestore(auto.observed_at).time} ·{' '}
-                      {auto.source}
-                      {idadeAuto !== null ? ` · há ${duracao(idadeAuto)}` : ''}
+                      {formatDateTimeFromFirestore(auto.observed_at).time}
+                      {autoAge !== null ? ` · há ${duracao(autoAge)}` : ''}
                     </span>
-                    {autoVelha && (
+                    {autoStale && (
                       // Uma leitura acima dos 30 min deixa de valer: o motor
                       // volta a "sem chuva". É aqui que se vê que o job de
                       // clima parou.
-                      <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">
-                        Acima dos {WEATHER_AUTO_MAX_AGE_MINUTES} min — o motor
-                        já não a usa
+                      <span className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                        Acima dos {WEATHER_AUTO_MAX_AGE_MINUTES} min — o motor já
+                        não a usa
                       </span>
                     )}
                   </>
                 ) : (
-                  <span className="text-sm text-gray-400">
+                  <span className="text-sm text-gray-500 dark:text-gray-400">
                     Nenhuma leitura gravada
                   </span>
                 )}
@@ -233,76 +214,56 @@ export function WeatherPage() {
                 <span className="text-xs text-gray-500 dark:text-gray-400">
                   Chuva manual
                 </span>
-                {activa && override ? (
+                {active && override ? (
                   <>
                     <span className="text-sm font-semibold text-dark dark:text-light">
-                      {WEATHER_CONDITION_LABELS[override.condition]} · termina
-                      em {duracao(restam)}
+                      {WEATHER_CONDITION_LABELS[override.condition]} · termina em{' '}
+                      {duracao(remaining)}
                     </span>
                     <span className="text-xs text-gray-500 dark:text-gray-400">
-                      Até às{' '}
-                      {formatDateTimeFromFirestore(override.expires_at).time},
-                      activada por {override.set_by}
+                      Até às {formatDateTimeFromFirestore(override.expires_at).time}
                     </span>
                     {override.reason && (
-                      <span className="text-xs text-gray-600 dark:text-gray-300 italic">
+                      <span className="text-xs italic text-gray-600 dark:text-gray-300">
                         “{override.reason}”
                       </span>
                     )}
                   </>
                 ) : (
-                  <span className="text-sm text-gray-400">
-                    {override
-                      ? 'Expirou — já não conta'
-                      : 'Nenhuma activa'}
+                  <span className="text-sm text-gray-500 dark:text-gray-400">
+                    {override ? 'Expirou — já não conta' : 'Nenhuma activa'}
                   </span>
                 )}
               </div>
             </div>
 
-            {activa && (
-              <button
-                type="button"
-                onClick={handleLimpar}
-                disabled={clearOverride.isPending}
-                className="self-start px-5 py-2 rounded-md border border-gray-300 dark:border-gray-600 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
+            {active && (
+              <Button
+                variant="secondary"
+                className="self-start"
+                loading={clearOverride.isPending}
+                onClick={() => void handleClear()}
               >
-                {clearOverride.isPending
-                  ? 'A limpar…'
-                  : 'Voltar ao automático agora'}
-              </button>
+                Voltar ao automático agora
+              </Button>
             )}
-          </div>
+          </Panel>
 
           {/* Activar */}
-          <div className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-5">
-            <h2 className="text-lg font-bold text-dark dark:text-light">
-              {activa ? 'Substituir a chuva manual' : 'Activar chuva manual'}
-            </h2>
-
+          <Panel title={active ? 'Substituir a chuva manual' : 'Activar chuva manual'}>
             <div className="flex flex-col gap-2">
-              <span className="text-xs text-gray-500 dark:text-gray-400">
+              <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
                 Condição
               </span>
-              <div className="flex flex-row flex-wrap gap-2">
-                {(['rain_light', 'rain_heavy', 'clear'] as WeatherCondition[]).map(
-                  c => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setCondicao(c)}
-                      className={`px-4 py-2 rounded-md text-sm font-semibold border ${
-                        condicao === c
-                          ? 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
-                          : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300'
-                      }`}
-                    >
-                      {WEATHER_CONDITION_LABELS[c]}
-                    </button>
-                  )
+              <Segmented
+                label="Condição"
+                value={condition}
+                onChange={setCondition}
+                options={(['rain_light', 'rain_heavy', 'clear'] as WeatherCondition[]).map(
+                  c => ({ value: c, label: WEATHER_CONDITION_LABELS[c] })
                 )}
-              </div>
-              {condicao === 'clear' && (
+              />
+              {condition === 'clear' && (
                 // Forçar "sem chuva" é um caso real: a leitura automática diz
                 // que chove e na rua não chove.
                 <span className="text-xs text-gray-500 dark:text-gray-400">
@@ -313,58 +274,47 @@ export function WeatherPage() {
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-xs text-gray-500 dark:text-gray-400">
-                Duração — máximo {duracao(WEATHER_MANUAL_OVERRIDE_MAX_MINUTES)},
-                validado no servidor
+              <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
+                Duração
               </span>
-              <div className="flex flex-row flex-wrap gap-2">
-                {DURACOES.map(m => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setMinutos(m)}
-                    className={`px-4 py-2 rounded-md text-sm font-semibold border ${
-                      minutos === m
-                        ? 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
-                        : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300'
-                    }`}
-                  >
-                    {duracao(m)}
-                    {m === WEATHER_MANUAL_OVERRIDE_DEFAULT_MINUTES && (
-                      <span className="ml-1 text-[10px] opacity-70">
-                        (omissão)
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
+              <Segmented
+                label="Duração"
+                value={String(minutes)}
+                onChange={v => setMinutes(Number(v))}
+                options={DURACOES.map(m => ({
+                  value: String(m),
+                  label:
+                    m === WEATHER_MANUAL_OVERRIDE_DEFAULT_MINUTES
+                      ? `${duracao(m)} (habitual)`
+                      : duracao(m)
+                }))}
+              />
+              <span className="text-xs text-gray-500 dark:text-gray-400">
+                O máximo é {duracao(WEATHER_MANUAL_OVERRIDE_MAX_MINUTES)}; o
+                servidor também o confirma.
+              </span>
             </div>
 
-            <label className="flex flex-col gap-2">
-              <span className="text-xs text-gray-500 dark:text-gray-400">
-                Motivo (opcional) — fica no documento e na auditoria
-              </span>
-              <input
-                value={motivo}
-                onChange={e => setMotivo(e.target.value)}
+            <div className="max-w-xl">
+              <FormField
+                label="Motivo (opcional)"
+                hint="Fica no documento e na auditoria."
+                value={reason}
+                onChange={e => setReason(e.target.value)}
                 maxLength={200}
                 placeholder="Ex.: chuva forte na Marginal, leitura automática não acompanha"
-                className="px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent text-sm text-gray-900 dark:text-gray-100"
               />
-            </label>
+            </div>
 
-            <button
-              type="button"
-              onClick={handleActivar}
-              disabled={setOverride.isPending}
-              className="self-start px-6 py-2 rounded-md bg-primary-500 text-white text-sm font-semibold hover:bg-primary-600 disabled:opacity-50"
+            <Button
+              className="self-start"
+              loading={setOverride.isPending}
+              onClick={() => void handleActivate()}
             >
-              {setOverride.isPending
-                ? 'A activar…'
-                : `Activar ${WEATHER_CONDITION_LABELS[condicao].toLowerCase()} por ${duracao(minutos)}`}
-            </button>
-          </div>
-        </>
+              {`Activar ${WEATHER_CONDITION_LABELS[condition].toLowerCase()} por ${duracao(minutes)}`}
+            </Button>
+          </Panel>
+        </div>
       )}
     </div>
   )

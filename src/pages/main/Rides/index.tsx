@@ -1,34 +1,28 @@
-import { useState, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
-import swal from 'sweetalert'
-import { IoSearchSharp } from 'react-icons/io5'
-import { Spinner } from 'phosphor-react'
+import { useEffect, useState, useMemo } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 // Components
 import TableRow from '@/components/table/TableRowRide'
-import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { ExportListButton } from '@/components/ExportListButton'
 import { ListFooter } from '@/components/ListFooter'
-import { InputWithButton } from '@/components/input/InputWithButton'
+import { ListPage } from '@/components/list/ListPage'
+import { DataTable, type DataTableColumn } from '@/components/list/DataTable'
+import { SearchField } from '@/components/ui/search-field'
 import { SelectSearchableCustom } from '@/components/selects/SelectSearchableCustom'
 import {
   EntitySearchSelect,
   type PickedEntity
 } from '@/components/selects/EntitySearchSelect'
+import { RideDetailsDrawer } from '@/pages/main/Passengers/components/RideDetailsDrawer'
+import { showToast } from '@/utils/toasts'
 import { ridePersonFilter } from '@/utils/personFilter'
-// import { ModalCreateRide } from './components/modal/ModalCreate'
-// import { ModalEditRide } from './components/modal/ModalEdit'
 
 // Data
 import { routsNameMain } from '@/constants/routsName'
 import { rideStatusOptions } from '@/data/selectOption'
 
-// Interfaces
-import type { RideInterface } from '@/interfaces/IRide'
-
 // ViewModel
 import {
-  useRidesActions,
   useRidesList,
   useRidesCount,
   useRideIdSearch,
@@ -38,8 +32,19 @@ import { useSearchTerm } from '@/hooks/useSearchTerm'
 import { toRideExportRows } from '@/utils/exportRows'
 import type { RideEntity } from '@/core/entities/Ride'
 
+const columns: DataTableColumn[] = [
+  { key: 'people', header: 'Passageiro e motorista', width: 'min-w-[16rem]', mobile: 'title' },
+  { key: 'status', header: 'Estado', width: 'min-w-[8rem]' },
+  { key: 'fare', header: 'Valor', width: 'min-w-[7rem]' },
+  { key: 'requestedAt', header: 'Pedida em', width: 'min-w-[6rem]' },
+  { key: 'route', header: 'Percurso', width: 'min-w-[14rem]', mobile: 'hide' },
+]
+
 export function RidesPage() {
   const navigate = useNavigate()
+  const location = useLocation()
+  // `/rides/view/:deliveryId` renders this same page with the ride's drawer open.
+  const { deliveryId } = useParams<{ deliveryId?: string }>()
 
   // Filtros
   const search = useSearchTerm()
@@ -52,7 +57,6 @@ export function RidesPage() {
     [statusFilter, person]
   )
 
-  const { deleteRide } = useRidesActions()
   const list = useRidesList({ filters, enabled: !search.active })
   const { data: count, isError: countError, refetch: refetchCount } =
     useRidesCount(filters)
@@ -60,27 +64,35 @@ export function RidesPage() {
 
   const rides = search.active ? (found.data ?? []) : list.items
   const isLoadingRides = search.active ? found.isLoading : list.isLoading
+  const isErrorRides = search.active ? found.isError : !!list.error && list.items.length === 0
+  const retryRides = search.active ? found.refetch : list.refetch
 
-  // Estados para modais
-  // const [rowSelect, setRowSelect] = useState<RideInterface | null>(null)
-  // const [modalCreateRowIsOpen, setModalCreateRowIsOpen] = useState(false)
-  // const [modalEditRowIsOpen, setModalEditRowIsOpen] = useState(false)
+  // The ride named in the URL, when there is one.
+  const detail = useRideIdSearch(deliveryId ?? '')
+  const detailRide = deliveryId ? (detail.data?.[0] ?? null) : null
 
-  // Consts
-  const namePageUppercase = 'Corridas'
-  const namePageLowercase = 'corridas'
-  // const namePageSingular = 'corrida'
-
-  const itemsBreadcrumbs = [
-    { label: 'Início', to: routsNameMain.home },
-    { label: namePageUppercase, to: routsNameMain.rides.index },
-    { label: 'Listagem' }
-  ]
-
-  // Navegação
-  const handleNavigation = (page: string) => {
-    navigate(page)
+  // Back to where the admin came from (e.g. a driver's statement), else the list.
+  const closeDetail = () => {
+    // `key` is 'default' only on the first entry of the session: no history to go back to.
+    if (location.key !== 'default') navigate(-1)
+    else navigate(routsNameMain.rides.index, { replace: true })
   }
+
+  const notFound = !!deliveryId && detail.isSuccess && detail.data.length === 0
+  useEffect(() => {
+    if (!notFound) return
+    showToast('error', 'Corrida não encontrada.')
+    navigate(routsNameMain.rides.index, { replace: true })
+  }, [notFound, navigate])
+
+  const detailFailed = !!deliveryId && detail.isError
+  useEffect(() => {
+    if (!detailFailed) return
+    showToast('error', 'Não foi possível abrir a corrida. Tente de novo.')
+    navigate(routsNameMain.rides.index, { replace: true })
+  }, [detailFailed, navigate])
+
+  const breadcrumbs = [{ label: 'Corridas' }, { label: 'Todas' }]
 
   // Handle Select
   const handleRideStatusChange = (valueSelected: string) => {
@@ -94,34 +106,9 @@ export function RidesPage() {
     }
   }
 
-  // // Abrir modal de edição
-  function openModalEditRow(item: RideInterface) {
-    // setRowSelect(item)
-    // setModalEditRowIsOpen(true)
-    console.log(item);
-    
-  }
-
   // Abrir página de detalhe
   const openPageViewRow = (id: string) => {
-    handleNavigation(`${routsNameMain.rides.viewStr}${id}`)
-  }
-
-  // Exclusão com confirmação
-  function handleDeleteRow(id: string) {
-    swal({
-      title: 'Tem certeza?',
-      text: 'Uma vez excluído, você não poderá recuperar!',
-      buttons: ['Cancelar', 'Confirmar'],
-      icon: 'warning',
-      dangerMode: true
-    }).then(async willDelete => {
-      if (willDelete) {
-        deleteRide.mutate(id)
-      } else {
-        swal('O registro está seguro!', { icon: 'error' })
-      }
-    })
+    navigate(`${routsNameMain.rides.viewStr}${id}`)
   }
 
   // Tabela
@@ -131,49 +118,54 @@ export function RidesPage() {
         <TableRow
           key={item.id}
           rowItem={item}
-          openModalEditRow={openModalEditRow}
-          handleDeleteRow={handleDeleteRow}
           openPageViewRow={openPageViewRow}
         />
       )),
     [rides]
   )
 
+  const isFiltered = search.active || !!statusFilter?.status || !!person
+
   return (
-    <div className="w-full h-full flex flex-col gap-6">
-      {/* Header */}
-      <div className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-6">
-        <div className="w-full flex flex-row justify-between items-center max-w-s-960:flex-col max-w-s-960:items-start gap-2">
-          <h1 className="text-2xl font-bold text-dark dark:text-light">
-            {namePageUppercase}
-          </h1>
-          <Breadcrumbs items={itemsBreadcrumbs} />
-        </div>
-      </div>
-
-      {/* Ações */}
-      <div className="w-full grid gap-6 md:grid-cols-5">
-        {/* Filtro por status */}
-        <SelectSearchableCustom
-          name="status"
-          label="Status"
-          options={rideStatusOptions}
-          onOptionChange={e => handleRideStatusChange(e as string)}
-        />
-
-        {/* Filtro por pessoa: passageiro (user.id) ou motorista (driver.id) */}
-        <div className="md:col-span-2">
-          <EntitySearchSelect
-            id="person-filter"
-            label="Filtrar por pessoa"
-            entity={['users', 'drivers']}
-            value={person?.id ?? null}
-            onChange={(_ids, picked) => setPerson(picked[0] ?? null)}
+    <>
+      <ListPage
+        header={{
+          title: 'Corridas',
+          description:
+            'Consulte as corridas pedidas, filtre por estado ou pessoa e abra o detalhe de cada uma.',
+          breadcrumbs
+        }}
+        filters={
+          <>
+            <div className="w-full min-w-[12rem] max-w-[16rem]">
+              <SelectSearchableCustom
+                name="status"
+                label="Estado"
+                options={rideStatusOptions}
+                onOptionChange={e => handleRideStatusChange(e as string)}
+              />
+            </div>
+            {/* Passenger (user.id) or driver (driver.id) */}
+            <div className="w-full min-w-[14rem] max-w-[20rem]">
+              <EntitySearchSelect
+                id="person-filter"
+                label="Filtrar por pessoa"
+                entity={['users', 'drivers']}
+                value={person?.id ?? null}
+                onChange={(_ids, picked) => setPerson(picked[0] ?? null)}
+              />
+            </div>
+          </>
+        }
+        search={
+          <SearchField
+            label="Pesquisar corridas"
+            // Exact ride id only; the person filter is the select beside it.
+            placeholder="Pesquisar pelo código da corrida"
+            onChange={e => search.setTerm(e.target.value)}
           />
-        </div>
-      </div>
-      <div className="w-full flex flex-row justify-between items-end max-w-s-960:flex-col max-w-s-960:items-start gap-2">
-        <div className="flex flex-row gap-4 items-center max-w-s-640:flex-col max-w-s-640:items-start">
+        }
+        exportButton={
           <ExportListButton
             count={count}
             countError={countError}
@@ -184,77 +176,50 @@ export function RidesPage() {
             title="Corridas"
             searchRows={search.active ? rides : null}
           />
-        </div>
-
-        <div className="w-full max-w-sm">
-          <InputWithButton
-            onChange={e => search.setTerm(e.target.value)}
-            // Exact ride id only; the person filter is the select above.
-            placeholder="Pesquisar pelo ID da corrida"
-            icon={<IoSearchSharp size={20} />}
-            onButtonClick={() => undefined} // the search runs as you type
-          />
-        </div>
-      </div>
-
-      {/* Tabela */}
-      <div className="w-full p-6 rounded-md bg-light dark:bg-dark flex flex-col gap-6">
-        <h1 className="text-xl font-bold text-dark dark:text-light">
-          Listagem de {namePageLowercase}
-        </h1>
-
-        <div className="relative w-full overflow-x-auto">
-          <table className="w-full text-sm text-left text-gray-500 dark:text-gray-400">
-            <thead className="text-sm font-thin bg-gray-300/40 dark:bg-gray-500/40">
-              <tr className="border-b dark:border-gray-700">
-                <th className="px-3 py-3 w-[0rem]">Id</th>
-                <th className="px-3 py-3 min-w-[12rem]">Solicitante</th>
-                <th className="px-3 py-3 min-w-[12rem]">Motorista</th>
-                <th className="px-3 py-3 min-w-[8rem]">Status</th>
-                <th className="px-3 py-3 min-w-[10rem]">Origem</th>
-                <th className="px-3 py-3 min-w-[10rem]">Destino</th>
-                <th className="px-3 py-3 min-w-[8rem]">Distância</th>
-                <th className="px-3 py-3 min-w-[8rem]">Preço Total</th>
-                <th className="px-3 py-3 min-w-[12rem]">Data de solicitação</th>
-                <th className="px-3 py-3 min-w-[8rem]">Ação</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {isLoadingRides ? (
-                <tr>
-                  <td colSpan={7} className="text-center py-6">
-                    <Spinner
-                      size={28}
-                      className="text-primary-200 animate-spin"
-                    />
-                  </td>
-                </tr>
-              ) : rides?.length ? (
-                rowsTable
-              ) : (
-                <tr>
-                  <td colSpan={7} className="text-center py-6">
-                    Nenhum registro encontrado.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-
+        }
+        footer={
           <ListFooter
             count={count}
             searching={search.active}
             searchResults={rides.length}
             hasMore={!!list.hasNextPage}
             loadingMore={list.isFetchingNextPage}
+            loadError={!search.active && !!list.error && list.items.length > 0}
             onLoadMore={() => list.fetchNextPage()}
           />
-        </div>
-      </div>
+        }
+      >
+        <DataTable
+          columns={columns}
+          caption="Lista de corridas"
+          state={{
+            isLoading: isLoadingRides,
+            isError: isErrorRides,
+            onRetry: () => void retryRides(),
+            isEmpty: rides.length === 0
+          }}
+          empty={
+            isFiltered
+              ? {
+                  title: 'Nenhuma corrida corresponde à pesquisa',
+                  description: 'Experimente outro código ou retire os filtros.',
+                  filtered: true
+                }
+              : {
+                  title: 'Ainda não há corridas',
+                  description: 'As corridas pedidas pelos passageiros aparecem aqui.'
+                }
+          }
+        >
+          {rowsTable}
+        </DataTable>
+      </ListPage>
 
-      {/* {modalCreateRowIsOpen && <ModalCreateRide ... />} */}
-      {/* {modalEditRowIsOpen && <ModalEditRide ... />} */}
-    </div>
+      <RideDetailsDrawer
+        ride={detailRide}
+        isOpen={!!detailRide}
+        onClose={closeDetail}
+      />
+    </>
   )
 }

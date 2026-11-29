@@ -22,6 +22,8 @@ describe('permissionFor', () => {
       'manage_department_team'
     ])
     expect(permissionFor('/departments')).toBe('manage_departments')
+    // The documents queue needs what the API's decision routes need.
+    expect(permissionFor('/documents')).toBe('manage_drivers')
   })
 
   it('does not match a prefix inside another word', () => {

@@ -6,10 +6,9 @@ import { z } from 'zod'
 
 import { InputFloatingLabel } from '../../components/input/InputFloatingLabel'
 import { Mail, Lock } from 'lucide-react'
-import { BaseButton } from '../../components/buttons/baseButton'
+import { Button } from '@/components/ui/button'
 import { useAdminStore } from '../../stores/userStore'
 import { showToast } from '../../utils/toasts'
-import { BeatLoader } from 'react-spinners'
 import { useAdminsActions } from '@/viewModels/AdminViewModel'
 import { useAuthViewModel } from '@/viewModels/AuthViewModel'
 import type { AdminEntity } from '@/core/entities/Admin'
@@ -18,14 +17,14 @@ import { AppError } from '@/domain/errors/AppError'
 import { auditService } from '@/observability/audit'
 
 const loginUserSchema = z.object({
-  email: z.string().nonempty('O email é obrigatório!').toLowerCase().trim(),
+  email: z.string().nonempty('Indique o e-mail.').toLowerCase().trim(),
 
   password: z
     .string()
-    .min(6, 'A palavra-passe tem de no mínimo 6 caracteres')
+    .min(6, 'A palavra-passe tem de ter, no mínimo, 6 caracteres.')
     .trim()
     .refine(value => value, {
-      message: 'Por favor, preencha este campo.'
+      message: 'Indique a palavra-passe.'
     })
 })
 
@@ -63,10 +62,8 @@ export function Login() {
         // dizia-lhe que não existia.
         const token = await authRes.user.getIdTokenResult(true)
 
-        // Diagnóstico: se as regras recusarem, a primeira pergunta é sempre
-        // "o token trazia o papel?". Sem isto, a resposta era um palpite —
-        // e num build de produção o `console.info` abaixo nem aparece, por
-        // isso o que importa vai também na mensagem do erro.
+        // Diagnosis for a refused login: which claims the token carried. Kept
+        // in the console; the message the admin sees carries no uid or claims.
         console.info('[login] claims no token:', {
           uid: authRes.user.uid,
           aud: token.claims.aud,
@@ -76,12 +73,11 @@ export function Login() {
         })
 
         if (!token.claims.role) {
-          const presentes = Object.keys(token.claims).join(', ')
+          // The technical detail (uid, project, claims) is in the console.info
+          // above; the admin only needs to know what to do.
           throw new AppError(
             'permission-denied',
-            'A sua conta não tem papel atribuído neste token. ' +
-              `uid=${authRes.user.uid} · projeto=${token.claims.aud} · ` +
-              `emitido=${token.issuedAtTime} · claims=[${presentes}]`
+            'A sua conta ainda não tem acesso atribuído. Fale com a Direcção.'
           )
         }
 
@@ -113,11 +109,12 @@ export function Login() {
           // Initialize audit service with admin data
           auditService.setAdmin(adminData)
           auditService.initialize()
-          await auditService.logLogin(true, dataForm.email)
+          // Not awaited: it waits up to 3 s for the location and never rejects.
+          void auditService.logLogin(true, dataForm.email)
 
-          showToast('success', 'Login efetuado com sucesso!')
+          showToast('success', 'Sessão iniciada.')
         } else {
-          await auditService.logLogin(
+          void auditService.logLogin(
             false,
             dataForm.email,
             'Dados do administrador não encontrados'
@@ -126,7 +123,7 @@ export function Login() {
         }
       }
     } catch (err: any) {
-      await auditService.logLogin(
+      void auditService.logLogin(
         false,
         dataForm.email,
         err?.message || 'Erro desconhecido'
@@ -192,12 +189,11 @@ export function Login() {
                   </div>
 
                   <h1 className="text-3xl font-bold max-w-s-520:text-3xl max-w-s-900:text-4xl">
-                    Bem vindo de volta!
+                    Bem-vindo de volta
                   </h1>
 
                   <p className="relative py-2 text-[0.85rem] text-start font-normal max-w-md max-w-s-420:text-base">
-                    Insira seu endereço de e-mail válido e senha para acessar a
-                    sua conta
+                    Introduza o e-mail e a palavra-passe para entrar no painel.
                   </p>
 
                   <form
@@ -206,7 +202,7 @@ export function Login() {
                   >
                     <InputFloatingLabel
                       type="email"
-                      label="Email"
+                      label="E-mail"
                       name="email"
                       control={control}
                       error={errors.email}
@@ -216,7 +212,7 @@ export function Login() {
 
                     <InputFloatingLabel
                       type="password"
-                      label="Senha"
+                      label="Palavra-passe"
                       name="password"
                       control={control}
                       id="passId"
@@ -224,32 +220,23 @@ export function Login() {
                       error={errors.password}
                     />
 
-                    {!isLoggingIn && (
-                      <BaseButton
-                        typeButton="submit"
-                        title="Efetuar login"
-                        styleBtn="CircleHover"
-                      />
-                    )}
-
-                    {isLoggingIn && (
-                      <button
-                        disabled={true}
-                        className="w-full text-white bg-primary-200 hover:bg-primary-400 focus:ring-2 focus:outline-none focus:ring-primary-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-primary-500 dark:hover:bg-primary-200 dark:focus:ring-primary-bg-primary-400"
-                      >
-                        <BeatLoader color="white" size={10} />
-                      </button>
-                    )}
+                    <Button
+                      type="submit"
+                      loading={isLoggingIn}
+                      className="w-full"
+                    >
+                      Entrar
+                    </Button>
                   </form>
                 </div>
               </div>
 
               {/* Image */}
-              <div className="w-1/2  h-screen hidden md:block bg-red-500">
+              <div className="w-1/2  h-screen hidden md:block bg-gray-100 dark:bg-baseBgDark">
                 <img
                   src="/illustration/login_cover.png"
                   className="w-full h-full max-md:w-4/5 mx-auto block object-cover"
-                  alt="Imagem de login"
+                  alt=""
                 />
               </div>
             </div>

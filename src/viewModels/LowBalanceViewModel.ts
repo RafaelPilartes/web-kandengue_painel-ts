@@ -28,7 +28,7 @@ export type SaldoEmFalta = {
 export const LOW_BALANCE_SCAN_LIMIT = 500
 
 export function useLowBalanceViewModel() {
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: [firebaseCollections.wallets.root, 'todas'],
     // Not a `where('balance', '<', min)`: see the note above. One page of up to
     // 500 wallets, filtered below, so wallets without `balance` still show up.
@@ -88,6 +88,7 @@ export function useLowBalanceViewModel() {
     scanLimit: LOW_BALANCE_SCAN_LIMIT,
     minimo: DRIVER_MIN_WALLET_BALANCE,
     isLoading,
+    isError,
     refetch
   }
 }

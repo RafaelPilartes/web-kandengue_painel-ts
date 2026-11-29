@@ -63,13 +63,13 @@ function RootLayout() {
           className="relative h-full flex flex-row items-start justify-center"
           style={{ paddingTop: chromeHeight }}
         >
-          <div className="container w-full h-full flex-1 p-8">
+          <div className="container w-full h-full flex-1 p-4 md:p-8">
             {/* Main */}
             <Outlet />
 
             {/* Footer */}
             <div className="flex flex-row justify-start items-center gap-2 mt-8 text-primary-200">
-              <span className="opacity-60">Created by</span>
+              <span className="opacity-60">Desenvolvido por</span>
               <a
                 href="http://tchossysolution.com"
                 target="_blank"
